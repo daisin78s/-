@@ -500,6 +500,16 @@ function giveJob002(state, playerId) {
   check('食料長官: upgrading 0VP -> 1VP grants 1K', (p1.resources.K || 0) - beforeK, 1);
 }
 {
+  // 食料長官: ゲーム終了時(クエスト報酬)のVPでは〇を得ない (2026-11-29)。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  giveJob002(state, 'P1');
+  state.phase = 'GAME_END';
+  const beforeK = p1.resources.K || 0;
+  executor.runProgram(state, index, { playerId: 'P1' }, 'ADD(4VP)');
+  check('食料長官: no K from VP gained at GAME_END (quest reward)', (p1.resources.K || 0) - beforeK, 0);
+}
+{
   // 食料長官なしなら LVアップしても〇は増えない。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');

@@ -2318,6 +2318,9 @@ function grantResourceAndEmitGetInBatch(state, index, context, resource, count) 
  * shape) for the same AI.DATA "使用回数" reason board.js's own bespoke JOB bonuses (地主/開拓者) do. */
 function grantChefBonusIfEarned(state, index, context, vpCount) {
   if (vpCount <= 0) return;
+  // ゲーム終了時は得ることができない (2026-11-29, per user「クエストは出ないように」): クエスト報酬のVPは
+  // turn-flow.endRound で phase='GAME_END' にした後に入るので、ここで止める(晩餐会の〇が増えないように)。
+  if (state.phase === 'GAME_END') return;
   if (!hasChefAbility(state, index, context.playerId)) return;
   const player = getPlayer(state, context.playerId);
   // 得たVPの半分(端数切り上げ)のK (2026-10-27, per user request: "食料長官の能力 得たVPの半分の数（端数切り
