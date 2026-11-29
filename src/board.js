@@ -2075,6 +2075,11 @@ function resolveUpgrade(state, index, context, candidate) {
   const toRow = getCardRow(index, candidate.toFaceId);
   const onceResult = executor.runProgram(state, index, { ...context, sourcePhysicalId: inst.physicalId }, toRow.ONCE);
   executor.emitAndResolve(state, index, context, 'BUILD', 'U');
+  // 食料長官(JOB002): LVアップでカードに書いてあるVPが増えた分も「得たVP」に数える (2026-11-29, per user
+  // 「レベルアップの1VPでも食料もらえるように」)。モニュメントBUILDと同じく、印刷VPは最後に数えるだけで
+  // grantResourceAndEmitGet('VP') を通らないため、ここで明示的に呼ぶ。増えた分 = LV後VP - LV前VP。
+  const vpIncrease = (Number(toRow.VP) || 0) - (Number(fromRow.VP) || 0);
+  if (vpIncrease > 0) executor.grantChefBonusIfEarned(state, index, context, vpIncrease);
   return { success: true, onceResult };
 }
 

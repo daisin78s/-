@@ -483,6 +483,36 @@ function giveJob002(state, playerId) {
   // A001B.ONCE = 'MAP003.CURRENT_AREA=AREA003C' -- confirms the new face's ONCE ran.
   check('A001B.ONCE ran: MAP003 flipped to tier C', state.maps['MAP003'].currentAreaId, 'AREA003C');
 }
+{
+  // 食料長官: LVアップでカードのVPが増えた分(A001A 0VP -> A001B 1VP = +1)も得たVPに数える -> 〇1 (2026-11-29)。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  giveJob002(state, 'P1');
+  const inst = createCardInstance('A001A');
+  inst.ownerId = 'P1';
+  state.cards[inst.physicalId] = inst;
+  p1.ownedCardPhysicalIds.push(inst.physicalId);
+  const upgradeCandidate = board.getBuildCandidates(state, index, 'P1', ['U'], 0).find((c) => c.physicalId === 'A001');
+  p1.resources.A = 2;
+  const beforeK = p1.resources.K || 0;
+  const result = board.resolveBuild(state, index, { playerId: 'P1' }, upgradeCandidate);
+  check('食料長官: upgrade succeeds', result.success, true);
+  check('食料長官: upgrading 0VP -> 1VP grants 1K', (p1.resources.K || 0) - beforeK, 1);
+}
+{
+  // 食料長官なしなら LVアップしても〇は増えない。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  const inst = createCardInstance('A001A');
+  inst.ownerId = 'P1';
+  state.cards[inst.physicalId] = inst;
+  p1.ownedCardPhysicalIds.push(inst.physicalId);
+  const upgradeCandidate = board.getBuildCandidates(state, index, 'P1', ['U'], 0).find((c) => c.physicalId === 'A001');
+  p1.resources.A = 2;
+  const beforeK = p1.resources.K || 0;
+  board.resolveBuild(state, index, { playerId: 'P1' }, upgradeCandidate);
+  check('No 食料長官: upgrading grants no K', (p1.resources.K || 0) - beforeK, 0);
+}
 
 // ---------------------------------------------------------------------------
 // getBuildCandidates(U): CON/JOB are never upgrade-eligible (confirmed 2026-07-30, "CONはアップグレー
