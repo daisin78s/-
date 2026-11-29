@@ -11246,6 +11246,14 @@ function attachTapToggle(cardNode, cardState, faceId, canAct, physicalId) {
         stopTutorialTypewriter();
       }
     } else if (bareTap.kind === 'BUILD') {
+      // カード獲得の候補を選んでいる途中は、獲得するタップアクション(交渉術など)は使えない (2026-11-29, バグ報告
+      // 「建築エリアにダイスを置いて買える札の候補が出ているときに交渉術をタップすると、候補が交渉術の分に置き換わります」)。
+      // 以前はpendingBuildChoiceを上書きしていたので、エリアに置いたダイスの獲得が消えていた。先に今の獲得を終える。
+      if (pendingBuildChoice) {
+        placementMessage = '先に今のカード獲得を終えてから使ってください';
+        render(STATE);
+        return;
+      }
       const result = boardMod.useBareTapAbility(STATE, INDEX, { playerId: cardState.ownerId }, physicalId);
       if (result.success && result.pendingBuild) {
         actionCheckpoints.push({ state: preSnapshot, turnActionTaken: preTurnActionTaken });
