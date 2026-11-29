@@ -5744,7 +5744,9 @@ function bigFoodDot() {
 }
 
 function buildBanquetFinalVpModifierIcon(actionText) {
-  if (actionText !== 'VP_MODIFIER_FINAL(PER(K,1),9)') return null;
+  // 上限の数字は見ない (2026-11-29, バグ報告「晩餐会のカードの表記がおかしい」: Ver.1.1233で上限を9→10にした時、
+  // ここが ',9)' のままだったのでアイコンが出ず、DSLの文字がそのまま出ていた)。上限はVPの位置に別に出す。
+  if (!/^VP_MODIFIER_FINAL\(PER\(K,1\),\d+\)$/.test(actionText)) return null;
   const stack = el('div', 'action-icons-stack');
   stack.appendChild(actionRow([bigFoodDot(), el('span', 'action-suffix action-suffix--large', '1につき1VP')])); // per user「晩餐会 〇1につき1VP」
   // MAX9はVPの位置(左下)へ (fillCardFaceのshop-card__vp参照)。
