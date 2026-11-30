@@ -2019,8 +2019,10 @@ function resolveBuildNew(state, index, context, candidate) {
   const inst = createCardInstance(candidate.faceId);
   inst.ownerId = context.playerId;
   inst.paidChoiceResource = chosenResource;
-  putCard(state, inst);
   const player = state.players.find((p) => p.id === context.playerId);
+  // 取った時の手番の数(PlayerState.turnCount、executor.applyTurnEnd)。AIの「見込み」の減り方に使う (2026-11-30)。
+  inst.acquiredTurn = (player && player.turnCount) || 0;
+  putCard(state, inst);
   player.ownedCardPhysicalIds.push(inst.physicalId);
 
   // 訓練場の支配(A202A) watermark (2026-09-17, see PlayerState.trainingGroundDominationOk's own doc) --

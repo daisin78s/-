@@ -274,6 +274,54 @@ class Evaluator {
   }
   #treasuryCap = undefined;
 
+  /** 見込み(LVアップ・アンタップ)の減り方 (2026-11-30, per user「１ターンごとに 見込み点を ２割くらい減らすのは」): その面のカードを
+   * 取ってから自分の手番がいくつたったか(PlayerState.turnCountとカードのacquiredTurn)だけ「見込みの減り」(評価値シートの行、最初0.8)を
+   * 掛ける。LV1のまま放っておくほど見込みが減るので、早くLVアップするほうが得に見える。手番の数が無い古いデータは減らさない。 */
+  #potentialDecay(state, player, face, round) {
+    const rate = evalValue(this.evalTable, round, '見込みの減り');
+    if (!(rate > 0) || rate >= 1) return 1;
+    const id = player.ownedCardPhysicalIds.find((pid) => state.cards[pid] && state.cards[pid].currentFaceId === face);
+    const card = id && state.cards[id];
+    if (!card || typeof card.acquiredTurn !== 'number' || typeof player.turnCount !== 'number') return 1;
+    const age = Math.max(0, player.turnCount - card.acquiredTurn);
+    return Math.pow(rate, age);
+  }
+
+  /** 上の「LVアップの見込み」。 */
+  #levelUpPotential(state, player, round, baseRate, resRate) {
+    let sum = 0;
+    const vVP = evalValue(this.evalTable, round, 'VP');
+    for (const id of player.ownedCardPhysicalIds) {
+      const face = state.cards[id] && state.cards[id].currentFaceId;
+      if (!face || !/^[ABC]\d{3}A$/.test(face)) continue;
+      const next = face.replace(/A$/, 'B');
+      let rowA;
+      let rowB;
+      try { rowA = getCardRow(this.index, face); rowB = getCardRow(this.index, next); } catch (e) { continue; }
+      if (!rowA || !rowB) continue;
+      const diff = evalValue(this.evalTable, round, next) - evalValue(this.evalTable, round, face)
+        + ((Number(rowB.VP) || 0) - (Number(rowA.VP) || 0)) * vVP;
+      if (!(diff > 0)) continue;
+      let afford = 0;
+      if (resRate > 0) {
+        let need = 0;
+        let have = 0;
+        try {
+          for (const item of lowerCostList(rowB.COST)) {
+            const n = Number(item.count) || 0;
+            need += n;
+            have += Math.min(n, player.resources[item.resource] || 0);
+          }
+        } catch (e) {
+          need = 0;
+        }
+        afford = need > 0 ? have / need : 1;
+      }
+      sum += diff * (baseRate + resRate * afford) * this.#potentialDecay(state, player, face, round);
+    }
+    return sum;
+  }
+
   /** 上の「アンタップの見込み」の得(割合を掛ける前)。 */
   #untapPotential(state, player, round) {
     const faces = player.ownedCardPhysicalIds.map((id) => state.cards[id] && state.cards[id].currentFaceId).filter(Boolean);
@@ -283,7 +331,7 @@ class Evaluator {
       let next;
       try { next = getCardRow(this.index, face.replace(/A$/, 'B')); } catch (e) { continue; }
       const m = /UNTAP_CHOICE\(SELF,(\d+)\)/.exec(String((next && next.ONCE) || ''));
-      if (m) slots.push(Number(m[1]));
+      if (m) slots.push({ n: Number(m[1]), decay: this.#potentialDecay(state, player, face, round) });
     }
     if (slots.length === 0) return 0;
     const tapValues = [];
@@ -297,7 +345,7 @@ class Evaluator {
     }
     tapValues.sort((a, b) => b - a);
     let sum = 0;
-    for (const n of slots) for (let i = 0; i < n && i < tapValues.length; i++) sum += tapValues[i];
+    for (const { n, decay } of slots) for (let i = 0; i < n && i < tapValues.length; i++) sum += tapValues[i] * decay;
     return sum;
   }
 
@@ -371,6 +419,14 @@ class Evaluator {
     // 起こす相手のタップのカードが無ければ0。
     const untapFactor = v('アンタップ見込み');
     if (untapFactor > 0) total += untapFactor * this.#untapPotential(state, player, round);
+
+    // LVアップの見込み (2026-11-30, per user「街道をとると 皇女などのレベルアップが 極端に遅れる」→ 案 →「皇女を買うとき レベルアップの
+    // 資源は持っていないから インセンティブ働かなくなるのでは」→ 2つに分ける案に「おねがい」): LV1のカード(A/B/Cの○○○A、LV2の面がある)
+    // 1枚ごとに、LV2との差(評価値の差 + 増えるVP × VPの評価値、プラスの時だけ)×(「LVアップ見込み」+「LVアップ見込み資源」× 今の資源で
+    // LVアップの費用を払える割合)。資源が無くても前半は付くので皇女などを買う理由になり、資源を使い切ると後半が減る。
+    const lvupBase = v('LVアップ見込み');
+    const lvupRes = v('LVアップ見込み資源');
+    if (lvupBase > 0 || lvupRes > 0) total += this.#levelUpPotential(state, player, round, lvupBase, lvupRes);
 
     // A passed die (2026-08-03, see board.passDie) is scored separately from a genuinely-still-
     // placeable one -- found via a real game trace (AI chose PASS_DIE 13 times vs PLACE_DIE once in a

@@ -1930,6 +1930,8 @@ function worryAnyPayAutoConvertResource(state, index, playerId, resources) {
 
 function applyTurnEnd(state, index, playerId) {
   const player = getPlayer(state, playerId);
+  // 自分の手番を終えた数 (2026-11-30, AIの「見込み」を取ってからの手番の数で減らすため。evaluator.jsの#potentialDecay)。
+  player.turnCount = (player.turnCount || 0) + 1;
   // Usage fee first, before RESOURCE_LIMIT/FORCE_CONVERT below (2026-08-11, per user report on CON001A:
   // "現在　上限7K→使用料を払う　になっています　使用料を払う→上限7K　に直してください"). Paying the fee
   // out of K before RESOURCE_LIMIT auto-discards down to a cap spends that K productively; discarding

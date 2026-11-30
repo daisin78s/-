@@ -60,6 +60,9 @@ for (const name of ['複合ダイス強化で水道橋を獲得', '複合ダイ�
   raw['評価値'].find((r) => r.ID === '元老院支配拡張相性')['3R'] = 15;
 }
 const evalTable = buildEvalTable(raw);
+// 「LVアップの見込み」(2026-11-30)はこのファイルの古いテスト(カード1枚の値だけを見る)では0にし、下の専用テストで確かめる。
+const lvupRates = [1, 2, 3, 4].map((r) => [evalTable[r]['LVアップ見込み'], evalTable[r]['LVアップ見込み資源']]);
+for (const r of [1, 2, 3, 4]) { evalTable[r]['LVアップ見込み'] = 0; evalTable[r]['LVアップ見込み資源'] = 0; }
 // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える (2026-11-30, eval-table.jsのresourceHoldingValue)。
 const hv = (round, resource, count) => resourceHoldingValue(evalTable, round, resource, count);
 const evaluator = new Evaluator(index, evalTable);
@@ -1247,6 +1250,30 @@ index.raw.QST = [
     round6(evaluator.score(state, 'P1') - evaluator.score(baseline, 'P1')),
     round6(evalTable[3].B201A + (evalTable[3].JOB008 || 0) + (evalTable[3].JOB004 || 0) + 3 * 15), // JOB008/JOB004 have no row in the main 評価値 sheet (0 base)
   );
+}
+
+{
+  // LVアップの見込み (2026-11-30): 皇女LV1(C301A)を持つ3R。差 = (LV2の評価値 - LV1の評価値) + 1VP。
+  // 資源0なら 差 × LVアップ見込み、費用(赤〇1・黄〇3)を全部払えるなら 差 × (LVアップ見込み + LVアップ見込み資源)。
+  const table = JSON.parse(JSON.stringify(evalTable));
+  for (const r of [1, 2, 3, 4]) { table[r]['LVアップ見込み'] = 0.3; table[r]['LVアップ見込み資源'] = 0.3; table[r]['アンタップ見込み'] = 0; }
+  const { Evaluator: Ev } = require('../src/ai/evaluator');
+  const ev2 = new Ev(index, table, {});
+  const ev0 = new Ev(index, (() => { const t = JSON.parse(JSON.stringify(table)); for (const r of [1, 2, 3, 4]) { t[r]['LVアップ見込み'] = 0; t[r]['LVアップ見込み資源'] = 0; } return t; })(), {});
+  const diff = table[3].C301B - table[3].C301A + table[3].VP;
+  const state = freshState(3);
+  giveCard(state, 'C301A', 'P1');
+  check('LVアップの見込み: 資源0なら 差 × 0.3', Math.round((ev2.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round(diff * 0.3 * 1000) / 1000);
+  state.players[0].resources.A = 1;
+  state.players[0].resources.C = 3;
+  check('LVアップの見込み: 費用を全部払えるなら 差 × 0.6', Math.round((ev2.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round(diff * 0.6 * 1000) / 1000);
+  // 見込みの減り (2026-11-30): 取ってから2手番たったら ×0.8×0.8。
+  for (const r of [1, 2, 3, 4]) table[r]['見込みの減り'] = 0.8;
+  const ev3 = new Ev(index, table, {});
+  state.players[0].turnCount = 2;
+  const imp = state.players[0].ownedCardPhysicalIds.find((id) => state.cards[id].currentFaceId === 'C301A');
+  state.cards[imp].acquiredTurn = 0;
+  check('見込みの減り: 取ってから2手番で ×0.64', Math.round((ev3.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round(diff * 0.6 * 0.64 * 1000) / 1000);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);
