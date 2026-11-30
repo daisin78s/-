@@ -402,6 +402,7 @@ class MoveGenerator {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
+    if (!context.hasPlacedDieThisTurn) moves = this.#withPreConvertedPlacements(state, index, player, moves);
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
   }
 
@@ -472,6 +473,48 @@ class MoveGenerator {
    * per user「K6 A1 のとき 総督LV2で すべてZにできることを理解していますか」→「B」+「A2 B2 K3 のときに すべてCにするのは困る」
    * 「R1は AB<Cなので」)。変換だけして使わないことが無いように、変換とタップを1つの手にする。人脈に変えるLV2だけ
    * (色の資源どうしの入れ替えになるLV1は出さない)。足りない分を、多く持っている色の資源から。 */
+  /** 〇を全部ほかの資源に換えるエリア(ローマ市街CHANGE(K,A,ALL)・図書館CHANGE(K,B,ALL)・市場CHANGE(K,C,ALL))に置く手で、
+   * 「先にほかの色の資源をn個〇に換えて(フリーアクション)から置く」(move.preConvert、simulator.applyInPlaceが先に換える)のも考える
+   * (2026-11-30, per user「市場に行くとき B→Kやりますか」→「ローマ市街と図書館も」「AIは 市場で B→Cができるように計算する」
+   * + 回答: 換える数は「1個ずつ全部」、換える元は赤〇・青〇・黄〇(人脈は換えない))。換える元はそのエリアで作る色以外の2色で、
+   * 0個〜持っている数の全部の組み合わせを点(this.preConvertScore、AIPlayerが評価で入れる)で比べ、一番点が高い1つだけを
+   * その置き方の候補にする(per user「候補として挙げるのは 一番点が高い 一つだけ」-- 全部を候補にしたら、換える数だけ違う手で
+   * 候補が増えて200試合で強さが消えた)。点を付ける仕組みが無い時は今まで通り(換えない手だけ)。 */
+  #withPreConvertedPlacements(state, index, player, moves) {
+    const scoreOf = this.preConvertScore;
+    if (typeof scoreOf !== 'function') return moves;
+    const out = [];
+    for (const m of moves) {
+      if ((m.type !== 'PLACE_DIE' && m.type !== 'PLACE_WILDCARD_DIE') || m.preTap || m.preConvert || m.buildCandidateIndex !== undefined) { out.push(m); continue; }
+      let action;
+      try { action = String(getAreaRow(index, state.maps[m.mapId].currentAreaId).ACTION || '').trim(); } catch (e) { out.push(m); continue; }
+      const t = /^CHANGE\(K,([ABC]),ALL\)/.exec(action);
+      if (!t) { out.push(m); continue; }
+      const [r1, r2] = ['A', 'B', 'C'].filter((r) => r !== t[1]);
+      const h1 = player.resources[r1] || 0;
+      const h2 = player.resources[r2] || 0;
+      if (h1 + h2 === 0) { out.push(m); continue; }
+      let best = m;
+      let bestScore = -Infinity;
+      for (let n1 = 0; n1 <= h1; n1++) {
+        for (let n2 = 0; n2 <= h2; n2++) {
+          const preConvert = {};
+          if (n1 > 0) preConvert[r1] = n1;
+          if (n2 > 0) preConvert[r2] = n2;
+          const cand = n1 === 0 && n2 === 0 ? m : { ...m, preConvert };
+          const clone = cloneState(state);
+          let r;
+          try { r = applyInPlace(clone, index, cand); } catch (e) { continue; }
+          if (!r || !r.success) continue;
+          const sc = scoreOf(clone, player.id);
+          if (sc > bestScore) { bestScore = sc; best = cand; } // 同じ点なら換える数の少ない方(先に試した方)
+        }
+      }
+      out.push(best);
+    }
+    return out;
+  }
+
   #withPreConvertedTaps(state, index, player, moves) {
     const out = [];
     for (const m of moves) {

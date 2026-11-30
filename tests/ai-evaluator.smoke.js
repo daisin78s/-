@@ -640,7 +640,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   const state = freshState(1);
   const p1 = state.players[0];
   p1.resources.A = 40; // huge pile, but no RESOURCE_TOTAL_LIMIT-granting card owned at all
-  check('Large resource totals alone (no RESOURCE_TOTAL_LIMIT card owned) never trigger the lockout penalty', evaluator.score(state, 'P1'), 40 * evalTable[1].A);
+  check('Large resource totals alone (no RESOURCE_TOTAL_LIMIT card owned) never trigger the lockout penalty', evaluator.score(state, 'P1'), hv(1, 'A', 40));
 }
 {
   // Unpaid, currently-unaffordable USAGE_FEE also blocks canEndTurn (executor.canEndTurn checks both) --
@@ -653,7 +653,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   p1.pendingFee = { mapId: 'MAP001', amount: 2 };
   p1.resources.K = 0; // can't cover the 2K fee
   p1.resources.A = 1; // present but insufficient -- doesn't trigger the VP-escape
-  check('An unpayable pending USAGE_FEE also triggers the lockout penalty', evaluator.score(state, 'P1'), -1000 + 1 * evalTable[1].A);
+  check('An unpayable pending USAGE_FEE also triggers the lockout penalty', evaluator.score(state, 'P1'), -1000 + hv(1, 'A', 1));
 }
 
 // ---------------------------------------------------------------------------

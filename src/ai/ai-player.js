@@ -136,6 +136,10 @@ class AIPlayer {
     this.moveGenerator = moveGenerator;
     this.evaluator = evaluator;
     this.simulator = simulator;
+    // ローマ市街・図書館・市場の前に換える数を、この評価で一番良い1つに決める (2026-11-30, move-generator.jsの#withPreConvertedPlacements)。
+    if (moveGenerator && evaluator && typeof moveGenerator.preConvertScore !== 'function') {
+      moveGenerator.preConvertScore = (st, pid) => evaluator.score(st, pid);
+    }
     const opts = options || {};
     this.lookaheadExtraTurns = opts.lookaheadExtraTurns !== undefined ? opts.lookaheadExtraTurns : 0;
     this.beamWidth = opts.beamWidth || 6;

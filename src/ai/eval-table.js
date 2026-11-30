@@ -98,7 +98,11 @@ function resourceHoldingValue(table, round, resource, count) {
  * 酒場が上？」→ 1Rの黄〇が-15.9などマイナスで、資源をもらう手が損に見えていた →「資源 ダイス 白ダイス VP の下限は0で」
  * 「いまマイナスのものは0」→ 0だと市場の赤〇・黄〇が価値0に見えたので「食料 下限1 ABCZ下限3で」)。下限より小さい値は下限として
  * 読む。進化AI(tools/ga_hillclimb.js)の挑戦者も同じ下限。 */
-const EVAL_LOWER_BOUNDS = { VP: 0, K: 1, A: 3, B: 3, C: 3, Z: 3, BZ: 0, D: 0, wD: 0 };
+// 〇・赤〇・青〇・黄〇・人脈の行は、2026-11-30から「段の一番上(14個)より多い分の1個あたりの値段」だけに使う。最初の値を
+// 赤〇青〇黄〇2・〇1.333・人脈2.667にした(per user「１５個目から2」)ので、赤〇・青〇・黄〇・人脈の下限は3→2に。
+// 2026-11-30 その後「1個目3、2個目2.9、3個目2.8…」(1個ごとに0.1ずつ下がる)の初期値にして、15個目からは1.6(〇1.067・人脈2.133)
+// にしたので、赤〇・青〇・黄〇の下限は2→1.6に。
+const EVAL_LOWER_BOUNDS = { VP: 0, K: 1, A: 1.6, B: 1.6, C: 1.6, Z: 2, BZ: 0, D: 0, wD: 0 };
 
 /** Looks up id's evaluation value at `round` (clamped to 1..4 -- rounds are always 1-4 in this game,
  * but callers computing "value N rounds from now" can overshoot past 4). Missing ids (not in the
