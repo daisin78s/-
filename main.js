@@ -19547,8 +19547,12 @@ function countPlaceableMapsForPlayer(state, playerId) {
     const map = state.maps[mapId];
     const areaRow = dataLoaderMod.getAreaRow(INDEX, map.currentAreaId);
     const requirements = boardMod.getSlotRequirements(areaRow);
-    const placeable = unplacedDice.some((die) => requirements.some((req, slotIndex) =>
-      boardMod.previewPlaceDice(state, INDEX, { playerId }, die.id, mapId, slotIndex)));
+    // ☆ダイスは☆ダイスとして置けるかで数える (2026-11-30, per user: ☆ダイスなのに「置けるのは1か所」と数えられて
+    // ラウンドパスが光っていた→「はい」)。
+    const placeable = unplacedDice.some((die) => (boardMod.isDieWildcard(state, INDEX, playerId, die)
+      ? boardMod.previewPlaceWildcardDie(state, INDEX, { playerId }, die.id, mapId).ok
+      : requirements.some((req, slotIndex) =>
+        boardMod.previewPlaceDice(state, INDEX, { playerId }, die.id, mapId, slotIndex))));
     if (placeable) count++;
   }
   return count;
