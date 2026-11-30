@@ -157,6 +157,34 @@ function backfill(genome, realTable) {
 }
 
 /** チャンピオンを少しだけ変えた挑戦者。1〜3項目、各項目は1ラウンドだけ(半分の確率)か動かせる全ラウンド。 */
+/** 勝率で上げ下げの向きを偏らせる (2026-11-30, per user「勝率が高いほど 評価値が 上がりやすい / 勝率が 低いほど 評価値が下がりやすい
+ * はどう / それで勝てなければ 変わらないし」→「おねがい」): カードの値(A/B/Cの○○○A・○○○B、モニュメントM○○○)を動かす時、
+ * card_acq_stats(取った/LVアップしたラウンドと最終順位)の平均順位から、上げる確率 = 50% + (2.5 - 平均順位) × 60%
+ * (平均順位0.1につき6%)、20%〜80%。動かすラウンドが複数なら、人数で重みをつけた平均順位。1000人未満なら半々。 */
+let ACQ_BIAS_STATS = null; // climb()で読み込んだ card_acq_stats(試合ごとに増える)
+const ACQ_BIAS_PER_RANK = 0.6;
+const ACQ_BIAS_MIN_N = 1000;
+function upProbability(key, rounds) {
+  const stats = ACQ_BIAS_STATS;
+  if (!stats || !stats.acq) return 0.5;
+  let unit;
+  let kind;
+  if (/^[ABC]\d{3}[AB]$/.test(key)) { unit = key.slice(0, -1); kind = key.endsWith('A') ? 'ACQUIRE' : 'LEVELUP'; }
+  else if (/^M\d+$/.test(key)) { unit = key; kind = 'ACQUIRE'; }
+  else return 0.5;
+  const byRound = stats.acq[unit] && stats.acq[unit][kind];
+  if (!byRound) return 0.5;
+  let n = 0;
+  let rankSum = 0;
+  for (const round of rounds) {
+    const x = byRound[String(round)];
+    if (x && x.n) { n += x.n; rankSum += x.rankSum; }
+  }
+  if (n < ACQ_BIAS_MIN_N) return 0.5;
+  const p = 0.5 + (2.5 - rankSum / n) * ACQ_BIAS_PER_RANK;
+  return Math.max(0.2, Math.min(0.8, p));
+}
+
 function makeChallenger(champion, id, seed, onlyIds = null) {
   const r = rng.createRng(seed);
   const genome = JSON.parse(JSON.stringify(champion));
@@ -171,7 +199,7 @@ function makeChallenger(champion, id, seed, onlyIds = null) {
     picked.add(key);
     const rounds = [1, 2, 3, 4].filter((round) => !isStructurallyBlankRound(key, round));
     const target = rng.next(r) < 0.5 ? [rounds[Math.floor(rng.next(r) * rounds.length)]] : rounds;
-    const sign = rng.next(r) < 0.5 ? -1 : 1;
+    const sign = rng.next(r) < upProbability(key, target) ? 1 : -1;
     const factor = 1 + sign * (FACTOR_MIN + rng.next(r) * (FACTOR_MAX - FACTOR_MIN));
     const smallStep = sign * (SMALL_VALUE_STEP_MIN + rng.next(r) * (SMALL_VALUE_STEP_MAX - SMALL_VALUE_STEP_MIN));
     for (const round of target) {
@@ -299,6 +327,7 @@ async function climb(state, raw) {
   const pairStats = args.pairStats ? cardPairStats.load(raw).stats : null;
   const pairStatsLv = args.pairStats ? cardPairStats.load(raw, true).stats : null;
   const acqStats = args.pairStats ? cardAcqStats.load(raw) : null;
+  ACQ_BIAS_STATS = acqStats; // 上げ下げの向きの偏り(upProbability)にも使う
   const aiData = args.aiData ? gaAiData.open(raw, buildDataIndex(raw), args.aiLevel, log) : null;
   const pool = Array.from({ length: WORKER_COUNT }, () => new Worker(WORKER_SCRIPT));
   const idle = [...pool];
