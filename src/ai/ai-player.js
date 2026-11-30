@@ -825,6 +825,10 @@ class AIPlayer {
       if (move.type === 'PLACE_DIE' || move.type === 'PLACE_WILDCARD_DIE' || move.type === 'PLACE_DICE_GROUP' || move.type === 'PASS_DIE') hasPlacedDieThisTurn = true;
       if (move.type === 'END_TURN') {
         ownTurnIndex++;
+        // 強化カード(特別ショップSHOP201〜203のA/B/Cのカード)は、先読みの自分の次の手番にはもう無いものとして読む
+        // (2026-11-30, per user「強化カードは 次のターンにはなくなっている前提で」-- 先読みはほかの人を動かさないので、
+        // 今取らなくても次の手番に取れると読んで後回しにしていた)。モニュメント(M401〜)はそのまま。
+        state = withoutSpecialShopCards(state);
         // AI LV5's post-crossing turn: exactly crossedRoundTurnsRemaining more turns, full stop after
         // that regardless of turnsLeft or dice state (see this method's own doc -- "残りダイス1個でも
         // 追加ターンは1つだけ").
@@ -1398,6 +1402,19 @@ function endgameBetter(vA, planA, vB, planB) {
   if (buildsEarlier(planA, planB)) return true;
   if (buildsEarlier(planB, planA)) return false;
   return vA > vB;
+}
+
+/** 特別ショップ(SHOP201〜203)のA/B/Cの強化カードを無くした盤面(浅い写し、元の盤面は変えない)。無ければそのまま。 */
+function withoutSpecialShopCards(state) {
+  const special = state && state.shops && state.shops.SPECIAL;
+  if (!special || !special.slots) return state;
+  const slots = { ...special.slots };
+  let changed = false;
+  for (const key of Object.keys(slots)) {
+    if (slots[key] && /^[ABC]\d/.test(String(slots[key]))) { slots[key] = null; changed = true; }
+  }
+  if (!changed) return state;
+  return { ...state, shops: { ...state.shops, SPECIAL: { ...special, slots } } };
 }
 
 function buildsEarlier(planA, planB) {
