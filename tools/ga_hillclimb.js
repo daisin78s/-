@@ -60,7 +60,7 @@ const crypto = require('crypto');
 const { spawnSync, execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
-const { buildEvalTable, isStructurallyBlankRound, NON_NEGATIVE_EVAL_IDS } = require('../src/ai/eval-table');
+const { buildEvalTable, isStructurallyBlankRound, EVAL_LOWER_BOUNDS } = require('../src/ai/eval-table');
 const rng = require('../src/rng');
 const cardPairStats = require('./card_pair_stats');
 const cardAcqStats = require('./card_acq_stats'); // カードを取ったラウンドと順位 (2026-11-24)
@@ -171,8 +171,9 @@ function makeChallenger(champion, id, seed, onlyIds = null) {
         ? before + (rng.next(r) * 2 - 1) * SMALL_VALUE_STEP
         : before * factor;
       genome[round][key] = Math.round(after * 1000) / 1000;
-      // 資源・ダイス・白ダイス・VPは0より下にしない (2026-11-30, per user「資源 ダイス 白ダイス VP の下限は0で」、eval-table.jsのNON_NEGATIVE_EVAL_IDS)。
-      if (NON_NEGATIVE_EVAL_IDS.has(key) && genome[round][key] < 0) genome[round][key] = 0;
+      // 資源・ダイス・白ダイス・VPの下限 (2026-11-30, per user「資源 ダイス 白ダイス VP の下限は0で」→「食料 下限1 ABCZ下限3で」、
+      // eval-table.jsのEVAL_LOWER_BOUNDS)。
+      if (EVAL_LOWER_BOUNDS[key] !== undefined && genome[round][key] < EVAL_LOWER_BOUNDS[key]) genome[round][key] = EVAL_LOWER_BOUNDS[key];
       changes.push(`${key} ${round}R ${+before.toFixed(3)}→${genome[round][key]}`);
     }
   }
