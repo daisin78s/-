@@ -10030,6 +10030,9 @@ function renderMobileOwnDiceRow(state, next) {
   container.appendChild(colorDiceEl);
   if (whiteDiceEl.childElementCount > 0) container.appendChild(whiteDiceEl);
   container.appendChild(resourcesEl);
+  // 今のラウンド (2026-11-30, per user のバグ報告「一番下とか目立たないところでいいので、何ラウンド目かの表示が欲しい」
+  // →「右の列(資源の下)」)。スマホ横向きの右の列だけに出す(style.cssの.mobile-own-row__round)。
+  if (state.round >= 1) container.appendChild(el('div', 'mobile-own-row__round', `ラウンド ${state.round}/4`));
   if (turnEndEl.childElementCount > 0) container.appendChild(turnEndEl);
 }
 
