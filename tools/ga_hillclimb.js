@@ -82,7 +82,8 @@ const SMALL_VALUE_STEP_MAX = 2;
 const FACTOR_MIN = 0.05;
 const FACTOR_MAX = 0.20;
 // 割合の行 (2026-11-30): 0.3や1.0のような小さい数でも倍率(±5〜20%)で動かす。見込みの減りは1以上だと「減らない」になるので0.99まで。
-const RATIO_KEYS = new Set(['アンタップ見込み', 'LVアップ見込み', 'LVアップ見込み資源', '見込みの減り']);
+// 白ダイス(wD)は値が小さく(7.5など)、±0.5〜2だと上がるのに時間がかかりすぎるので、これも倍率で (2026-11-30, per user「白ダイス の価値が低すぎる」→ 進化AIで調整「B」)。
+const RATIO_KEYS = new Set(['アンタップ見込み', 'LVアップ見込み', 'LVアップ見込み資源', '見込みの減り', 'wD']);
 const RATIO_UPPER_BOUNDS = { '見込みの減り': 0.99 };
 
 function parseArgs(argv) {
