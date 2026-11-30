@@ -274,6 +274,59 @@ class Evaluator {
   }
   #treasuryCap = undefined;
 
+  /** 上の「アンタップの見込み」の得(割合を掛ける前)。 */
+  #untapPotential(state, player, round) {
+    const faces = player.ownedCardPhysicalIds.map((id) => state.cards[id] && state.cards[id].currentFaceId).filter(Boolean);
+    let slots = [];
+    for (const face of faces) {
+      if (!/A$/.test(face)) continue;
+      let next;
+      try { next = getCardRow(this.index, face.replace(/A$/, 'B')); } catch (e) { continue; }
+      const m = /UNTAP_CHOICE\(SELF,(\d+)\)/.exec(String((next && next.ONCE) || ''));
+      if (m) slots.push(Number(m[1]));
+    }
+    if (slots.length === 0) return 0;
+    const tapValues = [];
+    for (const face of faces) {
+      let row;
+      try { row = getCardRow(this.index, face); } catch (e) { continue; }
+      const text = String((row && row.TAP) || '').trim();
+      if (!text) continue;
+      const value = this.#tapValue(text, round);
+      if (value > 0) tapValues.push(value);
+    }
+    tapValues.sort((a, b) => b - a);
+    let sum = 0;
+    for (const n of slots) for (let i = 0; i < n && i < tapValues.length; i++) sum += tapValues[i];
+    return sum;
+  }
+
+  /** タップの得(アンタップの見込み用): ADDでもらう物の評価値(BZは人脈1個分) + BUILDは白ダイス1個分。それ以外は0。 */
+  #tapValue(text, round) {
+    const cacheKey = `${round}|${text}`;
+    if (!this.tapValueCache) this.tapValueCache = new Map();
+    if (this.tapValueCache.has(cacheKey)) return this.tapValueCache.get(cacheKey);
+    let value = 0;
+    try {
+      for (const cmd of lowerProgram(parse(text))) {
+        // カードを取るタップは白ダイス1個分 (2026-11-30, per user「白ダイス１個分 軽減を持っているならそれはZ分」)。
+        if (cmd.type === 'BUILD') value += evalValue(this.evalTable, round, 'wD');
+        else if (cmd.type === 'ADD') {
+          for (const item of cmd.items) {
+            const count = item.count && item.count.kind === 'literal' ? item.count.value : 0;
+            if (['K', 'A', 'B', 'C', 'Z'].includes(item.resource)) value += resourceHoldingValue(this.evalTable, round, item.resource, count);
+            else if (item.resource === 'BZ') value += count * evalValue(this.evalTable, round, 'Z'); // 軽減(BZ)は人脈1個分 (同じ回答)
+            else value += count * evalValue(this.evalTable, round, item.resource);
+          }
+        }
+      }
+    } catch (e) {
+      value = 0;
+    }
+    this.tapValueCache.set(cacheKey, value);
+    return value;
+  }
+
   #scoreInner(state, playerId) {
     const round = state.round || 1;
     const player = state.players.find((p) => p.id === playerId);
@@ -309,6 +362,15 @@ class Evaluator {
       total += resource === 'BZ' ? effective * v(resource) : resourceHoldingValue(this.evalTable, round, resource, effective);
     }
     total += (player.resources.VP || 0) * v('VP');
+
+    // アンタップの見込み (2026-11-30, per user「皇女や 軍団長のレベルを上げると 潜在的に アンタップされる（得がある）ことを
+    // 理解させれないかな / 逆に アンタップさせれるカードがないと得がないことも」→「レベルアップくらい できると思う ... レベルアップ
+    // させに行くプレイをしないとダメ」): LVアップするとアンタップできるカード(次の面のONCEがUNTAP_CHOICE(SELF,n)、皇女LV1・軍団長LV1
+    // など)1枚ごとに、持っているタップのカードの得の大きい順にn枚分の合計 ×「アンタップ見込み」(評価値シートの行、最初は1.0)。
+    // タップの得: もらう資源・VP・ダイスの評価値、カードを取るタップは白ダイス1個分、軽減(BZ)は人脈1個分、それ以外は0。
+    // 起こす相手のタップのカードが無ければ0。
+    const untapFactor = v('アンタップ見込み');
+    if (untapFactor > 0) total += untapFactor * this.#untapPotential(state, player, round);
 
     // A passed die (2026-08-03, see board.passDie) is scored separately from a genuinely-still-
     // placeable one -- found via a real game trace (AI chose PASS_DIE 13 times vs PLACE_DIE once in a

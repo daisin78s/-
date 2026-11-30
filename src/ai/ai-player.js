@@ -916,7 +916,10 @@ class AIPlayer {
     if (best && this.#acquiresUntapCard(best) && scoredTaps.length > 0) {
       const now = this.evaluator.score(state, playerId);
       let firstTap = null;
-      for (const t of scoredTaps) if (t.score >= now && (!firstTap || t.score > firstTap.score)) firstTap = t;
+      // 皇女を取るのに使うカード(交渉術など、bestのタップのカード)自身は先に使わない (2026-11-30: 交渉術で金貸しを取ってしまい、
+      // 皇女を取る手段が無くなっていた)。
+      const acquirer = best.type === 'BARE_TAP' ? best.physicalId : null;
+      for (const t of scoredTaps) if (t.move.physicalId !== acquirer && t.score >= now && (!firstTap || t.score > firstTap.score)) firstTap = t;
       if (firstTap) return firstTap.move;
     }
     return best;
