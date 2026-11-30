@@ -33,11 +33,17 @@ function buildEvalTable(rawData) {
   for (const row of rows) {
     for (const round of [1, 2, 3, 4]) {
       const raw = row[`${round}R`];
-      byRound[round][row.ID] = isStructurallyBlankRound(row.ID, round) ? 0 : (typeof raw === 'number' ? raw : 0);
+      const value = isStructurallyBlankRound(row.ID, round) ? 0 : (typeof raw === 'number' ? raw : 0);
+      byRound[round][row.ID] = NON_NEGATIVE_EVAL_IDS.has(row.ID) ? Math.max(0, value) : value;
     }
   }
   return byRound;
 }
+
+/** 資源・ダイス・白ダイス・VPの評価値は0より下にしない (2026-11-30, per user のナビのバグ報告「酒場より1番LV2の方が資源総数
+ * 増えるけど酒場が上？」→ 1Rの黄〇が-15.9などマイナスで、資源をもらう手が損に見えていた →「資源 ダイス 白ダイス VP の下限は0で」
+ * 「いまマイナスのものは0」)。進化AI(tools/ga_hillclimb.js)の挑戦者も同じ下限。 */
+const NON_NEGATIVE_EVAL_IDS = new Set(['VP', 'K', 'A', 'B', 'C', 'Z', 'BZ', 'D', 'wD']);
 
 /** Looks up id's evaluation value at `round` (clamped to 1..4 -- rounds are always 1-4 in this game,
  * but callers computing "value N rounds from now" can overshoot past 4). Missing ids (not in the
@@ -81,6 +87,6 @@ function isStructurallyBlankRound(id, round) {
   return false;
 }
 
-module.exports = { buildEvalTable, evalValue, isStructurallyBlankRound };
+module.exports = { buildEvalTable, evalValue, isStructurallyBlankRound, NON_NEGATIVE_EVAL_IDS };
 
 })();
