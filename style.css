@@ -6980,7 +6980,9 @@ body.opening-hide-res .card-group__onboard-resources > .owned-card-cell {
   justify-content: center;
   gap: 10px;
   min-height: 40px;
-  padding: 4px calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));
+  /* 上: iPadのホームに追加(PWA)では画面の上に時計・電池の表示が重なりボタンが押せないので、その分下げる
+     (2026-11-30, per user「ipad ホームに追加 だと アンタップが選択できない」)。Safariでは0なので変わらない。 */
+  padding: calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));
   background: var(--accent, #4a90d9);
   color: #fff;
   font-weight: 700;
