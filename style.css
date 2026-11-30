@@ -8973,3 +8973,10 @@ body.story-pc #round-pass-button { visibility: hidden !important; pointer-events
     pointer-events: auto;
   }
 }
+
+/* ナビ: 換える回数の表示 (2026-11-30、main.jsのrenderFreeActionButtons参照) */
+.free-action-button__nav-count {
+  margin-left: 4px;
+  font-weight: 700;
+  font-size: 0.9em;
+}

@@ -1644,6 +1644,7 @@ function computeNavSuggestion(state, playerId) {
         if (!stillCurrent()) return;
         navSuggestedMove = navStep(r.move);
         navSuggestedAcquireFaceId = navAcquireFaceIdFor(snapshot, r.move);
+        registerNavPreConvertPlan(snapshot, playerId, r.move, navSuggestedAcquireFaceId);
         render(STATE);
         scheduleNavPrefetch(STATE, playerId);
       }).catch(() => {
@@ -1659,7 +1660,43 @@ function computeNavSuggestion(state, playerId) {
   navSuggestedMove = navStep(r.move);
   navSuggestedAcquireFaceId = r.acquireFaceId;
   navSuggestionSignature = navStateSignature(state, playerId);
+  registerNavPreConvertPlan(state, playerId, r.move, r.acquireFaceId);
   scheduleNavPrefetch(state, playerId);
+}
+
+/** 「先に資源を〇に換えてから置く/タップする」手(move.preConvert)をすすめた時、人がその交換を1回ずつしている途中の盤面ごとに、
+ * 残りの回数の同じ手をnavPlanに入れておく (2026-11-30, per user「市場と A→Kが光っています A→Kをすると 酒場に代わる」--
+ * 1回換えるたびに考え直して、別の手に変わっていた)。換える順番はどれでもよいように、途中の数の組み合わせを全部入れる。 */
+function registerNavPreConvertPlan(state, playerId, move, acquireFaceId) {
+  if (!move || !move.preConvert) return;
+  const entries = Object.entries(move.preConvert).filter(([, n]) => n > 0);
+  const counts = entries.map(() => 0);
+  const total = entries.reduce((sum, [, n]) => sum + n, 0);
+  if (total === 0 || total > 40) return;
+  const step = (i) => {
+    if (i === entries.length) {
+      if (counts.every((c) => c === 0)) return;
+      let after;
+      try {
+        after = gameStateMod.cloneState(state);
+        entries.forEach(([res], j) => {
+          for (let k = 0; k < counts[j]; k++) {
+            const r = executorMod.tryFreeAction(after, INDEX, playerId, `${res}_K`);
+            if (!r.success) throw new Error('convert failed');
+          }
+        });
+      } catch (e) { return; }
+      const remaining = {};
+      entries.forEach(([res, n], j) => { if (n - counts[j] > 0) remaining[res] = n - counts[j]; });
+      const next = { ...move };
+      if (Object.keys(remaining).length > 0) next.preConvert = remaining; else delete next.preConvert;
+      navPlan.set(navStateSignature(after, playerId), { move: next, acquireFaceId });
+      return;
+    }
+    for (let c = 0; c <= entries[i][1]; c++) { counts[i] = c; step(i + 1); }
+    counts[i] = 0;
+  };
+  step(0);
 }
 
 /** 先読み: 今のナビの手をした後の盤面で、次のナビの手を計算しておく(navPlan)。人がナビのとおりに動けば、
@@ -10029,6 +10066,10 @@ function renderMobileOwnDiceRow(state, next) {
     // (2026-11-15, per user「A→Kなど以外に使用可能なフリーアクションがある場合 フリーアクションボタンの色が変わって光る」)。
     const freeActions = computeMobileFreeActions(state, player);
     if (freeActions.cards.length > 0 || freeActions.feeTotal > 0) freeBtn.classList.add('mobile-own-row__free-action--usable');
+    // ナビが「先に資源を〇に換えてから」の手や、資源の交換をすすめている時は、このボタンも光らせる (2026-11-30, 同じ報告 --
+    // スマホ版では換えるボタンがフリーアクションの画面の中にあって見えなかった)。
+    if (navSuggestedMove && navSuggestedMove.playerId === player.id
+      && (navSuggestedMove.preConvert || navSuggestedMove.type === 'FREE_ACTION')) freeBtn.classList.add('nav-highlight');
     freeBtn.addEventListener('click', () => {
       mobileFreeActionOpen = true;
       mobileFreeActionBaseline = mobileFreeActionSignature(STATE, player);
@@ -10973,6 +11014,9 @@ function renderFreeActionButtons(container, state, player, canAct) {
     if (navSuggestedMove && navSuggestedMove.playerId === player.id && navSuggestedMove.preConvert
       && (navSuggestedMove.preConvert[FREE_ACTION_RESOURCE[freeActionId]] || 0) > 0) {
       btn.classList.add('nav-highlight');
+      // 何回換えるかも出す (2026-11-30, per user のバグ報告「どの手を推奨しているかわからない」-- 市場の前に赤〇→〇を7回、などが
+      // 光るだけでは分からなかった)。1回換えるとナビが考え直すので、残りの回数になる。
+      btn.appendChild(el('span', 'free-action-button__nav-count', `×${navSuggestedMove.preConvert[FREE_ACTION_RESOURCE[freeActionId]]}`));
     }
     if (tutorialShowDisabled) {
       btn.disabled = true;
