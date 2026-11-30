@@ -499,6 +499,14 @@ class AIPlayer {
       // 5を9にすれば2個で水道橋が取れるのに、タップ直後は何も建っていないので点が低く、先読みの候補(上位3つ)に入らなかった)。
       // 目を変えたダイスは必ず置く(MoveGeneratorのmustUseChangedDie)ので、タップと置く手はひとまとまり。
       if (!placedNow && move.type === 'BARE_TAP') score = Math.max(score, this.#bestPlacementAfterDieTap(state, resultState, playerId, move));
+      // ダイスを置く手は、置いたあとこのターンの中でするタップ・交渉術など(フリーアクション)まで、いつもの打ち方で
+      // ターン終了の手前まで打ってから点を付ける(高いほう) (2026-11-30, per user のナビのバグ報告「この場面では勧めてこない」
+      // →「市場に行くところで 読みを打ち切らずに フリーアクションを するところまで読むのは / 次のターンに 評価値が上がるのではなく
+      // このターン中に 評価値が上がっている」-- 市場で黄〇を作って交渉術・測量術でカードを何枚も取る道が、置いた直後の点では低く、
+      // 先読みする上位3つに入らなかった)。
+      if (!(context && context.hasPlacedDieThisTurn) && DICE_MOVE_TYPES.has(move.type) && move.type !== 'PASS_DIE') {
+        score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
+      }
       scored.push({ move, resultState, score });
     }
     if (scored.length === 0) return null;
@@ -1261,6 +1269,19 @@ class AIPlayer {
       if (score > bestScore) { bestScore = score; best = subset; }
     }
     return best || [];
+  }
+
+  /** ダイスを置いた後の盤面から、このターンの中の手(タップ・フリーアクションなど)を#greedyMoveでターン終了の手前まで打った盤面。 */
+  #playFreeActionsThisTurn(state, playerId) {
+    for (let steps = 0; steps < 12; steps++) {
+      state = this.#resolveUntapChoiceQuick(state, playerId, true);
+      const move = this.#greedyMove(state, playerId, true);
+      if (!move || move.type === 'END_TURN') break;
+      const { state: nextState, result } = this.simulator.apply(state, this.index, move);
+      if (!result.success) break;
+      state = nextState;
+    }
+    return this.#resolveUntapChoiceQuick(state, playerId, true);
   }
 
   #finishTurnGreedy(state, playerId, hasPlacedDieThisTurn, maxRolloutMoves) {
