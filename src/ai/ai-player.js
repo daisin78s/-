@@ -137,8 +137,13 @@ class AIPlayer {
     this.evaluator = evaluator;
     this.simulator = simulator;
     // ローマ市街・図書館・市場の前に換える数を、この評価で一番良い1つに決める (2026-11-30, move-generator.jsの#withPreConvertedPlacements)。
+    // 今の1手を決める時(#preConvertDeep)は、置いたあとこのターンのフリーアクションまで打った点で比べる (2026-11-30, per user
+    // のナビのバグ報告(R3強化3枚)→ 案Aに「おねがい」-- 置いた直後の点では赤〇5個を選び、強化3枚に要る7個を選べなかった)。
+    // 先読みの中では重くなるので、今まで通り置いた直後の点。
     if (moveGenerator && evaluator && typeof moveGenerator.preConvertScore !== 'function') {
-      moveGenerator.preConvertScore = (st, pid) => evaluator.score(st, pid);
+      moveGenerator.preConvertScore = (st, pid) => (this.#preConvertDeep
+        ? evaluator.score(this.#playFreeActionsThisTurn(st, pid), pid)
+        : evaluator.score(st, pid));
     }
     const opts = options || {};
     this.lookaheadExtraTurns = opts.lookaheadExtraTurns !== undefined ? opts.lookaheadExtraTurns : 0;
@@ -262,6 +267,8 @@ class AIPlayer {
   }
 
   #topLevelDecision = false;
+  #preConvertDeep = false; // 上のpreConvertScore参照
+  #inUntapFollowUp = false; // #greedyMoveのアンタップできるカードの先読み中(入れ子にしない)
   #plannedCourtierBuild = null;
 
   /** R4の読み切りの手がモニュメントを建てる手で、宮廷人(JOB010)がアンタップなら、先に宮廷人を使う(1資源軽減だけ、
@@ -477,7 +484,9 @@ class AIPlayer {
     let forcedAtTop;
     try { forcedAtTop = this.#checkForcedMoves(state, playerId, context); } finally { this.#topLevelDecision = false; }
     if (forcedAtTop) return forcedAtTop;
-    let moves = this.moveGenerator.generateMoves(state, this.index, playerId, context);
+    let moves;
+    this.#preConvertDeep = true;
+    try { moves = this.moveGenerator.generateMoves(state, this.index, playerId, context); } finally { this.#preConvertDeep = false; }
     if (skipDieOnlyTaps) {
       moves = moves.filter((m) => {
         if (m.type !== 'BARE_TAP') return true;
@@ -505,6 +514,12 @@ class AIPlayer {
       // このターン中に 評価値が上がっている」-- 市場で黄〇を作って交渉術・測量術でカードを何枚も取る道が、置いた直後の点では低く、
       // 先読みする上位3つに入らなかった)。
       if (!(context && context.hasPlacedDieThisTurn) && DICE_MOVE_TYPES.has(move.type) && move.type !== 'PASS_DIE') {
+        score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
+      }
+      // アンタップできるカード(皇女・軍団長LV2など)を取る手は、「取る → 起こす → 起こしたカードをもう一度使う」まで打った点も見る
+      // (2026-11-30, per user「問題は 皇女 元老院 パンとサーカス全部とれるのに そこまでいかないことでは」-- 市場に置いた後、
+      // 交渉術で皇女を取る手が取った直後の点で低く、高等学問を選んでいた。#greedyMoveと同じ決まりを今の1手にも)。
+      else if (this.#acquiresUntapCard(move)) {
         score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
       }
       scored.push({ move, resultState, score });
@@ -874,16 +889,48 @@ class AIPlayer {
     const moves = this.moveGenerator.generateMoves(state, this.index, playerId, context);
     let best = null;
     let bestScore = -Infinity;
+    const scoredTaps = [];
     for (const move of moves) {
       const { state: resultState, result } = this.simulator.apply(state, this.index, move);
       if (!result.success) continue;
-      const score = this.evaluator.score(resultState, playerId);
+      let score = this.evaluator.score(resultState, playerId);
+      // アンタップできるカードを取る手は「取る → 起こす → 起こしたカードをもう一度使う」まで打った点も見る (2026-11-30, 同じ報告。
+      // 取った直後の点には、起こしたカードをもう一度使える分が入らず、皇女より中央広場などが高く見えていた)。入れ子は1段まで。
+      if (!this.#inUntapFollowUp && this.#acquiresUntapCard(move)) {
+        this.#inUntapFollowUp = true;
+        try {
+          score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
+        } finally {
+          this.#inUntapFollowUp = false;
+        }
+      }
+      if (move.type === 'BARE_TAP' && !move.chosenDieId && !this.#acquiresUntapCard(move)) scoredTaps.push({ move, score });
       if (score > bestScore) {
         bestScore = score;
         best = move;
       }
     }
+    // 取るとアンタップできるカード(皇女・軍団長LV2など、ONCEがUNTAP_CHOICE)は、先に使えるタップのカードを使ってから取る
+    // (2026-11-30, per user「基本は ３枚先にタップしたじょうたいで 皇女を獲得して もう一度使う」)。先に取ると、起こすカードが
+    // 無くてアンタップの得が出ない。点が下がらないタップ(今の盤面の点以上)があれば、そちらを先に打つ。
+    if (best && this.#acquiresUntapCard(best) && scoredTaps.length > 0) {
+      const now = this.evaluator.score(state, playerId);
+      let firstTap = null;
+      for (const t of scoredTaps) if (t.score >= now && (!firstTap || t.score > firstTap.score)) firstTap = t;
+      if (firstTap) return firstTap.move;
+    }
     return best;
+  }
+
+  /** この手で、取るとアンタップできるカード(ONCEがUNTAP_CHOICE、皇女・軍団長LV2など)を取る/LVアップするか。 */
+  #acquiresUntapCard(move) {
+    const key = move && move.buildCandidateKey;
+    if (!key) return false;
+    try {
+      return /UNTAP_CHOICE/.test(String(getCardRow(this.index, String(key).replace(/^U:/, '')).ONCE || ''));
+    } catch (e) {
+      return false;
+    }
   }
 
   /** Genuine multi-ply NARROWING beam search (2026-09-13, per user request: "5→3→2→2→1のようにできない
