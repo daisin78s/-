@@ -19592,7 +19592,9 @@ function renderRoundPassButton(state, next) {
   // 2026-10-16, per user spec: "ダイスを置けるエリアが0か1になったらラウンドパスボタンを光らせる"(全ての
   // ゲームで、チュートリアル限定ではない) -- countPlaceableMapsForPlayerが0/1の時も同じchange-highlight
   // を立てる。hasDiceLeftThisRoundがfalseの時(置くダイスが無い)は無駄な計算を避ける。
-  const fewPlaceableAreas = hasDiceLeftThisRound && countPlaceableMapsForPlayer(state, playerId) <= 1;
+  // 2026-11-30, per user「置ける場所が 1個もないとき」+A案: 1か所以下→0か所に変更。AIがラウンドパスをすすめる時は
+  // ナビON時の下のnav-highlightで光る(ナビOFF時はAIに考えさせない)。
+  const fewPlaceableAreas = hasDiceLeftThisRound && countPlaceableMapsForPlayer(state, playerId) === 0;
   btn.classList.toggle('change-highlight', tutorialRoundPassButtonGlowing || fewPlaceableAreas);
   // ナビ機能 (2026-10-18, per user request: "メインアクションなしの時も タップアクション ラウンドパス
   // なども候補手として表示されるようにして") -- navSuggestedMoveがPASS_DIE(このボタンがまとめて行う
