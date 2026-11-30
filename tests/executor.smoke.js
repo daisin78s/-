@@ -1505,6 +1505,24 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
 }
 
 {
+  // 暴食(CON006B, 〇MAX7)の上限はパンとサーカスの後 (2026-11-30, per user報告「パンとサーカスがあるから暴食発動しないはず」)。
+  const run = (k, z, choice) => {
+    const s = freshState();
+    giveCard(s, 'CON006B', 'P1');
+    giveCard(s, 'B301A', 'P1');
+    const p = getPlayerRef(s, 'P1');
+    p.resources.K = k;
+    p.resources.Z = z;
+    if (choice) p.anyPaymentChoice = choice;
+    executor.applyTurnEnd(s, index, 'P1');
+    return [p.resources.K, p.resources.Z, p.resources.VP || 0];
+  };
+  check('暴食+パンとサーカス 〇8: パンとサーカスで7になり暴食は発動しない', run(8, 15), [7, 15, 1]);
+  check('暴食+パンとサーカス 〇9: パンとサーカスで8、暴食で7', run(9, 0), [7, 0, 1]);
+  check('暴食+パンとサーカス 〇8を人脈で払う: 暴食で7', run(8, 15, { Z: 1 }), [7, 14, 1]);
+}
+
+{
   // 赤〇/青〇/黄〇の使用料 (2026-11-09, per user「使用料 変更しました」+ 回答): その資源 -> Z -> (赤〇なら権力者は〇)、
   // 足りない1つにつき-1VP、ターン終了は止めない。回収はその資源のまま。
   const feeState = (res, extra) => {

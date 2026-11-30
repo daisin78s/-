@@ -1966,20 +1966,15 @@ function applyTurnEnd(state, index, playerId) {
   // (2026-11-27, per user 案2 + QA「Q.「心配」と「パンとサーカス」を両方持っている時、パンとサーカスで〇が0になったらどうなりますか？
   // A.-1VPされません（心配はパンとサーカスで変換する前に判定します）」)。心配の判定に使う〇は戻り値の kBeforeAnyPay。
   const deferredAnyPayRows = [];
+  // 暴食などの上限(RESOURCE_LIMIT)はパンとサーカスの後 (2026-11-30, per user報告「パンとサーカスがあるから暴食発動しないはず」
+  // →順番を「使用料→ほかのターン終了時の効果→心配の判定→パンとサーカス→暴食の上限」に変えてOK)。
+  const deferredLimitCmds = [];
   for (const { row } of ownedCardRows(state, index, playerId)) {
     if (!row.TURNEND) continue;
     if (/^CHANGE\(\d*ANY,/.test(String(row.TURNEND).trim())) { deferredAnyPayRows.push(row); continue; }
     for (const cmd of lowerProgram(parse(row.TURNEND))) {
       if (cmd.type === 'RESOURCE_LIMIT') {
-        // Decrease by exactly 1, not clamp straight down to the limit (2026-09-14, per user request:
-        // "暴食の7Kを超えたKターン終了時に1Kだけ減らすように変更お願い" -- this actually FIXES a
-        // mismatch with 暴食/CON006A's own printed WARNING/INST text, which already said "1個消費します"
-        // /"1個消費" -- the engine was clamping straight to the cap in one shot instead, losing far more
-        // than the card's own text ever promised whenever `have` was more than 1 over the limit). Still a
-        // no-op once already at/under the limit -- multiple turns of being over it are needed to fully
-        // return to the cap, one unit at a time.
-        const have = player.resources[cmd.resource] || 0;
-        if (have > cmd.limit) player.resources[cmd.resource] = have - 1;
+        deferredLimitCmds.push(cmd);
       } else if (cmd.type === 'FORCE_CONVERT') {
         const have = player.resources[cmd.from] || 0;
         if (have <= 0) continue;
@@ -2029,6 +2024,17 @@ function applyTurnEnd(state, index, playerId) {
         notifyActivation(state, playerId, physicalId, row.ID, 'PASSIVE');
       }
     }
+  }
+  for (const cmd of deferredLimitCmds) {
+    // Decrease by exactly 1, not clamp straight down to the limit (2026-09-14, per user request:
+    // "暴食の7Kを超えたKターン終了時に1Kだけ減らすように変更お願い" -- this actually FIXES a
+    // mismatch with 暴食/CON006A's own printed WARNING/INST text, which already said "1個消費します"
+    // /"1個消費" -- the engine was clamping straight to the cap in one shot instead, losing far more
+    // than the card's own text ever promised whenever `have` was more than 1 over the limit). Still a
+    // no-op once already at/under the limit -- multiple turns of being over it are needed to fully
+    // return to the cap, one unit at a time.
+    const have = player.resources[cmd.resource] || 0;
+    if (have > cmd.limit) player.resources[cmd.resource] = have - 1;
   }
   refundUnusedValueChangeTaps(state, index, player);
   // GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)'s flag is turn-scoped.

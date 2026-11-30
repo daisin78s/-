@@ -8646,6 +8646,9 @@ function turnEndWarnings(state, playerId) {
         if (cmd.resource === 'K' && pendingKFeeAmount(player) && amount >= pendingKFeeAmount(player)) {
           amount -= pendingKFeeAmount(player);
         }
+        // パンとサーカス(CHANGE(nANY,...))は暴食などの上限より先に払う(executor.applyTurnEnd、2026-11-30)ので、
+        // それで払う〇も先に引く(払い方を選んでいればその内訳、なければ自動の内訳)。
+        if (cmd.resource === 'K') amount -= turnEndAnyPayKAmount(state, playerId, { ...player.resources, K: amount });
         if (amount > cmd.limit) warnings.push({ physicalId, warningText: row.WARNING, kind: 'RESOURCE_LIMIT' });
       } else if (cmd.type === 'FORCE_CONVERT' && (player.resources[cmd.from] || 0) > 0) {
         warnings.push({ physicalId, warningText: row.WARNING, kind: 'FORCE_CONVERT' });
@@ -8682,6 +8685,30 @@ function turnEndWarnings(state, playerId) {
     warnings.push({ physicalId: null, warningText: `使用料の${FEE_RESOURCE_NAMES[player.pendingFee.resource]}が${feeShort}つ足りないため、-${feeShort}VPになります`, kind: 'FEE_SHORT' });
   }
   return warnings;
+}
+
+/** ターン終了時のパンとサーカス(TURNENDがCHANGE(nANY,...))で払う〇の数 (2026-11-30)。resources: 払う直前の資源。 */
+function turnEndAnyPayKAmount(state, playerId, resources) {
+  const player = state.players.find((p) => p.id === playerId);
+  const primary = executorMod.anyPayPrimary(state, INDEX, playerId);
+  let rest = { ...resources };
+  let kPaid = 0;
+  for (const physicalId of player.ownedCardPhysicalIds) {
+    const cardState = state.cards[physicalId];
+    if (!cardState) continue;
+    const text = String(dataLoaderMod.getCardRow(INDEX, cardState.currentFaceId).TURNEND || '').trim();
+    if (!/^CHANGE\(\d*ANY,/.test(text)) continue;
+    const need = executorMod.anyPayNeedOfText(text, rest);
+    if (need <= 0) continue;
+    const choice = player.anyPaymentChoice;
+    const choiceTotal = choice ? ['K', 'A', 'B', 'C', 'Z'].reduce((s, r) => s + (choice[r] || 0), 0) : 0;
+    const pay = (choice && choiceTotal === need && (choice.K || 0) <= (rest.K || 0))
+      ? choice : executorMod.defaultAnyPayment(rest, need, primary);
+    if (!pay) continue;
+    for (const r of Object.keys(pay)) rest[r] = (rest[r] || 0) - pay[r];
+    kPaid += pay.K || 0;
+  }
+  return kPaid;
 }
 
 const FEE_RESOURCE_NAMES = { A: '赤〇', B: '青〇', C: '黄〇', K: '〇' };
