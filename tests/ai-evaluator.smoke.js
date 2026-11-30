@@ -11,7 +11,7 @@
 const path = require('path');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
 const { createEmptyGameState, createPlayer, createDie, createCardInstance, createMapState } = require('../src/game-state');
-const { buildEvalTable } = require('../src/ai/eval-table');
+const { buildEvalTable, resourceHoldingValue } = require('../src/ai/eval-table');
 const { Evaluator } = require('../src/ai/evaluator');
 
 const raw = loadGameData(path.join(__dirname, '..', 'data', 'game.json'));
@@ -60,6 +60,8 @@ for (const name of ['複合ダイス強化で水道橋を獲得', '複合ダイ�
   raw['評価値'].find((r) => r.ID === '元老院支配拡張相性')['3R'] = 15;
 }
 const evalTable = buildEvalTable(raw);
+// 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える (2026-11-30, eval-table.jsのresourceHoldingValue)。
+const hv = (round, resource, count) => resourceHoldingValue(evalTable, round, resource, count);
 const evaluator = new Evaluator(index, evalTable);
 const evaluatorQstAware = new Evaluator(index, evalTable, { qstAware: true }); // see AI LV3's own doc in main.js
 const evaluatorConBuildAware = new Evaluator(index, evalTable, { conBuildAware: true }); // see AI LV4's own doc in main.js
@@ -95,7 +97,7 @@ function freshState(round) {
   const whiteDie = createDie('d2', 'WHITE');
   p1.dice.push(colorDie, whiteDie);
 
-  const expected = 2 * evalTable[1].K + 1 * evalTable[1].A + 1 * evalTable[1].VP + 1 * evalTable[1].D + 1 * evalTable[1].wD + 2 * 3 * evalTable[1].K; // K + A + VP + 色ダイスの数×D + 白ダイスの数×wD + 残した色・白ダイスの〇3 (2026-11-26 Ver.1.1744)
+  const expected = hv(1, 'K', 2) + hv(1, 'A', 1) + 1 * evalTable[1].VP + 1 * evalTable[1].D + 1 * evalTable[1].wD + 2 * 3 * evalTable[1].K; // K + A + VP + 色ダイスの数×D + 白ダイスの数×wD + 残した色・白ダイスの〇3 (2026-11-26 Ver.1.1744)
   check('Score sums resources + unplaced dice using round-1 eval-table weights', evaluator.score(state, 'P1'), expected);
 }
 
@@ -621,7 +623,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   p1.resources.A = 3;
   p1.resources.B = 2;
   p1.resources.C = 2; // total 7 -- exactly at CON005B's limit, not over it
-  const expected = 3 * evalTable[1].A + 2 * evalTable[1].B + 2 * evalTable[1].C; // CON005B itself contributes 0 (no row in 評価値, no printed VP)
+  const expected = hv(1, 'A', 3) + hv(1, 'B', 2) + hv(1, 'C', 2); // CON005B itself contributes 0 (no row in 評価値, no printed VP)
   check('At exactly the RESOURCE_TOTAL_LIMIT (7), no lockout penalty applies', evaluator.score(state, 'P1'), expected);
 }
 {
@@ -631,7 +633,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   p1.resources.A = 4;
   p1.resources.B = 2;
   p1.resources.C = 2; // total 8 -- 1 over CON005B's limit of 7
-  const expected = 4 * evalTable[1].A + 2 * evalTable[1].B + 2 * evalTable[1].C - 1000; // same holdings, minus the flat lockout penalty
+  const expected = hv(1, 'A', 4) + hv(1, 'B', 2) + hv(1, 'C', 2) - 1000; // same holdings, minus the flat lockout penalty
   check('One unit over the RESOURCE_TOTAL_LIMIT, the 1000-point lockout penalty applies', evaluator.score(state, 'P1'), expected);
 }
 {
@@ -669,13 +671,13 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   giveCard(state, 'CON006B', 'P1'); // 暴食: TURNEND=RESOURCE_LIMIT(K,7), eval-table value 0, no printed VP
   const p1 = state.players[0];
   p1.resources.K = 10; // 3 over 暴食's limit of 7 -- true post-TURNEND value is 9 (10-1), not 7
-  check('K past 暴食\'s RESOURCE_LIMIT(K,7) cap scores at have-1 (10 -> 9), not clamped to the limit (7)', evaluator.score(state, 'P1'), 9 * evalTable[1].K);
+  check('K past 暴食\'s RESOURCE_LIMIT(K,7) cap scores at have-1 (10 -> 9), not clamped to the limit (7)', evaluator.score(state, 'P1'), hv(1, 'K', 9));
 }
 {
   const state = freshState(1);
   const p1 = state.players[0];
   p1.resources.K = 10; // same 10K, but no RESOURCE_LIMIT-granting card owned at all
-  check('Without a RESOURCE_LIMIT card owned, the same 10K scores at its raw, uncapped value', evaluator.score(state, 'P1'), 10 * evalTable[1].K);
+  check('Without a RESOURCE_LIMIT card owned, the same 10K scores at its raw, uncapped value', evaluator.score(state, 'P1'), hv(1, 'K', 10));
 }
 {
   // The illustrative comparison itself: +9K (1->10, true post-TURNEND value 9) should still outscore
@@ -1093,18 +1095,18 @@ index.raw.QST = [
   state.phase = 'ROUND';
   const noK = structuredClone(state);
   noK.players[0].resources.K = 0;
-  check('R4 mid-round: holding 8K with 晩餐会 is worth 8K + 8VP', round6(evaluator.score(state, 'P1') - evaluator.score(noK, 'P1')), round6(8 * evalTable[4].K + 8 * evalTable[4].VP));
+  check('R4 mid-round: holding 8K with 晩餐会 is worth 8K + 8VP', round6(evaluator.score(state, 'P1') - evaluator.score(noK, 'P1')), round6(hv(4, 'K', 8) + 8 * evalTable[4].VP));
   const r3 = structuredClone(state);
   r3.round = 3;
   const r3noK = structuredClone(r3);
   r3noK.players[0].resources.K = 0;
   // 2026-11-25から: R3も晩餐会のVPを「今の〇の数で終わったら」で数える(per user「ここで晩餐会はなぜ」→案A「これで」)。
-  check('R3 mid-round: 晩餐会 VP credited for the K held (8K + 8VP)', round6(evaluator.score(r3, 'P1') - evaluator.score(r3noK, 'P1')), round6(8 * evalTable[3].K + 8 * evalTable[3].VP));
+  check('R3 mid-round: 晩餐会 VP credited for the K held (8K + 8VP)', round6(evaluator.score(r3, 'P1') - evaluator.score(r3noK, 'P1')), round6(hv(3, 'K', 8) + 8 * evalTable[3].VP));
   const r2 = structuredClone(state);
   r2.round = 2;
   const r2noK = structuredClone(r2);
   r2noK.players[0].resources.K = 0;
-  check('R2 mid-round: still no 晩餐会 VP credited (only the K themselves)', round6(evaluator.score(r2, 'P1') - evaluator.score(r2noK, 'P1')), round6(8 * evalTable[2].K));
+  check('R2 mid-round: still no 晩餐会 VP credited (only the K themselves)', round6(evaluator.score(r2, 'P1') - evaluator.score(r2noK, 'P1')), round6(hv(2, 'K', 8)));
 }
 
 // ---------------------------------------------------------------------------

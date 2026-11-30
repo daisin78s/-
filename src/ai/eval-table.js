@@ -37,7 +37,64 @@ function buildEvalTable(rawData) {
       byRound[round][row.ID] = EVAL_LOWER_BOUNDS[row.ID] !== undefined ? Math.max(EVAL_LOWER_BOUNDS[row.ID], value) : value;
     }
   }
+  repairResourceTiers(byRound);
   return byRound;
+}
+
+/* 資源を何個持っている時に何点か (2026-11-30, per user「A12やB12やC12 より A4B4C4のほうが 使いやすい」→ 何個目かで点を上下させる
+ * 案 + 回答: 〇・赤〇・青〇・黄〇・人脈 / ラウンド別 / 1,2,3,4,6,8,10個の7段 / 最初は1個あたり〇2・赤〇青〇黄〇3・人脈4 /
+ * それは1個の点の下限でもある / 3＝＜A1＜A2＜A3＜A4)。評価値シートの行 "A_1","A_2",...,"A_10"(1R〜4R) が「その個数を持っている時の
+ * 合計の点」。5・7・9個は前後の段の間を直線で、11個目からは1個ごとに (10個の点 - 8個の点) / 2 を足す。行が無ければ今まで通り
+ * 「1個の値段(行 "A")× 個数」。 */
+const RESOURCE_TIER_COUNTS = [1, 2, 3, 4, 6, 8, 10];
+const RESOURCE_TIER_FIRST_MIN = { K: 2, A: 3, B: 3, C: 3, Z: 4 };
+const RESOURCE_TIER_STEP_MIN = 0.01; // 1段多いほうが必ず高い(同じ点にしない)
+function resourceTierId(resource, count) {
+  return `${resource}_${count}`;
+}
+/** 表(1R〜4R)の段の点を決まりに合わせて直す: 1個の点は下限以上、多い段ほど高い。進化AIの挑戦者にも使う。 */
+function repairResourceTiers(table) {
+  for (const round of [1, 2, 3, 4]) {
+    const t = table[round];
+    if (!t) continue;
+    for (const resource of Object.keys(RESOURCE_TIER_FIRST_MIN)) {
+      if (t[resourceTierId(resource, 1)] === undefined) continue;
+      let prev = null;
+      for (const n of RESOURCE_TIER_COUNTS) {
+        const id = resourceTierId(resource, n);
+        let value = typeof t[id] === 'number' ? t[id] : 0;
+        if (prev === null) value = Math.max(RESOURCE_TIER_FIRST_MIN[resource], value);
+        else value = Math.max(prev + RESOURCE_TIER_STEP_MIN, value);
+        t[id] = Math.round(value * 1000) / 1000;
+        prev = t[id];
+      }
+    }
+  }
+  return table;
+}
+/** resource を count 個持っている時の点(上の段の表から)。段の行が無ければ「1個の値段 × 個数」。 */
+function resourceHoldingValue(table, round, resource, count) {
+  if (!(count > 0)) return 0;
+  const r = Math.max(1, Math.min(4, round));
+  const t = table[r] || {};
+  if (!(resource in RESOURCE_TIER_FIRST_MIN) || t[resourceTierId(resource, 1)] === undefined) return count * ((t[resource]) || 0);
+  const at = (n) => t[resourceTierId(resource, n)];
+  const last = RESOURCE_TIER_COUNTS[RESOURCE_TIER_COUNTS.length - 1];
+  if (count >= last) {
+    const prevN = RESOURCE_TIER_COUNTS[RESOURCE_TIER_COUNTS.length - 2];
+    const perUnit = (at(last) - at(prevN)) / (last - prevN);
+    return at(last) + (count - last) * perUnit;
+  }
+  for (let i = 0; i < RESOURCE_TIER_COUNTS.length; i++) {
+    const n = RESOURCE_TIER_COUNTS[i];
+    if (count === n) return at(n);
+    if (count < n) {
+      const lo = i === 0 ? 0 : RESOURCE_TIER_COUNTS[i - 1];
+      const vLo = i === 0 ? 0 : at(lo);
+      return vLo + (at(n) - vLo) * (count - lo) / (n - lo);
+    }
+  }
+  return 0;
 }
 
 /** 資源・ダイス・白ダイス・VPの評価値の下限 (2026-11-30, per user のナビのバグ報告「酒場より1番LV2の方が資源総数増えるけど
@@ -88,6 +145,6 @@ function isStructurallyBlankRound(id, round) {
   return false;
 }
 
-module.exports = { buildEvalTable, evalValue, isStructurallyBlankRound, EVAL_LOWER_BOUNDS };
+module.exports = { buildEvalTable, evalValue, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, RESOURCE_TIER_COUNTS, RESOURCE_TIER_FIRST_MIN, resourceTierId, repairResourceTiers, resourceHoldingValue };
 
 })();

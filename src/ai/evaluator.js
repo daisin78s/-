@@ -24,7 +24,7 @@ const { parse } = require('../dsl-parser');
 const executor = require('../executor');
 const board = require('../board');
 const qst = require('../qst');
-const { evalValue } = require('./eval-table');
+const { evalValue, resourceHoldingValue } = require('./eval-table');
 const evalAll = require('./eval-all');
 const monumentIncentive = require('./monument-incentive');
 const { cloneState } = require('../game-state');
@@ -294,7 +294,8 @@ class Evaluator {
       const have = player.resources[resource] || 0;
       const limit = resourceLimits[resource];
       const effective = limit !== undefined && have > limit ? have - 1 : have;
-      total += effective * v(resource);
+      // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える(eval-table.jsのresourceHoldingValue、2026-11-30)。BZは今まで通り。
+      total += resource === 'BZ' ? effective * v(resource) : resourceHoldingValue(this.evalTable, round, resource, effective);
     }
     total += (player.resources.VP || 0) * v('VP');
 

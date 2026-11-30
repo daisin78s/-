@@ -60,7 +60,7 @@ const crypto = require('crypto');
 const { spawnSync, execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
-const { buildEvalTable, isStructurallyBlankRound, EVAL_LOWER_BOUNDS } = require('../src/ai/eval-table');
+const { buildEvalTable, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, repairResourceTiers } = require('../src/ai/eval-table');
 const rng = require('../src/rng');
 const cardPairStats = require('./card_pair_stats');
 const cardAcqStats = require('./card_acq_stats'); // カードを取ったラウンドと順位 (2026-11-24)
@@ -177,6 +177,8 @@ function makeChallenger(champion, id, seed, onlyIds = null) {
       changes.push(`${key} ${round}R ${+before.toFixed(3)}→${genome[round][key]}`);
     }
   }
+  // 資源の段(A_1〜A_10など)は「1個の点は下限以上・多い段ほど高い」に直す (2026-11-30, eval-table.jsのrepairResourceTiers)。
+  repairResourceTiers(genome);
   return { id, seed, genome, changes, games: [] };
 }
 
