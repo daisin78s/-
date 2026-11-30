@@ -403,6 +403,16 @@ class MoveGenerator {
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
     if (!context.hasPlacedDieThisTurn) moves = this.#withPreConvertedPlacements(state, index, player, moves);
+    // 同じカードを「タップ(交渉術・土木技術・研究・測量術など)で取る手」でも取れるなら、「ダイスを置いて取る手」は候補にしない
+    // (2026-12-01, per user「カードを獲得するときは 交渉術や 土木を ゆうせんするようにしてほしい」→「A」: タップで取って、ダイスは
+    // ほかに使う)。ダイスをほかの所に置く手は残る。
+    {
+      const tapKeys = new Set(moves.filter((m) => m.type === 'BARE_TAP' && m.buildCandidateKey).map((m) => m.buildCandidateKey));
+      if (tapKeys.size > 0) {
+        moves = moves.filter((m) => !((m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE' || m.type === 'PLACE_DICE_GROUP')
+          && m.buildCandidateKey && tapKeys.has(m.buildCandidateKey)));
+      }
+    }
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
   }
 

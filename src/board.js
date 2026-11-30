@@ -2022,6 +2022,7 @@ function resolveBuildNew(state, index, context, candidate) {
   const player = state.players.find((p) => p.id === context.playerId);
   // 取った時の手番の数(PlayerState.turnCount、executor.applyTurnEnd)。AIの「見込み」の減り方に使う (2026-11-30)。
   inst.acquiredTurn = (player && player.turnCount) || 0;
+  inst.acquiredRound = state.round; // 取ったラウンド(AIの「このラウンドでまだ使えるタップ」用、2026-12-01)
   putCard(state, inst);
   player.ownedCardPhysicalIds.push(inst.physicalId);
 

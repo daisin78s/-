@@ -358,8 +358,13 @@ class Evaluator {
     let value = 0;
     try {
       for (const cmd of lowerProgram(parse(text))) {
-        // カードを取るタップは白ダイス1個分 (2026-11-30, per user「白ダイス１個分 軽減を持っているならそれはZ分」)。
-        if (cmd.type === 'BUILD') value += evalValue(this.evalTable, round, 'wD');
+        // カードを取るタップは「カード獲得タップ」の行(2026-12-01, per user「カードを取るタップ1回を「白ダイス1個分」で数えています
+        // こっちをかえるか」-- 白ダイスの値(7.5など)は低すぎるが、白ダイス自体を上げると目を変えるカードを取りすぎるため)。
+        // 行が無い古い表では白ダイス1個分。
+        if (cmd.type === 'BUILD') {
+          const own = this.evalTable[Math.max(1, Math.min(4, round))];
+          value += own && own['カード獲得タップ'] !== undefined ? evalValue(this.evalTable, round, 'カード獲得タップ') : evalValue(this.evalTable, round, 'wD');
+        }
         else if (cmd.type === 'ADD') {
           for (const item of cmd.items) {
             const count = item.count && item.count.kind === 'literal' ? item.count.value : 0;
@@ -418,6 +423,25 @@ class Evaluator {
     // など)1枚ごとに、持っているタップのカードの得の大きい順にn枚分の合計 ×「アンタップ見込み」(評価値シートの行、最初は1.0)。
     // タップの得: もらう資源・VP・ダイスの評価値、カードを取るタップは白ダイス1個分、軽減(BZ)は人脈1個分、それ以外は0。
     // 起こす相手のタップのカードが無ければ0。
+    // このラウンドでまだ使えるカードを取るタップ (2026-12-01, per user「交渉術 土木 研究は 獲得したラウンドに 使えるかどうかで 強さが
+    // 全然違う」+「測量も」): タップしていない、TAPにBUILDがあるカード(交渉術・土木技術・研究・測量術など)1枚ごとに、そのタップの得 ×
+    // min(1, このラウンドの残りダイス数 × 「未使用タップ見込み」(評価値シートの行、ダイス1個あたり、最初0.2))。ダイスがもう無ければ0。
+    // 割合は「残りダイス数 × 未使用タップ見込み(ダイス1個あたり、最初0.2)」、1まで (2026-12-01, per user「残りダイス数×0.2 （MAX1）は」)。
+    const diceLeftThisRound = player.dice.filter((d) => d.placedMapId === null && !d.passed).length;
+    const unusedTapRate = Math.min(1, diceLeftThisRound * v('未使用タップ見込み'));
+    if (unusedTapRate > 0) {
+      for (const id of player.ownedCardPhysicalIds) {
+        const card = state.cards[id];
+        // 取ったラウンドの中だけ (2026-12-01, per user「次のラウンドからは不要では」「獲得した ラウンドのみでどう」-- 次のラウンドは
+        // 初めに全部起きるので、カード自体の評価値に入っている)。取ったラウンドが分からない古いデータは数えない。
+        if (!card || card.tapped || card.acquiredRound !== state.round) continue;
+        let row;
+        try { row = getCardRow(this.index, card.currentFaceId); } catch (e) { continue; }
+        const text = String((row && row.TAP) || '').trim();
+        if (!/BUILD\(/.test(text)) continue;
+        total += unusedTapRate * this.#tapValue(text, round);
+      }
+    }
     const untapFactor = v('アンタップ見込み');
     if (untapFactor > 0) total += untapFactor * this.#untapPotential(state, player, round);
 
