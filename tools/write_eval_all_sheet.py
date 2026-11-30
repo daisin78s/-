@@ -42,7 +42,7 @@ from card_pair_synergy import PairSynergy  # noqa: E402
 POINTS_PER_RANK = 130
 SHRINK_GAMES = 200  # 2026-11-03から使っていない(points()参照)
 PLUS_MIN = 0.10
-MINUS_MAX = -0.30
+MINUS_MAX = -0.10  # 2026-11-30, per user: -0.30 -> -0.10(プラスのPLUS_MINとそろえる)。道化師×心配(-0.27)などが入らずナビの判断を誤らせていた
 MINUS_MIN_GAMES = 300
 FIXED_MAX = -100
 # 性格(CONの面)の単体の強さ = 対角のマス (2026-11-21, per user: 表と裏を選ぶ時に「その性格の平均順位の良さも点にして足す」
