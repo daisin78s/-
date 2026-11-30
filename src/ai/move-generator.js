@@ -419,13 +419,16 @@ class MoveGenerator {
     const r = applyInPlace(tapped, index, { type: 'BARE_TAP', playerId, physicalId });
     if (!r.success) return { physicalId, moves: [] };
     const isKConversionArea = (mapId) => {
-      try { return /^CHANGE\(K,[ABC],ALL\)/.test(String(getAreaRow(index, tapped.maps[mapId].currentAreaId).ACTION || '').trim()); } catch (e) { return false; }
+      // どの資源でも払えるエリア(酒場・孤児院・訓練場LV1、CHANGE(nANY,...))も、〇から先に払うので直前に使う (2026-11-30, per user
+      // のナビのバグ報告「酒場に行くなら農場主使ってからでは」→「4Rでも 人脈＞食料 じゃないの」→ 孤児院・訓練場LV1も「いれて」)。
+      try { return /^CHANGE\(K,[ABC],ALL\)|^CHANGE\(\d*ANY,/.test(String(getAreaRow(index, tapped.maps[mapId].currentAreaId).ACTION || '').trim()); } catch (e) { return false; }
     };
     const tappedPlayer = tapped.players.find((p) => p.id === playerId);
     const preTap = { physicalId };
     const out = [];
     for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
-      if (m.type === 'PLACE_DIE' && isKConversionArea(m.mapId)) out.push({ ...m, preTap });
+      // ☆ダイス(道化師など)で置く手にも (2026-11-30、同じ報告 -- 道化師だと農場主を先に使う手が出ていなかった)。
+      if ((m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE') && isKConversionArea(m.mapId)) out.push({ ...m, preTap });
     }
     this.#placeOutcomes = null;
     return { physicalId, moves: out };

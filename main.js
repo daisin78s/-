@@ -1519,7 +1519,16 @@ function aiWorkerSelectMove(state, playerId, options) {
     // 点が同じなら、カードを早く取る手順の方(ai-player.jsのendgameFirstBuildStep、2026-11-25)。
     const firstBuild = (r) => (r.endgame.plan && Array.isArray(r.endgame.plan.steps) ? r.endgame.plan.steps.findIndex((st) => st.m && st.m.buildCandidateKey) : -1);
     const earlier = (b, a) => { const fb = firstBuild(b); const fa = firstBuild(a); return fb >= 0 && (fa < 0 || fb < fa); };
-    const win = withEndgame.length > 0 ? withEndgame.reduce((a, b) => (b.endgame.v > a.endgame.v || (b.endgame.v === a.endgame.v && earlier(b, a)) ? b : a)) : ok[0];
+    // 比べる順は ai-player.jsのendgameBetterと同じ: 最後の点(四捨五入) → カードを早く取る → 残った資源(点の小数の部分、2026-11-30)。
+    const better = (b, a) => {
+      const vb = Math.round(b.endgame.v);
+      const va = Math.round(a.endgame.v);
+      if (vb !== va) return vb > va;
+      if (earlier(b, a)) return true;
+      if (earlier(a, b)) return false;
+      return b.endgame.v > a.endgame.v;
+    };
+    const win = withEndgame.length > 0 ? withEndgame.reduce((a, b) => (better(b, a) ? b : a)) : ok[0];
     if (win.endgame) aiWorkerPost({ type: 'adopt', level, playerId, plan: win.endgame.plan });
     return win;
   });

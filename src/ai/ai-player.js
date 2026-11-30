@@ -564,6 +564,19 @@ class AIPlayer {
     const isResearchTap = (m) => m.type === 'BARE_TAP' && state.cards[m.physicalId] && state.cards[m.physicalId].currentFaceId === 'B005B';
     const beam = deduped.slice(0, beamWidth);
     for (const c of scored) if (isResearchTap(c.move) && !beam.includes(c)) beam.push(c);
+    // ダイスが増える手(訓練場など)は、上位に入っていなくても必ず先読みする (2026-11-30, per user のナビのバグ報告
+    // 「訓練場に2回行けるので今酒場を取る必要はない」→「追加色だいすはそのラウンド中にもう一度必ず使えるので 本来は評価が高い」→A案)。
+    // 増えたダイスの点(D)はその場では「そのダイスで次にできること」より低く出るので、上位3つから落ちて読まれなかった。
+    // 同じ考えの手は1つにした後(deduped)から、点の良い順に最大2つ。
+    const diceCountOf = (st) => { const p = st && st.players && st.players.find((pl) => pl.id === playerId); return p ? p.dice.length : 0; };
+    const diceBefore = diceCountOf(state);
+    let diceGainAdded = 0;
+    for (const c of deduped) {
+      if (diceGainAdded >= 2) break;
+      if (beam.includes(c) || diceCountOf(c.resultState) <= diceBefore) continue;
+      beam.push(c);
+      diceGainAdded++;
+    }
     let bestEntry = null;
     for (const candidate of beam) {
       // Once the time budget is already spent, don't start yet another candidate's rollout -- keep
@@ -1084,7 +1097,7 @@ class AIPlayer {
     for (const c of myReps) {
       if (Date.now() > rolloutDeadline) { anyTimedOut = true; break; }
       const r = this.#endgameRollout(c, playerId);
-      if (r && (!best || r.v > best.v || (r.v === best.v && buildsEarlier([{ m: c.m }].concat(r.steps), best.plan)))) {
+      if (r && (!best || endgameBetter(r.v, [{ m: c.m }].concat(r.steps), best.v, best.plan))) {
         best = { v: r.v, move: c.m, untap: c.untap, plan: [{ key: rootKey, m: c.m, untap: c.untap }].concat(r.steps), fromRollout: true };
       }
     }
@@ -1099,8 +1112,7 @@ class AIPlayer {
       const dfs = (s, placed, k) => {
         if (Date.now() - lt0 > share) { timedOut = true; return -1; }
         if (s.phase === 'GAME_END') {
-          const f = scoring.computeFinalScore(s, this.index, playerId);
-          const v = typeof f === 'number' ? f : f.total;
+          const v = this.#endgameFinalValue(s, playerId);
           if (v > found) { found = v; foundPath = stack.slice(); }
           return v;
         }
@@ -1127,7 +1139,7 @@ class AIPlayer {
       const v = Math.max(dfs(ch.c, ch.np, ch.k), found);
       if (timedOut) anyTimedOut = true;
       const chPlan = [{ key: rootKey, m: ch.m, untap: ch.untap }].concat(foundPath);
-      if (v >= 0 && (!best || v > best.v || (v === best.v && buildsEarlier(chPlan, best.plan)))) {
+      if (v >= 0 && (!best || endgameBetter(v, chPlan, best.v, best.plan))) {
         best = { v, move: ch.m, untap: ch.untap, plan: chPlan };
       }
     }
@@ -1168,8 +1180,21 @@ class AIPlayer {
       placed = m.type === 'END_TURN' ? false : (placed || DICE_MOVE_TYPES.has(m.type));
     }
     if (st.phase !== 'GAME_END') return null;
-    const f = scoring.computeFinalScore(st, this.index, playerId); // 終わった盤面なので、晩餐会などの終了時の点も入っている
-    return { v: typeof f === 'number' ? f : f.total, steps };
+    return { v: this.#endgameFinalValue(st, playerId), steps }; // 終わった盤面なので、晩餐会などの終了時の点も入っている
+  }
+
+  /** 読み切りの点: ゲーム終了時の点 + 残った資源の価値(4Rの評価値、人脈17.8・〇2.2など)をごく小さく(1VPに届かない)
+   * (2026-11-30, per user のナビのバグ報告「酒場に行くなら農場主使ってからでは」→「4Rでも 人脈＞食料 じゃないの」
+   * 「途中で 何かあって 予定が変更になる可能性もある」-- 読み切りは相手を動かさないので、最後の点が同じなら、予定が狂った時に
+   * 打てる手が多い「資源が多く残る手」を選ぶ)。比べる順は endgameBetter: 最後の点 → カードを早く取る → 残った資源。 */
+  #endgameFinalValue(st, playerId) {
+    const f = scoring.computeFinalScore(st, this.index, playerId);
+    const total = typeof f === 'number' ? f : f.total;
+    const p = st.players.find((pl) => pl.id === playerId);
+    const w = (this.evaluator && this.evaluator.evalTable && this.evaluator.evalTable[4]) || {};
+    let left = 0;
+    for (const r of ['K', 'A', 'B', 'C', 'Z', 'BZ']) left += Math.max(0, (p && p.resources[r]) || 0) * Math.max(0, w[r] || 0);
+    return total + Math.min(left, 100000) * ENDGAME_LEFTOVER_SCALE;
   }
 
   /** アンタップするカードの選び方(重さの合計が上限以内で、これ以上足せない組)を全部挙げる。 */
@@ -1284,6 +1309,18 @@ class AIPlayer {
  * 「コロッセオが取れるのに孤児院に行こうとする 宮廷人を使うと推奨が変わる」+ 前の回答「(後で取る予定のカードが)確定していて
  * それの方が点数が高いなら それでもいい」-- 読み切りは相手を動かさないので「今孤児院→次にコロッセオ」と「今コロッセオ→次に
  * 孤児院」が同じ点になり、先に読んだ方を選んでいた。実際は待つ間に相手に取られることがある)。planA の方が早ければtrue。 */
+const ENDGAME_LEFTOVER_SCALE = 1e-6; // 残った資源の価値を最後の点に足す時の倍率(合計が0.1VPに届かない)
+/** 読み切りの点 vA(手順planA) が vB(planB) より良いか: 最後の点(四捨五入) → カードを早く取る(buildsEarlier) → 残った資源
+ * (#endgameFinalValueの小数の部分) の順に比べる (2026-11-30)。 */
+function endgameBetter(vA, planA, vB, planB) {
+  const a = Math.round(vA);
+  const b = Math.round(vB);
+  if (a !== b) return a > b;
+  if (buildsEarlier(planA, planB)) return true;
+  if (buildsEarlier(planB, planA)) return false;
+  return vA > vB;
+}
+
 function buildsEarlier(planA, planB) {
   const first = (plan) => (Array.isArray(plan) ? plan.findIndex((st) => st && st.m && st.m.buildCandidateKey) : -1);
   const a = first(planA);
