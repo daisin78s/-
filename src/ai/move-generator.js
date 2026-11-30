@@ -496,8 +496,13 @@ class MoveGenerator {
       if (h1 + h2 === 0) { out.push(m); continue; }
       let best = m;
       let bestScore = -Infinity;
-      for (let n1 = 0; n1 <= h1; n1++) {
-        for (let n2 = 0; n2 <= h2; n2++) {
+      // 換える数は色ごとに、7個以上なら「0・4分の1・半分・4分の3・全部」の5段階 (2026-11-30, per user「換える数の組み合わせをしぼる」に「おねがい」
+      // -- 1個ずつ全部だと赤〇9・青〇6で70通りになり、最初の1手に数秒かかった)。
+      // 6個以下の色は1個ずつ全部(5段階だと、青〇6個の時に4個換えるなどの大事な数が抜けた)。
+      const steps = (h) => (h <= 6 ? Array.from({ length: h + 1 }, (_, i) => i)
+        : [...new Set([0, Math.round(h / 4), Math.round(h / 2), Math.round((h * 3) / 4), h])]);
+      for (const n1 of steps(h1)) {
+        for (const n2 of steps(h2)) {
           const preConvert = {};
           if (n1 > 0) preConvert[r1] = n1;
           if (n2 > 0) preConvert[r2] = n2;

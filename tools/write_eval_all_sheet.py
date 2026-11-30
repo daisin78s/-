@@ -129,6 +129,19 @@ if ws.max_row >= 2:
             if cell.value <= FIXED_MAX:
                 set_fixed(a, b, cell.value)
 
+# 手で決めた固定のマス(-100より上でも書き直さない) (2026-11-30, per user のバグ報告「道化師に幾何学やダイス目変換ほぼ意味ない」
+# → 道化師の時はこれらのカードの点を下げる「-50で」。データでは補正後の相性 -0.11〜-0.14 で、-0.30の条件に届かず空白だった)。
+MANUAL_FIXED = {
+    ('道化師', '幾何学'): -50,
+    ('道化師', '基礎学問'): -50,
+    ('道化師', '高等学問'): -50,
+}
+for (a_name, b_name), v in MANUAL_FIXED.items():
+    a_unit = unit_of(a_name)
+    b_unit = unit_of(b_name)
+    if a_unit and b_unit:
+        set_fixed(a_unit, b_unit, v)
+
 if seed_fixed:
     for sheet_name, header_row in (('評価値_JOB', 1), ('評価値_CON', 1)):
         src = wb[sheet_name]

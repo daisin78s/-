@@ -299,7 +299,8 @@ class Evaluator {
       let rowB;
       try { rowA = getCardRow(this.index, face); rowB = getCardRow(this.index, next); } catch (e) { continue; }
       if (!rowA || !rowB) continue;
-      const diff = evalValue(this.evalTable, round, next) - evalValue(this.evalTable, round, face)
+      const wildcardSkip = executor.getPassiveRules(state, this.index, player.id, 'WILDCARD_DICE').length > 0 && isDieChangeCardRow(rowA);
+      const diff = (wildcardSkip ? 0 : evalValue(this.evalTable, round, next) - evalValue(this.evalTable, round, face))
         + ((Number(rowB.VP) || 0) - (Number(rowA.VP) || 0)) * vVP;
       if (!(diff > 0)) continue;
       let afford = 0;
@@ -540,12 +541,15 @@ class Evaluator {
       // heldPairSumWithLevels で足す -- eval-all.js の heldUnits 参照。ここでは何もしない。)
     }
 
+    // 道化師など、ダイスが全部☆の時は、目を変えるタップのカード(幾何学・基礎学問・高等学問など)の評価値は0 (2026-11-30, per user の
+    // バグ報告「道化師に幾何学やダイス目変換ほぼ意味ない」)。カードのVPは今まで通り数える。
+    const allDiceWildcard = executor.getPassiveRules(state, this.index, playerId, 'WILDCARD_DICE').length > 0;
     for (const physicalId of player.ownedCardPhysicalIds) {
       const cardState = state.cards[physicalId];
       if (!cardState) continue;
       let row;
       try { row = getCardRow(this.index, cardState.currentFaceId); } catch (e) { continue; }
-      total += v(cardState.currentFaceId);
+      if (!(allDiceWildcard && isDieChangeCardRow(row))) total += v(cardState.currentFaceId);
       // RESOURCE cards (physicalId starting with 'R') excluded here (2026-09-23, see setup.
       // receiveInitialResources' own doc): their printed VP is now granted live into resources.VP
       // (already reflected via player.resources.VP elsewhere in this function), not counted as printed-
@@ -795,6 +799,11 @@ class Evaluator {
 
     return total;
   }
+}
+
+/** 目を変えるタップのカード(TAPにSET_DIE_VALUE・CHANGE_DIE_VALUE・SET_WILDCARDがある、幾何学・基礎学問・高等学問など)。 */
+function isDieChangeCardRow(row) {
+  return /SET_DIE_VALUE|CHANGE_DIE_VALUE|SET_WILDCARD/.test(String((row && row.TAP) || ''));
 }
 
 module.exports = { Evaluator };
