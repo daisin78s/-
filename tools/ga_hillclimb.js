@@ -81,6 +81,9 @@ const SMALL_VALUE_STEP_MIN = 0.5;
 const SMALL_VALUE_STEP_MAX = 2;
 const FACTOR_MIN = 0.05;
 const FACTOR_MAX = 0.20;
+// 割合の行 (2026-11-30): 0.3や1.0のような小さい数でも倍率(±5〜20%)で動かす。見込みの減りは1以上だと「減らない」になるので0.99まで。
+const RATIO_KEYS = new Set(['アンタップ見込み', 'LVアップ見込み', 'LVアップ見込み資源', '見込みの減り']);
+const RATIO_UPPER_BOUNDS = { '見込みの減り': 0.99 };
 
 function parseArgs(argv) {
   const positional = argv.filter((a) => !a.startsWith('--'));
@@ -173,13 +176,15 @@ function makeChallenger(champion, id, seed, onlyIds = null) {
     const smallStep = sign * (SMALL_VALUE_STEP_MIN + rng.next(r) * (SMALL_VALUE_STEP_MAX - SMALL_VALUE_STEP_MIN));
     for (const round of target) {
       const before = genome[round][key];
-      const after = Math.abs(before) < SMALL_VALUE_THRESHOLD
+      // 割合の行(アンタップ見込み・LVアップ見込みなど)は小さくても倍率で動かす (2026-11-30: ±0.5〜2だと0.3が2.3や0になった)。
+      const after = Math.abs(before) < SMALL_VALUE_THRESHOLD && !RATIO_KEYS.has(key)
         ? before + smallStep
         : before * factor;
       genome[round][key] = Math.round(after * 1000) / 1000;
       // 資源・ダイス・白ダイス・VPの下限 (2026-11-30, per user「資源 ダイス 白ダイス VP の下限は0で」→「食料 下限1 ABCZ下限3で」、
       // eval-table.jsのEVAL_LOWER_BOUNDS)。
       if (EVAL_LOWER_BOUNDS[key] !== undefined && genome[round][key] < EVAL_LOWER_BOUNDS[key]) genome[round][key] = EVAL_LOWER_BOUNDS[key];
+      if (RATIO_UPPER_BOUNDS[key] !== undefined && genome[round][key] > RATIO_UPPER_BOUNDS[key]) genome[round][key] = RATIO_UPPER_BOUNDS[key];
       changes.push(`${key} ${round}R ${+before.toFixed(3)}→${genome[round][key]}`);
     }
   }
