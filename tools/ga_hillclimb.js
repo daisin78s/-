@@ -223,7 +223,8 @@ function loadState(raw) {
   // 同じ--onlyでもう採用まで終わった(onlyDone)なら、起動し直しても絞り直さない(起動のコマンドに--onlyが残っていても全項目のまま)。
   if (args.only && args.onlyUntil) {
     // --only-until: 期限付きで絞る。期限が今より先で、まだその期限で絞っていなければ絞り始める。
-    if (args.onlyUntil > Date.now() && state.onlyUntil !== args.onlyUntil) {
+    // 同じ期限でも、動かす項目のリストが変わったら読み直す (2026-11-30: 資源の段に12・14個を足した時、期限が同じで読み直されなかった)。
+    if (args.onlyUntil > Date.now() && (state.onlyUntil !== args.onlyUntil || JSON.stringify(state.onlyIds || null) !== JSON.stringify(args.only))) {
       log(`動かす項目を ${args.only.join(',')} に絞ります(${new Date(args.onlyUntil).toISOString()}まで。採用があっても戻しません)。`);
       if (JSON.stringify(state.onlyIds || null) !== JSON.stringify(args.only)) {
         log('途中の挑戦者は捨てます。');
