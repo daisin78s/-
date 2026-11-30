@@ -74,8 +74,13 @@ const WORKER_COUNT = Math.max(1, os.cpus().length - 2);
 const BATCH_BOARDS = 4; // 1回の判定までの盤面数(x 4席 = 16試合)
 const MAX_GAMES = 240;
 const RANK_SD = 1.1; // 1試合の順位のばらつき(標準誤差の計算用、試合数が少ない時のぶれを避けて固定値)
-const SMALL_VALUE_THRESHOLD = 10; // これより小さい数字は倍率ではなく ±SMALL_VALUE_STEP だけ動かす(0から抜け出せるように)
-const SMALL_VALUE_STEP = 5;
+const SMALL_VALUE_THRESHOLD = 10; // これより小さい数字は倍率ではなく ±SMALL_VALUE_STEP_MIN〜MAX だけ動かす(0から抜け出せるように)
+// 動かす幅 (2026-11-30, per user「いま 上下させている割合 多い少ない？」→ 大きすぎる(ほとんど16〜32試合で不採用) →「調整お願い」):
+// 10以上は ±5〜20%(前は±15〜50%)、10未満は ±0.5〜2(前は-5〜+5のどこか)。
+const SMALL_VALUE_STEP_MIN = 0.5;
+const SMALL_VALUE_STEP_MAX = 2;
+const FACTOR_MIN = 0.05;
+const FACTOR_MAX = 0.20;
 
 function parseArgs(argv) {
   const positional = argv.filter((a) => !a.startsWith('--'));
@@ -164,11 +169,12 @@ function makeChallenger(champion, id, seed, onlyIds = null) {
     const rounds = [1, 2, 3, 4].filter((round) => !isStructurallyBlankRound(key, round));
     const target = rng.next(r) < 0.5 ? [rounds[Math.floor(rng.next(r) * rounds.length)]] : rounds;
     const sign = rng.next(r) < 0.5 ? -1 : 1;
-    const factor = 1 + sign * (0.15 + rng.next(r) * 0.35);
+    const factor = 1 + sign * (FACTOR_MIN + rng.next(r) * (FACTOR_MAX - FACTOR_MIN));
+    const smallStep = sign * (SMALL_VALUE_STEP_MIN + rng.next(r) * (SMALL_VALUE_STEP_MAX - SMALL_VALUE_STEP_MIN));
     for (const round of target) {
       const before = genome[round][key];
       const after = Math.abs(before) < SMALL_VALUE_THRESHOLD
-        ? before + (rng.next(r) * 2 - 1) * SMALL_VALUE_STEP
+        ? before + smallStep
         : before * factor;
       genome[round][key] = Math.round(after * 1000) / 1000;
       // 資源・ダイス・白ダイス・VPの下限 (2026-11-30, per user「資源 ダイス 白ダイス VP の下限は0で」→「食料 下限1 ABCZ下限3で」、

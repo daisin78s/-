@@ -97,7 +97,7 @@ function freshState(round) {
   const whiteDie = createDie('d2', 'WHITE');
   p1.dice.push(colorDie, whiteDie);
 
-  const expected = hv(1, 'K', 2) + hv(1, 'A', 1) + 1 * evalTable[1].VP + 1 * evalTable[1].D + 1 * evalTable[1].wD + 2 * 3 * evalTable[1].K; // K + A + VP + 色ダイスの数×D + 白ダイスの数×wD + 残した色・白ダイスの〇3 (2026-11-26 Ver.1.1744)
+  const expected = hv(1, 'K', 2 + 2 * 3) + hv(1, 'A', 1) + 1 * evalTable[1].VP + 1 * evalTable[1].D + 1 * evalTable[1].wD; // 〇(手持ち2 + 残した色・白ダイスの〇3×2、2026-11-30から足して段の表で) + A + VP + 色ダイスの数×D + 白ダイスの数×wD
   check('Score sums resources + unplaced dice using round-1 eval-table weights', evaluator.score(state, 'P1'), expected);
 }
 
@@ -117,7 +117,7 @@ function freshState(round) {
   const passedDie = createDie('d2', 'COLOR');
   passedDie.passed = true;
   p1.dice.push(unplacedDie, passedDie);
-  const expected = 1 * evalTable[1].D + 2 * (3 * evalTable[1].K); // パスしていない色ダイスだけ×D + 置いていない/パスした色ダイスどちらも〇3 (2026-11-26 Ver.1.1743)
+  const expected = 1 * evalTable[1].D + hv(1, 'K', 2 * 3); // パスしていない色ダイスだけ×D + 置いていない/パスした色ダイスどちらも〇3 (2026-11-26 Ver.1.1743)
   check('A passed color die scores at its guaranteed round-end 3K value, not the full unplaced D weight', evaluator.score(state, 'P1'), expected);
 }
 {
@@ -126,7 +126,7 @@ function freshState(round) {
   const passedWhiteDie = createDie('d1', 'WHITE');
   passedWhiteDie.passed = true;
   p1.dice.push(passedWhiteDie);
-  check('A passed white die (R1-R3) is wD + 3K: it carries over to next round as one more main action (2026-11-26 Ver.1.1744)', evaluator.score(state, 'P1'), evalTable[1].wD + 3 * evalTable[1].K);
+  check('A passed white die (R1-R3) is wD + 3K: it carries over to next round as one more main action (2026-11-26 Ver.1.1744)', evaluator.score(state, 'P1'), evalTable[1].wD + hv(1, 'K', 3));
 }
 
 // ---------------------------------------------------------------------------
@@ -193,7 +193,7 @@ function giveCard(state, faceId, playerId) {
   // The unplaced die itself contributes its own 'D'-weight score too (see the unplacedColor line just
   // above this whole block in evaluator.js) -- unrelated to A202, just an unavoidable side effect of
   // giving this player a die at all to prove one is available.
-  check('Owning A202A with an unplaced die left does NOT apply the timing tax', evaluator.score(state, 'P1'), evalTable[1].A202A + evalTable[1].D + 3 * evalTable[1].K);
+  check('Owning A202A with an unplaced die left does NOT apply the timing tax', evaluator.score(state, 'P1'), evalTable[1].A202A + evalTable[1].D + hv(1, 'K', 3));
 }
 {
   const state = freshState(1);
@@ -323,7 +323,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A202A', 'P1'); // 訓練場 -- NOT in any group
   dominate(state, 'MAP002', 'P1'); // 農園's map -- neutralizes 小麦畑's own FEE_OPPORTUNITY_GROUP_A check
   state.players[0].dice.push(createDie('d1', 'COLOR'));
-  check('訓練場 owned alongside a GROUP_A card triggers no redundancy penalty at all', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A202A + evalTable[1].D + 3 * evalTable[1].K));
+  check('訓練場 owned alongside a GROUP_A card triggers no redundancy penalty at all', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A202A + evalTable[1].D + hv(1, 'K', 3)));
 }
 {
   // SAME_ROLE_GROUP_C (2026-09-18, per user request): 始まりの兆し/革命の兆し/移ろいの兆し (B004/B005/
@@ -415,7 +415,7 @@ function dominate(state, mapId, playerId) {
   const state = freshState(1);
   dominate(state, 'MAP001', 'P1');
   state.maps['MAP001'].accumulatedFee = 2;
-  check('Owning a map with 2K already banked scores +2K on top of everything else', round6(evaluator.score(state, 'P1')), round6(2 * evalTable[1].K));
+  check('Owning a map with 2K already banked scores +2K on top of everything else', round6(evaluator.score(state, 'P1')), round6(hv(1, 'K', 2)));
 }
 {
   const state = freshState(1);

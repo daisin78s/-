@@ -43,10 +43,10 @@ function buildEvalTable(rawData) {
 
 /* 資源を何個持っている時に何点か (2026-11-30, per user「A12やB12やC12 より A4B4C4のほうが 使いやすい」→ 何個目かで点を上下させる
  * 案 + 回答: 〇・赤〇・青〇・黄〇・人脈 / ラウンド別 / 1,2,3,4,6,8,10個の7段 / 最初は1個あたり〇2・赤〇青〇黄〇3・人脈4 /
- * それは1個の点の下限でもある / 3＝＜A1＜A2＜A3＜A4)。評価値シートの行 "A_1","A_2",...,"A_10"(1R〜4R) が「その個数を持っている時の
- * 合計の点」。5・7・9個は前後の段の間を直線で、11個目からは1個ごとに (10個の点 - 8個の点) / 2 を足す。行が無ければ今まで通り
- * 「1個の値段(行 "A")× 個数」。 */
-const RESOURCE_TIER_COUNTS = [1, 2, 3, 4, 6, 8, 10];
+ * それは1個の点の下限でもある / 3＝＜A1＜A2＜A3＜A4 / 12・14個も)。評価値シートの行 "A_1","A_2",...,"A_14"(1R〜4R) が「その個数を持っている
+ * 時の合計の点」。5・7・9・11・13個は前後の段の間を直線で、15個目からは1個ごとに1個あたりの値段の行("A")を足す。段の行が無ければ
+ * 今まで通り「1個の値段(行 "A")× 個数」。 */
+const RESOURCE_TIER_COUNTS = [1, 2, 3, 4, 6, 8, 10, 12, 14]; // 12・14個は「たくさん払うカード(晩餐会〇12・街道黄〇14など)があるから」(2026-11-30, per user)
 const RESOURCE_TIER_FIRST_MIN = { K: 2, A: 3, B: 3, C: 3, Z: 4 };
 const RESOURCE_TIER_STEP_MIN = 0.01; // 1段多いほうが必ず高い(同じ点にしない)
 function resourceTierId(resource, count) {
@@ -80,11 +80,8 @@ function resourceHoldingValue(table, round, resource, count) {
   if (!(resource in RESOURCE_TIER_FIRST_MIN) || t[resourceTierId(resource, 1)] === undefined) return count * ((t[resource]) || 0);
   const at = (n) => t[resourceTierId(resource, n)];
   const last = RESOURCE_TIER_COUNTS[RESOURCE_TIER_COUNTS.length - 1];
-  if (count >= last) {
-    const prevN = RESOURCE_TIER_COUNTS[RESOURCE_TIER_COUNTS.length - 2];
-    const perUnit = (at(last) - at(prevN)) / (last - prevN);
-    return at(last) + (count - last) * perUnit;
-  }
+  // 一番上の段より多い分は、1個あたりの値段の行("K","A"...)を1個ごとに足す (2026-11-30, per user「これは 10以上になったとき用」)。
+  if (count >= last) return at(last) + (count - last) * Math.max(0, t[resource] || 0);
   for (let i = 0; i < RESOURCE_TIER_COUNTS.length; i++) {
     const n = RESOURCE_TIER_COUNTS[i];
     if (count === n) return at(n);

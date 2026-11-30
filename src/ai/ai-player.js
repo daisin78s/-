@@ -14,6 +14,7 @@ const { bareTapKind } = require('./move-generator');
 const { getCardRow } = require('../data-loader');
 const { parse } = require('../dsl-parser');
 const { lowerProgram } = require('../command-builder');
+const { resourceHoldingValue } = require('./eval-table');
 // ダイスの目を変える/☆にするだけのタップ(基礎学問・高等学問・幾何学)。#isPointlessDieTap参照。
 const DIE_ONLY_TAP_KINDS = new Set(['SET_DICE_ANY', 'SET_DIE_VALUE', 'CHANGE_DIE_VALUE', 'SET_WILDCARD']);
 
@@ -1191,9 +1192,12 @@ class AIPlayer {
     const f = scoring.computeFinalScore(st, this.index, playerId);
     const total = typeof f === 'number' ? f : f.total;
     const p = st.players.find((pl) => pl.id === playerId);
-    const w = (this.evaluator && this.evaluator.evalTable && this.evaluator.evalTable[4]) || {};
+    const table = (this.evaluator && this.evaluator.evalTable) || {};
+    const w = table[4] || {};
     let left = 0;
-    for (const r of ['K', 'A', 'B', 'C', 'Z', 'BZ']) left += Math.max(0, (p && p.resources[r]) || 0) * Math.max(0, w[r] || 0);
+    // 〇・赤〇・青〇・黄〇・人脈は4Rの段の表で数える (2026-11-30, per user「これも自分の資源に足して計算するようにした方がいいのでは」)。
+    for (const r of ['K', 'A', 'B', 'C', 'Z']) left += resourceHoldingValue(table, 4, r, Math.max(0, (p && p.resources[r]) || 0));
+    left += Math.max(0, (p && p.resources.BZ) || 0) * Math.max(0, w.BZ || 0);
     return total + Math.min(left, 100000) * ENDGAME_LEFTOVER_SCALE;
   }
 

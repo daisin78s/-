@@ -290,10 +290,21 @@ class Evaluator {
     // limit; this used to assume the old clamp-to-limit behavior via Math.min(have, limit), understating
     // a big overshoot's true value (e.g. 10K with a cap-7 card is really still worth 9 next turn, not 7).
     const resourceLimits = executor.activeResourceLimits(state, this.index, playerId);
+    // 使わずに残したダイス(1個=〇3)と、自分のエリアにたまっている使用料は、手持ちの資源に足してから段の表で数える
+    // (2026-11-30, per user「自分の資源に足して計算するようにした方がいいのでは」)。暴食などの上限の判定は今の手持ちだけで
+    // (まだ手元に来ていないので)、その後で足す。残したダイスの数え方は下の色ダイス・白ダイスのコメント参照。
+    const keptDice = player.dice.filter((d) => d.placedMapId === null && (d.kind === 'COLOR' || round < 4)).length;
+    const pendingHolding = { K: keptDice * 3 };
+    for (const mapState of Object.values(state.maps)) {
+      if (mapState.feeOwnerId === playerId && mapState.accumulatedFee > 0) {
+        const res = mapState.accumulatedFeeResource || 'K';
+        pendingHolding[res] = (pendingHolding[res] || 0) + mapState.accumulatedFee;
+      }
+    }
     for (const resource of ['K', 'A', 'B', 'C', 'Z', 'BZ']) {
       const have = player.resources[resource] || 0;
       const limit = resourceLimits[resource];
-      const effective = limit !== undefined && have > limit ? have - 1 : have;
+      const effective = (limit !== undefined && have > limit ? have - 1 : have) + (pendingHolding[resource] || 0);
       // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える(eval-table.jsのresourceHoldingValue、2026-11-30)。BZは今まで通り。
       total += resource === 'BZ' ? effective * v(resource) : resourceHoldingValue(this.evalTable, round, resource, effective);
     }
@@ -309,9 +320,6 @@ class Evaluator {
     // (since most single-AREA gains are worth less than 'D'), so the AI passed by default instead of
     // playing. White dice have no such guaranteed round-end conversion (only color dice do), so passed
     // wD keeps the normal 'wD' weight.
-    const unplacedColor = player.dice.filter((d) => d.kind === 'COLOR' && d.placedMapId === null && !d.passed).length;
-    const passedColor = player.dice.filter((d) => d.kind === 'COLOR' && d.placedMapId === null && d.passed).length;
-    const unplacedWhite = player.dice.filter((d) => d.kind === 'WHITE' && d.placedMapId === null).length;
     // 色ダイスは置いた物も含めて「持っている数 × D」(2026-11-26, per user「本来の意味は 獲得すると この評価値増える」
     // 「色Dから使っても 白Dから使っても 最終的に使える数は同じ」「あえて色ダイスを置くときに減らすなら 3Kぶんかな」)。
     // 置いた色ダイスはラウンドの終わりに戻るので、置いた時に減るのは使わずに残した時の〇3の分だけ。今までは置くと
@@ -330,8 +338,7 @@ class Evaluator {
     // 〇3の分は色と白をまとめて1回で掛ける(別々に掛けると小数の誤差で同じ点にならず、同じ点の時の決まりが効かない)。
     total += totalColor * v('D');
     const allWhite = player.dice.filter((d) => d.kind === 'WHITE').length;
-    const keptDice = unplacedColor + passedColor + (round < 4 ? unplacedWhite : 0);
-    total += keptDice * v('K') * 3;
+    // 残したダイス(置いていない・パスした色ダイス + R1〜R3の白ダイス)の〇3は、上で手持ちの〇に足して数えている (2026-11-30)。
     if (round < 4) total += allWhite * v('wD');
 
     // 訓練場の支配 (A202A/A202B) -- color-dice-count-conditioned valuation (2026-08-26, per user spec:
@@ -397,9 +404,7 @@ class Evaluator {
     // identical map with nothing banked, even in a single-ply evaluation with no lookahead needed:
     // runSetCurrentArea sets feeOwnerId to the acting player synchronously and never touches
     // accumulatedFee, so the very state this function scores right after that move already reflects it.
-    for (const mapState of Object.values(state.maps)) {
-      if (mapState.feeOwnerId === playerId && mapState.accumulatedFee > 0) total += mapState.accumulatedFee * v(mapState.accumulatedFeeResource || 'K');
-    }
+    // (2026-11-30から、たまっている使用料は上の資源の所で手持ちに足して数える。)
 
     // conBuildAware (2026-08-28, "AI LV4" only -- see this class's own constructor doc and
     // con-build-synergy.js's doc for the motivating bug report): the player's own chosen CON face's
