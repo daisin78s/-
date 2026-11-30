@@ -7957,8 +7957,16 @@ function renderBoard(state, next) {
       let acquisitionSlotAssigned = false;
       const action = areaRow.ACTION;
 
+      // ナビの☆ダイス配置でスロットの指定が無い時(自動で一番左の空きに入る)は、入るスロットを先に計算してそこを光らせる
+      // (2026-11-30, per user「☆ダイスだと スロットが指定されません」→A案)。計算できなければ今まで通りタイル全体。
+      let navSlotIndex = navSuggestedMove && navSuggestedMove.mapId === mapId ? navSuggestedMove.slotIndex : undefined;
+      if (navSuggestedMove && navSuggestedMove.mapId === mapId && navSuggestedMove.type === 'PLACE_WILDCARD_DIE'
+        && navSlotIndex === undefined) {
+        const navPreview = boardMod.previewPlaceWildcardDie(state, INDEX, { playerId: navSuggestedMove.playerId }, navSuggestedMove.dieId, mapId);
+        if (navPreview && navPreview.ok) navSlotIndex = navPreview.slotIndex;
+      }
       let highlightedSlots = null;
-      const wildcardSingleSelection = highlightOwnerIsWildcard && selectedDieIds.length === 1;
+      const wildcardSingleSelection =highlightOwnerIsWildcard && selectedDieIds.length === 1;
       // Hoisted to this outer scope (2026-08-30, per user request: "道化でANYかEXを選ぶとき...出ずにその
       // SLOTをタップすれば置けるようにできませんか") -- also read by the slot-click-wiring loop and the
       // tile-level click wiring below, both of which now use it to switch a genuine EX-vs-ANY choice over
@@ -8008,7 +8016,7 @@ function renderBoard(state, next) {
       // 個別スロットハイライトは上のslotsEl構築ループ側、slot--nav-highlight参照)。
       if (navSuggestedMove && navSuggestedMove.mapId === mapId
         && (navSuggestedMove.type === 'PLACE_DICE_GROUP'
-          || (navSuggestedMove.type === 'PLACE_WILDCARD_DIE' && navSuggestedMove.slotIndex === undefined))) {
+          || (navSuggestedMove.type === 'PLACE_WILDCARD_DIE' && navSlotIndex === undefined))) {
         node.classList.add('change-highlight');
       }
 
@@ -8112,7 +8120,7 @@ function renderBoard(state, next) {
         // slot--highlightとは別物)。slotIndexを持たない(＝自動割り当ての)PLACE_WILDCARD_DIEやグループ
         // 配置(PLACE_DICE_GROUP)はここでは個別スロットを特定できないため対象外 -- タイル全体を光らせる
         // 側(下のnode.classList.add('change-highlight')相当)で代わりにカバーする。
-        if (navSuggestedMove && navSuggestedMove.mapId === mapId && navSuggestedMove.slotIndex === i
+        if (navSuggestedMove && navSuggestedMove.mapId === mapId && navSlotIndex === i
           && (navSuggestedMove.type === 'PLACE_DIE' || navSuggestedMove.type === 'PLACE_WILDCARD_DIE')) {
           slotEl.classList.add('slot--nav-highlight');
         }
