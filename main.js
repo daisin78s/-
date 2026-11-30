@@ -11103,7 +11103,10 @@ function renderTurnEndButton(container, state, player, canAct) {
   // 2026-10-06, per user request: "ダイスを置いたら光るようにして" -- このボタン自体、ダイス配置などで
   // turnActionTakenがtrueになって初めて出現する(直前のif参照)ので、出現した時点で常にchange-highlight
   // (このアプリ共通の「光る」演出、.change-highlight参照)を付ける。
-  const btn = el('button', 'free-action-button turn-end-button change-highlight', 'ターン終了');
+  // ただしナビがONの時は付けない。ナビがターン終了をすすめた時だけ下のnav-highlight(緑)で光る。ほかの手(カードのタップ・
+  // フリーアクションなど)をすすめている間に黄色く光っていると、そちらを見逃しやすい (2026-11-30, per user「ターン終了 ボタンが
+  // 光る ので フリーアクションが見逃しやすい」→ 案に「はい」)。ナビがOFFの時は今まで通り。
+  const btn = el('button', `free-action-button turn-end-button${navModeEnabled ? '' : ' change-highlight'}`, 'ターン終了');
   btn.type = 'button';
   // ナビ機能 (2026-10-18, per user request: "ターン終了もおねがい") -- navSuggestedMoveがEND_TURNなら
   // 専用クラスも重ねる(style.css側でchange-highlightより後に定義されているため、両方付いている間は
