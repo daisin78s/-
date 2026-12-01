@@ -675,6 +675,11 @@ function resumeSavedSession() {
     if (session.mode === 'weekly') {
       weeklyChallengeActive = true;
       weeklyChallengeSeatChosen = session.weeklyChallengeSeatChosen || null;
+      // 自分の席を人間、ほかをAIに (2026-12-01, per user のバグ報告「ウィークリーで ゲームに戻ったら Aiと自分が入れ替わった」
+      // -- playerRolesは読み込んだ時点の「P1が人間」のままで、席を選んだ時(chooseWeeklyChallengeSeat)の割り当てを戻していなかった)。
+      if (weeklyChallengeSeatChosen) {
+        for (const seatId of ['P1', 'P2', 'P3', 'P4']) playerRoles.set(seatId, seatId === weeklyChallengeSeatChosen ? 'HUMAN' : DEFAULT_AI_ROLE);
+      }
     } else if (session.mode === 'tutorial') {
       tutorialModeActive = true;
       tutorialSeenStepIds.clear();
