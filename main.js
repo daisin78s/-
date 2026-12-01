@@ -734,11 +734,11 @@ function startNewSessionDiscardingSaved() {
   startLocalBattle();
 }
 
-/** "トップに戻る" (2026-10-11) -- discards the saved session and shows the normal entry banner (no
- * reload needed -- entryBannerDismissed is still false at this point, same as a genuinely fresh load). */
+/** "トップに戻る" (2026-10-11) -- shows the normal entry banner (no reload needed -- entryBannerDismissed
+ * is still false at this point, same as a genuinely fresh load). 保存は消さない (2026-12-01, per user
+ * 「保存は消さずに トップに戻る」) -- 次に開き直した時にまた「ゲームに戻る」が出る。トップから新しいゲームを始めると、
+ * そのゲームの保存で上書きされる。 */
 function returnToTopDiscardingSaved() {
-  clearGameSession();
-  clearOnlineSession();
   sessionResumeChoicePending = false;
   render(STATE);
 }
