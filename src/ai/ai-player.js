@@ -251,15 +251,19 @@ class AIPlayer {
         // 同じ手を持っている)。
         if (candidate.move.chosenDieId && !dieIds.includes(candidate.move.chosenDieId)) continue;
         const spent = dieIds.reduce((sum, id) => sum + originalValue(id), 0);
-        pairs.push({ candidate, buildMove, outcome, spent, score: this.evaluator.score(resultState, playerId) });
+        pairs.push({ candidate, buildMove, outcome, spent, dieCount: dieIds.length, score: this.evaluator.score(resultState, playerId) });
       }
     }
     if (pairs.length === 0) return null;
     let best = pairs[0];
     for (const pair of pairs) if (pair.score > best.score) best = pair;
+    // 同じものを取るなら、まず使うダイスの数が少ない方、同じ数なら元の目の合計が小さい方 (2026-12-01, per user のナビのバグ報告
+    // 「ダイス1個で獲得できるのにわざわざダイス2個使ってる」-- 目の合計だけで比べていたので、凱旋門(9以上)で「1を+5して6、3と
+    // 2個で9」(合計4)と「4を+5して1個で9」(合計4)が同点になり、先に見つけた2個の方を選んでいた)。
     if (before.round >= 2) {
       for (const pair of pairs) {
-        if (pair.outcome === best.outcome && pair.spent < best.spent) best = pair;
+        if (pair.outcome !== best.outcome) continue;
+        if (pair.dieCount < best.dieCount || (pair.dieCount === best.dieCount && pair.spent < best.spent)) best = pair;
       }
     }
     if (this.#topLevelDecision) this.#plannedCourtierBuild = { playerId, tapMove: best.candidate.move, buildMove: best.buildMove };
