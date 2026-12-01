@@ -654,6 +654,9 @@ function saveGameSessionIfApplicable(state) {
     // カードを選ぶ画面(pendingBuildChoice)・自動/手動を選ぶ画面(pendingAutoModeChoice)はGameStateの外なので、
     // 一緒に保存して「ゲームに戻る」で戻す。どの人の手番の話かも(lastTurnPlayerId)。
     payload.ui = { turnPlayerId: lastTurnPlayerId, turnActionTaken, pendingBuildChoice, pendingAutoModeChoice };
+    // 人間/AIとAIのレベルも保存する (2026-12-01, per user「なおして」-- 再開するとローカル対戦は途中で変えた割り当てが、
+    // チュートリアルは相手のLV1が、読み込んだ時の初期設定に戻っていた)。
+    payload.playerRoles = Array.from(playerRoles.entries());
     localStorage.setItem(GAME_SESSION_STORAGE_KEY, JSON.stringify(payload));
   } catch (e) { /* best-effort, ignore */ }
 }
@@ -684,6 +687,12 @@ function resumeSavedSession() {
       tutorialModeActive = true;
       tutorialSeenStepIds.clear();
       for (const id of session.tutorialSeenStepIds || []) tutorialSeenStepIds.add(id);
+    }
+    // 保存してある人間/AIの割り当てを戻す(上のウィークリーの席からの割り当てより優先。古い保存データには無い)。
+    if (Array.isArray(session.playerRoles)) {
+      for (const [seatId, role] of session.playerRoles) {
+        if (['P1', 'P2', 'P3', 'P4'].includes(seatId) && typeof role === 'string') playerRoles.set(seatId, role);
+      }
     }
     // 手番の途中で更新した時は、その手番の続きから(saveGameSessionIfApplicableのpayload.ui参照)。lastTurnPlayerIdを
     // 戻しておくと、render()の「新しい手番が始まった」処理(turnActionTakenをfalseに戻す)が走らない。
