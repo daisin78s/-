@@ -1254,6 +1254,23 @@ index.raw.QST = [
   state.cards[imp].acquiredTurn = 0;
   check('見込みの減り: 取ってから2手番で ×0.64', Math.round((ev3.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round(diff * 0.6 * 0.64 * 1000) / 1000);
 }
+{
+  // 資源はLV1のカードに1回だけ割り振る (2026-12-01): 研究LV1・交渉術LV1(LV2の費用はどちらも青〇2・黄〇1)、青〇2・黄〇2。
+  // 見込みの大きいほうが青〇2・黄〇1を取り(払える割合1)、もう1枚は黄〇1だけ(1/3)。
+  const table = JSON.parse(JSON.stringify(evalTable));
+  for (const r of [1, 2, 3, 4]) { table[r]['LVアップ見込み'] = 0; table[r]['LVアップ見込み資源'] = 0.3; table[r]['アンタップ見込み'] = 0; table[r]['見込みの減り'] = 0; table[r]['未使用タップ見込み'] = 0; }
+  const { Evaluator: Ev } = require('../src/ai/evaluator');
+  const ev2 = new Ev(index, table, {});
+  const ev0 = new Ev(index, (() => { const t = JSON.parse(JSON.stringify(table)); for (const r of [1, 2, 3, 4]) t[r]['LVアップ見込み資源'] = 0; return t; })(), {});
+  const d = (f) => Math.max(0, table[2][f + 'B'] - table[2][f + 'A'] + table[2].VP);
+  const [hi, lo] = [d('B004'), d('B005')].sort((a, b) => b - a);
+  const state = freshState(2);
+  giveCard(state, 'B004A', 'P1');
+  giveCard(state, 'B005A', 'P1');
+  state.players[0].resources.B = 2;
+  state.players[0].resources.C = 2;
+  check('LVアップ見込み資源: 資源は1回だけ割り振る', Math.round((ev2.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round((hi * 0.3 + lo * 0.3 / 3) * 1000) / 1000);
+}
 
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

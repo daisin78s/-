@@ -284,10 +284,15 @@ class Evaluator {
     return Math.pow(rate, age);
   }
 
-  /** 上の「LVアップの見込み」。 */
+  /** 上の「LVアップの見込み」。
+   * 「払える割合」の資源は、LV1のカードに1回だけ割り振る (2026-12-01, per user「残りの資源を、LV1のカードに1回だけ割り振って数える
+   * (二重に数えない)」に「おねがい」): 前はカード1枚ごとに同じ資源で「払える」と数えていたので、研究をLVアップして資源を使うと、
+   * 交渉術の「払える割合」まで下がって見え、研究LVアップが損に見えていた(バグ報告「交渉術 研究 研究LVUP は読めていますか」)。
+   * 今は見込みの大きいカード(差 × 減り)から順に、残っている資源を取っていく。 */
   #levelUpPotential(state, player, round, baseRate, resRate) {
     let sum = 0;
     const vVP = evalValue(this.evalTable, round, 'VP');
+    const entries = [];
     for (const id of player.ownedCardPhysicalIds) {
       const face = state.cards[id] && state.cards[id].currentFaceId;
       if (!face || !/^[ABC]\d{3}A$/.test(face)) continue;
@@ -300,22 +305,29 @@ class Evaluator {
       const diff = (wildcardSkip ? 0 : evalValue(this.evalTable, round, next) - evalValue(this.evalTable, round, face))
         + ((Number(rowB.VP) || 0) - (Number(rowA.VP) || 0)) * vVP;
       if (!(diff > 0)) continue;
+      entries.push({ weight: diff * this.#potentialDecay(state, player, face, round), costText: rowB.COST });
+    }
+    entries.sort((a, b) => b.weight - a.weight);
+    const pool = { ...player.resources };
+    for (const e of entries) {
       let afford = 0;
       if (resRate > 0) {
         let need = 0;
         let have = 0;
         try {
-          for (const item of lowerCostList(rowB.COST)) {
+          for (const item of lowerCostList(e.costText)) {
             const n = Number(item.count) || 0;
+            const got = Math.min(n, Math.max(0, pool[item.resource] || 0));
             need += n;
-            have += Math.min(n, player.resources[item.resource] || 0);
+            have += got;
+            pool[item.resource] = (pool[item.resource] || 0) - got;
           }
-        } catch (e) {
+        } catch (err) {
           need = 0;
         }
         afford = need > 0 ? have / need : 1;
       }
-      sum += diff * (baseRate + resRate * afford) * this.#potentialDecay(state, player, face, round);
+      sum += e.weight * (baseRate + resRate * afford);
     }
     return sum;
   }
