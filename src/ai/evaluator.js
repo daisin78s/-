@@ -332,6 +332,37 @@ class Evaluator {
     return sum;
   }
 
+  /** 上の「使わずに捨てるタップ」: physicalId のTAPがカードを取るタップ(BUILD)で、今タップすれば払える取り先・LVアップ先が
+   * 1つでもあるか。タップの後ろのADD(nBZ)(研究LV2・交渉術LV2の軽減)も足して払えるかを見る。盤面は変えない。 */
+  #bareBuildTapUsableNow(state, player, physicalId) {
+    const card = state.cards[physicalId];
+    let row;
+    try { row = getCardRow(this.index, card.currentFaceId); } catch (e) { return false; }
+    const text = String((row && row.TAP) || '').trim();
+    if (!/BUILD\(/.test(text)) return false;
+    let commands;
+    try { commands = lowerProgram(parse(text)); } catch (e) { return false; }
+    if (!commands.length || commands[0].type !== 'BUILD') return false;
+    let extraBz = 0;
+    for (const cmd of commands.slice(1)) {
+      if (cmd.type !== 'ADD') return false; // BUILDの後ろがADDだけのタップに限る
+      for (const item of cmd.items) {
+        if (item.resource === 'BZ' && item.count && item.count.kind === 'literal') extraBz += item.count.value;
+      }
+    }
+    const build = commands[0];
+    const value = card.buildValueOverride != null ? card.buildValueOverride : (build.buildValue == null ? Infinity : build.buildValue);
+    let candidates;
+    try { candidates = board.getBuildCandidates(state, this.index, player.id, build.categories, value); } catch (e) { return false; }
+    if (!candidates.length) return false;
+    const view = extraBz > 0
+      ? { ...state, players: state.players.map((p) => (p.id === player.id ? { ...p, resources: { ...p.resources, BZ: (p.resources.BZ || 0) + extraBz } } : p)) }
+      : state;
+    return candidates.some((c) => {
+      try { return board.isCandidateAffordable(view, this.index, player.id, c); } catch (e) { return false; }
+    });
+  }
+
   /** 上の「アンタップの見込み」の得(割合を掛ける前)。 */
   #untapPotential(state, player, round) {
     const faces = player.ownedCardPhysicalIds.map((id) => state.cards[id] && state.cards[id].currentFaceId).filter(Boolean);
@@ -449,6 +480,21 @@ class Evaluator {
         const text = String((row && row.TAP) || '').trim();
         if (!/BUILD\(/.test(text)) continue;
         total += unusedTapRate * this.#tapValue(text, round);
+      }
+    }
+    // 使わずに捨てるタップ (2026-12-01, per user「交渉術を取る → 交渉術で研究を取る → ターン終了 これだと 結局研究がこのラウンド
+    // 使えてないよね」→ 案に「おねがい」): このラウンドのダイスを使い切った(=このラウンドにもう手番が無い)のに、タップしていない
+    // カードを取るタップのカード(交渉術・研究・土木技術・測量術など)が「今タップすれば取れる・LVアップできる(費用を払える)」なら、
+    // そのタップはこのラウンドで捨てることになるので「カード獲得タップ」(無い古い表は白ダイス)1回分を引く。払えないなら引かない。
+    if (diceLeftThisRound === 0 && state.phase !== 'GAME_END') {
+      const lostTap = this.evalTable[Math.max(1, Math.min(4, round))] && this.evalTable[Math.max(1, Math.min(4, round))]['カード獲得タップ'] !== undefined
+        ? v('カード獲得タップ') : v('wD');
+      if (lostTap > 0) {
+        for (const id of player.ownedCardPhysicalIds) {
+          const card = state.cards[id];
+          if (!card || card.tapped) continue;
+          if (this.#bareBuildTapUsableNow(state, player, id)) total -= lostTap;
+        }
       }
     }
     const untapFactor = v('アンタップ見込み');

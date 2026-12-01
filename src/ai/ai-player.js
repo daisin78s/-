@@ -611,7 +611,14 @@ class AIPlayer {
       // whichever candidate (rolled-out or, worst case, the plain 1-ply best) is already `best`.
       if (Date.now() > deadline) break;
       const trace = this.mainActionTieBreak ? { path: [] } : null;
-      const deepScore = this.#rolloutScore(candidate.resultState, playerId, candidate.move, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound, trace);
+      // ターン終了でラウンドが終わる時は、終わる直前の盤面で採点する (2026-12-01, per user のナビのバグ報告「交渉術 研究 研究LVUP は
+      // 読めていますか」→「結局研究がこのラウンド使えてないよね」)。先読みの途中(#rolloutScore)は Ver.1.1746 からそうしているが、
+      // 一番初めの手そのものがラウンドを終わらせるターン終了の時だけ、次のラウンドのダイスで続きを打って次のラウンドの評価値で
+      // 採点していた(ダイスも全部戻るので点がふくらむ: 研究LVアップ920点に対しターン終了988点)。
+      const endsRound = candidate.move.type === 'END_TURN' && plannedOwnTurnsThisRound === null && candidate.resultState
+        && candidate.resultState.phase !== 'GAME_END' && (candidate.resultState.round || 0) > (state.round || 0);
+      const deepScore = endsRound ? this.evaluator.score(state, playerId)
+        : this.#rolloutScore(candidate.resultState, playerId, candidate.move, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound, trace);
       // 同点なら: 研究のタップを先に(上の研究のコメント)。メインアクション同士ならその場の点が高い方 (mainActionTieBreak)。
       const tieWins = deepScore === bestDeepScore && bestEntry && (
         (isResearchTap(candidate.move) && !isResearchTap(best))
