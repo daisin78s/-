@@ -446,8 +446,8 @@ class AIPlayer {
     return best;
   }
 
-  /** 使用料を取った後の盤面で、置く手の中で一番良い点(無ければ-Infinity)。ダイスを置く手の採点(selectMove)と同じく、
-   * 置いた後このターンのフリーアクションまで打った点も見る(高いほう)。 */
+  /** 使用料・フリーアクションの後の盤面で、置く手の中で一番良い点(無ければ-Infinity)。置いた直後の点だけ (2026-12-02: 置いた後の
+   * フリーアクションまで打つと、カードの多い場面で1手の考える時間が約5秒→約9秒に延びたので外した)。 */
   #bestPlacementScoreAfter(after, playerId) {
     let best = -Infinity;
     for (const next of this.moveGenerator.generateMoves(after, this.index, playerId, { hasPlacedDieThisTurn: false })) {
@@ -455,7 +455,7 @@ class AIPlayer {
       const r = this.simulator.apply(after, this.index, next);
       if (!r.result.success) continue;
       const placed = this.#resolveUntapChoiceQuick(r.state, playerId, true);
-      const v = Math.max(this.evaluator.score(placed, playerId), this.evaluator.score(this.#playFreeActionsThisTurn(placed, playerId), playerId));
+      const v = this.evaluator.score(placed, playerId);
       if (v > best) best = v;
     }
     return best;
