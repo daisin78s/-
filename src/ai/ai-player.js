@@ -214,8 +214,9 @@ class AIPlayer {
     // (forcedTrainingGroundMove)の「必ずやる手」は外した (2026-11-25, per user「今なら外してもいいよね」「比較しなくていい」 --
     // 先読みが無かった頃の決まりで、ほかの手と比べないため、研究で訓練場の支配をLV2に上げる手などを見落としていた。
     // 今は先読み・読み切りと評価値で選ぶ)。関数はmove-generator.jsに残してある。
-    const forcedEndSignLv2 = this.moveGenerator.forcedEndSignLv2Move(state, this.index, playerId);
-    if (forcedEndSignLv2) return forcedEndSignLv2;
+    // 測量術LV2(B202B、旧「終わりの兆しLV2」)の「必ずやる手」(forcedEndSignLv2Move)も外した (2026-12-02, per user「測量だけはずして」
+    // -- 払えるモニュメントのうち「ダイス目が一番高いもの」を評価値と比べずに必ず取っていた)。ほかのタップと同じく先読みと評価値で選ぶ。
+    // 関数はmove-generator.jsに残してある。
     return null;
   }
 
