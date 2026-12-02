@@ -381,6 +381,7 @@ class MoveGenerator {
     this.#placeOutcomes = null;
     if (!context.hasPlacedDieThisTurn) {
       moves.push(...this.#tapThenPlaceMoves(state, index, playerId, player, bareTaps));
+      moves.push(...this.#conversionTapThenBuildMoves(state, index, playerId, player, bareTaps, moves));
       // 目を変えるだけのタップ(ダイスを選ぶタップ)は、置く手とセットの物だけにする (2026-11-26 Ver.1.1748, per user
       // 「「タップだけの手」を外しますか？」→「はずして」)。タップだけして置かない無駄うちを無くす。宮廷人の「目を変えない」
       // タップ(skipDieChange、BZだけ)と、カードを取るタップ(研究など)はそのまま。
@@ -452,6 +453,37 @@ class MoveGenerator {
    * simulator.applyInPlaceが先にタップする。目を変えるのは、まだ置いていないダイスのうち一番いらないダイス
    * (die-priority.jsの決まり: 場に多く残っている目 → R1・R2は大きい目/R3・R4は小さい目 → 色ダイス)の1個だけ。
    * タップの手(#bareTapMoves)が出ている(=目を変えると新しい置き方ができる)時だけ作る。 */
+  /** 資源を換えるタップ(TAPがCHANGEだけのカード、料理人のCHANGE(3K,2Z)など)をしてから、ダイスを置いてカードを取る手 (2026-12-02,
+   * per user のナビのバグ報告「なぜ酒場」→「料理人を使って 哲学者をとる」-- 料理人でZ2を作れば哲学者(1A,2C)をZで払えるのに、
+   * タップだけの手はその場の点が上がらず先読みの候補に入らないので、酒場を勧めていた)。タップしないと取れないカード
+   * (同じエリアで同じカードを取る手がタップ前に無いもの)だけ、move.preTap {physicalId} 付きで足す。 */
+  #conversionTapThenBuildMoves(state, index, playerId, player, bareTaps, baseMoves) {
+    const taps = bareTaps.filter((m) => m.type === 'BARE_TAP' && !m.chosenDieId && m.buildCandidateIndex === undefined && !m.skipDieChange);
+    if (taps.length === 0) return [];
+    const baseKeys = new Set(baseMoves.filter((m) => m.buildCandidateKey && m.mapId).map((m) => `${m.mapId}|${m.buildCandidateKey}`));
+    const out = [];
+    for (const tap of taps) {
+      const card = state.cards[tap.physicalId];
+      let text = '';
+      try { text = String(getCardRow(index, card.currentFaceId).TAP || '').trim(); } catch (e) { continue; }
+      if (!/^CHANGE\(/.test(text) || /;/.test(text)) continue;
+      const tapped = cloneState(state);
+      const r = applyInPlace(tapped, index, { type: 'BARE_TAP', playerId, physicalId: tap.physicalId });
+      if (!r.success) continue;
+      const tappedPlayer = tapped.players.find((p) => p.id === playerId);
+      const seen = new Set();
+      for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
+        if (!m.buildCandidateKey || !m.mapId) continue;
+        const key = `${m.mapId}|${m.buildCandidateKey}`;
+        if (baseKeys.has(key) || seen.has(`${key}|${m.dieId}`)) continue;
+        seen.add(`${key}|${m.dieId}`);
+        out.push({ ...m, preTap: { physicalId: tap.physicalId } });
+      }
+      this.#placeOutcomes = null;
+    }
+    return out;
+  }
+
   #tapThenPlaceMoves(state, index, playerId, player, bareTaps) {
     const dieTaps = bareTaps.filter((m) => m.type === 'BARE_TAP' && m.chosenDieId && m.buildCandidateIndex === undefined && !m.skipDieChange);
     if (dieTaps.length === 0) return [];
