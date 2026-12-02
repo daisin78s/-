@@ -167,9 +167,9 @@ function hereticLowDicePenalty(state, playerId, jobId) {
 
 /** 料理人(JOB011)は小麦畑の支配か農園の支配が取れる時は強いが、そうでないと弱いので、ジョブを選ぶ時に最初の手番で
  * どちらもダイス1個で取れない(findReachableOutcomesに無い)なら点数を下げる (2026-12-02, per user「料理人は どちらかが
- * 取れるときは強いがそうでないと弱い」→「最初の手番で、小麦畑の支配か農園の支配のどちらも取れないなら…-20」「A」)。
+ * 取れるときは強いがそうでないと弱い」→「最初の手番で、小麦畑の支配か農園の支配のどちらも取れないなら…-20」「A」、2026-12-02 「料理人の-30 -50に」で-50)。
  * 性格の表・裏ごとに(初期資源が変わるので)調べる。 */
-const COOK_NEEDS_FARM = { jobId: 'JOB011', faceIds: ['A004A', 'A005A'], penalty: 20 };
+const COOK_NEEDS_FARM = { jobId: 'JOB011', faceIds: ['A004A', 'A005A'], penalty: 50 };
 function cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator) {
   if (jobId !== COOK_NEEDS_FARM.jobId) return 0;
   const reachable = findReachableOutcomes(clone, index, playerId, moveGenerator, simulator);
