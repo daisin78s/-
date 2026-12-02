@@ -873,6 +873,15 @@ class MoveGenerator {
         const beforePlayer = state.players.find((p) => p.id === playerId);
         const afterPlayer = clone.players.find((p) => p.id === playerId);
         if (JSON.stringify(beforePlayer) === JSON.stringify(afterPlayer)) continue;
+        // 〇を払う交換のタップ(料理人のCHANGE(3K,2Z)など、TAPがCHANGE1つで払うのが〇だけ)は、本物の〇が足りない時は出さない
+        // (2026-12-02, per user のナビのバグ報告「ここで料理人はかえって損では」-- 〇0で、足りない分を黄〇などで代わりに払い
+        // (executor.resolvePaymentの〇の代わり払い)、黄〇3を人脈2に換えるタップを勧めていた)。
+        {
+          let tapText = '';
+          try { tapText = String(getCardRow(index, cardState.currentFaceId).TAP || '').trim(); } catch (e) { tapText = ''; }
+          const kPay = /^CHANGE\((\d*)K,[^;]*\)$/.exec(tapText);
+          if (kPay && (beforePlayer.resources.K || 0) < Number(kPay[1] || 1)) continue;
+        }
         // A BZ-conversion tap (e.g. JOB004A's "CHANGE(3K,2BZ);BLOCK_BUILD(M,THIS_TURN)") is never
         // offered as a normal scored candidate unless a build outlet actually exists for the BZ it
         // would generate (2026-08-06, per user feedback: "AIは建築しないときはJOB004をTAPしない
