@@ -52,7 +52,7 @@
 
 const { getAreaRow, getCardRow } = require('../data-loader');
 const { parse } = require('../dsl-parser');
-const { lowerProgram } = require('../command-builder');
+const { lowerProgram, lowerCostList } = require('../command-builder');
 // AIの読みの中のコピーは、カードを変わった物だけ写す(game-state.jsのcloneStateCow参照)。
 const { cloneStateCow: cloneState, writableCard } = require('../game-state');
 const board = require('../board');
@@ -142,6 +142,7 @@ function changePaysResource(action, res) {
  * 今までどおり全部(止まらないように)。置く手以外(タップ・フリーアクションなど)はそのまま。人のプレイ(ゲームのルール)は変えない。 */
 // PASS_DIE には allDice:true(ラウンドパス、残りのダイスを全部パス)もある(#placeDieMoves参照、2026-11-25)。
 const DIE_PLACING_MOVE_TYPES = new Set(['PLACE_DIE', 'PLACE_WILDCARD_DIE', 'PLACE_DICE_GROUP', 'PASS_DIE']);
+const TRAINING_GROUND_MAP_ID = 'MAP007';
 // 宮廷人(JOB010)をこのターンに使った時は当てはめない (per user「宮廷人以外」-- 宮廷人のタップはBZ+1もあり、目+5を使わなくても
 // 損ではないため)。宮廷人は毎ターン使えるので、タップ済み = このターンに使った。
 function keepChangedDiePlacements(moves, player, state) {
@@ -414,7 +415,31 @@ class MoveGenerator {
           && m.buildCandidateKey && tapKeys.has(m.buildCandidateKey)));
       }
     }
+    if (!context.hasPlacedDieThisTurn && this.#waitForTrainingGroundLv2(state, index, player)) {
+      moves = moves.filter((m) => !(DIE_PLACING_MOVE_TYPES.has(m.type) && m.type !== 'PASS_DIE' && m.mapId === TRAINING_GROUND_MAP_ID));
+    }
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
+  }
+
+  /** 自分が訓練場の支配LV1を持っていて(訓練場がLV1)、このラウンドの中でLV2に上げられそうな時はtrue (2026-12-03, per user
+   * 「基本的に さっきのリプレイの様に LV2にしてから 訓練場３回 が強い」「そうする前提なら 訓練場LV1に行っちゃダメ」→「LV2に上げられる時だけ」「2Rのはなしね」):
+   * その間は訓練場LV1(資源2個でダイス)には置かない。上げられそう = 訓練場の支配LV2の費用が今払える(代わり払い込み)、かつ
+   * 上げる手段がある(まだ置いていないダイスが2個以上 = 1個で上げて1個で訓練場、または研究などBUILD(U)のタップができる)。 */
+  #waitForTrainingGroundLv2(state, index, player) {
+    if (state.round !== 2) return false; // 2Rだけ (per user「2Rのはなしね」)
+    const map = state.maps && state.maps[TRAINING_GROUND_MAP_ID];
+    if (!map || map.currentAreaId !== 'AREA007B') return false;
+    if (!player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === 'A202A')) return false;
+    let affordable = false;
+    try { affordable = executor.resolvePayment(state, index, player.id, lowerCostList(String(getCardRow(index, 'A202B').COST || ''))).ok; } catch (e) { affordable = false; }
+    if (!affordable) return false;
+    const unplaced = player.dice.filter((d) => d.placedMapId === null && !d.passed).length;
+    if (unplaced >= 2) return true;
+    return unplaced >= 1 && player.ownedCardPhysicalIds.some((id) => {
+      const c = state.cards[id];
+      if (!c || c.tapped) return false;
+      try { return /BUILD\(U\)/.test(String(getCardRow(index, c.currentFaceId).TAP || '')); } catch (e) { return false; }
+    });
   }
 
   /** 巫女か暴食を持っている時の農場主(LV2のADD(6K)もLV1のADD(3K)も、per user「LV1も…LV2も」)は、〇を全部変えるエリア(ローマ市街・図書館・市場、ACTIONがCHANGE(K,…,ALL))に

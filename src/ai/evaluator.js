@@ -643,7 +643,10 @@ class Evaluator {
       if (!cardState) continue;
       let row;
       try { row = getCardRow(this.index, cardState.currentFaceId); } catch (e) { continue; }
-      if (!(allDiceWildcard && isDieChangeCardRow(row))) total += v(cardState.currentFaceId);
+      // 2Rの訓練場の支配LV2は、このラウンドのダイスがもう残っていない(LV2の訓練場をこのラウンドに使えない)時は、LV1と同じ値で数える
+      // (2026-12-03, per user「LV1 100 LV2 300 ただし LV2にしてダイスが１個でも残っていれば」→ 2Rだけ・残っていなければLV1と同じ100)。
+      const faceForValue = cardState.currentFaceId === 'A202B' && round === 2 && hasNoDiceLeftThisRound ? 'A202A' : cardState.currentFaceId;
+      if (!(allDiceWildcard && isDieChangeCardRow(row))) total += v(faceForValue);
       // RESOURCE cards (physicalId starting with 'R') excluded here (2026-09-23, see setup.
       // receiveInitialResources' own doc): their printed VP is now granted live into resources.VP
       // (already reflected via player.resources.VP elsewhere in this function), not counted as printed-
