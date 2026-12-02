@@ -196,6 +196,8 @@ class AIPlayer {
    * the first applicable forced Move, or null if none applies -- see each MoveGenerator#forcedXxx
    * method's own doc for why it exists and why the order matters. */
   #checkForcedMoves(state, playerId, context) {
+    const forcedCookFarm = this.#forcedCookFarmMove(state, playerId, context);
+    if (forcedCookFarm) return forcedCookFarm;
     // 使用料はすぐ取る(暴食などで上限のある資源は除く -- move-generator.jsのforcedImmediateFeeMove参照、2026-11-23)。
     const forcedFee = this.moveGenerator.forcedImmediateFeeMove ? this.moveGenerator.forcedImmediateFeeMove(state, this.index, playerId) : null;
     if (forcedFee) return forcedFee;
@@ -215,6 +217,32 @@ class AIPlayer {
     const forcedEndSignLv2 = this.moveGenerator.forcedEndSignLv2Move(state, this.index, playerId);
     if (forcedEndSignLv2) return forcedEndSignLv2;
     return null;
+  }
+
+  /** 料理人(JOB011)の最初の手番は、小麦畑の支配か農園の支配(smart-onboarding.jsのCOOK_NEEDS_FARM.faceIds)をダイス1個で
+   * 取れるなら必ず取る (2026-12-02, per user「策士をとったら どちらかを取りに行くように」→「最初の手番で必ず取る」)。
+   * ジョブを選ぶ時の判定(cookNoFarmPenalty、findReachableOutcomesの1手)と同じ条件。両方取れる時は評価値の高い方。
+   * まだダイスを置いていない・どちらの農場もまだ持っていない時だけ。 */
+  #forcedCookFarmMove(state, playerId, context) {
+    if ((context && context.hasPlacedDieThisTurn) || !state.players) return null;
+    const player = state.players.find((p) => p.id === playerId);
+    if (!player || (player.turnCount || 0) !== 0 || !player.jobCardId) return null;
+    const jobCard = state.cards[player.jobCardId];
+    const { COOK_NEEDS_FARM } = require('./smart-onboarding');
+    if ((jobCard ? jobCard.currentFaceId : player.jobCardId) !== COOK_NEEDS_FARM.jobId) return null;
+    const farmPrefixes = COOK_NEEDS_FARM.faceIds.map((id) => id.slice(0, 4));
+    const ownsFarm = player.ownedCardPhysicalIds.some((id) => state.cards[id] && farmPrefixes.includes(String(state.cards[id].currentFaceId).slice(0, 4)));
+    if (ownsFarm) return null;
+    let best = null;
+    for (const move of this.moveGenerator.generateMoves(state, this.index, playerId, { hasPlacedDieThisTurn: false })) {
+      const { state: resultState, result } = this.simulator.apply(state, this.index, move);
+      if (!result.success || !result.candidate) continue;
+      const faceId = result.candidate.type === 'BUILD_NEW' ? result.candidate.faceId : result.candidate.toFaceId;
+      if (!COOK_NEEDS_FARM.faceIds.includes(faceId)) continue;
+      const score = this.evaluator.score(resultState, playerId);
+      if (!best || score > best.score) best = { move, score };
+    }
+    return best ? best.move : null;
   }
 
   /** 宮廷人(MONUMENT_CHANGE_DIE_VALUE-shaped BZ tap) -- which die to +6 (2026-10-29, per user request:

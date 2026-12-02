@@ -528,6 +528,10 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
     const vpGained = (player.resources.VP || 0) - vpBeforeAreaAction;
     if (vpGained > 0) {
       player.orphanageVpGained += vpGained;
+      // AIDATAの集計用だけ (2026-12-02, per user「孤児院も パンとサーカスと同じ」「LV2は LV2のみ」): エリアの段階
+      // (AREA010B=LV1 / AREA010C=LV2)ごとにも足す。
+      player.reportVpGained = player.reportVpGained || {};
+      player.reportVpGained[resolvedAreaRow.ID] = (player.reportVpGained[resolvedAreaRow.ID] || 0) + vpGained;
       // PlayerState.lifeStoryLog (2026-10-19): same donation event this stat already tracks, recorded as
       // its own life-story entry too. mapId (not a card faceId) identifies it -- DONATE is the only
       // lifeStoryLog type keyed by map rather than card, see renderLifeStory's own doc for how it's told

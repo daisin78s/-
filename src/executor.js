@@ -2021,11 +2021,19 @@ function applyTurnEnd(state, index, playerId) {
   const kBeforeAnyPay = player.resources.K || 0;
   for (const row of deferredAnyPayRows) {
     const physicalId = splitCardId(row.ID).physicalId;
+    // AIDATAの集計用だけ (2026-12-02, per user「パンとサーカスの使用回数も パンとサーカスを使って獲得したVPの合計に」):
+    // そのカードのTURNENDで得たVPを、カードの面(B301A/B301B)ごとに足す。ゲームには影響しない。
+    const vpBeforeAnyPay = player.resources.VP || 0;
     for (const cmd of lowerProgram(parse(row.TURNEND))) {
       const result = runCommand(state, index, { playerId, sourcePhysicalId: physicalId }, cmd);
       if (result.success && !result.skipped && result.timesExecuted !== 0) {
         notifyActivation(state, playerId, physicalId, row.ID, 'PASSIVE');
       }
+    }
+    const vpFromAnyPay = (player.resources.VP || 0) - vpBeforeAnyPay;
+    if (vpFromAnyPay > 0) {
+      player.reportVpGained = player.reportVpGained || {};
+      player.reportVpGained[row.ID] = (player.reportVpGained[row.ID] || 0) + vpFromAnyPay;
     }
   }
   for (const cmd of deferredLimitCmds) {

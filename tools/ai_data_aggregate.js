@@ -260,30 +260,16 @@ function createAggregate(index, highScoreThreshold, saved) {
           // "使用回数" (2026-08-07, per user spec) -- see isUsageEligible's own doc; exactly one of
           // these four branches can ever apply to a given faceId (B301A / B301B / an A-deck fee card /
           // a TAP-bearing B or C face are mutually exclusive sets).
-          // B301A (renamed from B008A by the 2026-08-24 SHOP201-203 rework's card renumbering; still
-          // 栄光の証) (2026-08-12): LVUP success rate -- a physical B301 card can only ever reach B301B by
-          // upgrading from B301A, and only once, so "did 'B301B' ever appear anywhere in this player's
-          // buildsByRound" is exactly "did this B301A LVUP succeed" -- no separate tracking needed.
-          if (faceId === 'B301A') {
-            const lvupSucceeded = Object.values(detail.buildsByRound).some((facesThisRound) => facesThisRound.includes('B301B'));
-            e.usageSum += lvupSucceeded ? 1 : 0;
-          }
-          // B301B (renamed from B008B, still 栄光の証LV2) (2026-08-12; metric changed 2026-08-17):
-          // max(天,地,人) emblem count at GAME_END for the player who owns it -- read straight off the
-          // final `state` rather than anything game-runner.js tracks, since it's just a live metric query
-          // (same MAX_EMBLEM_COUNT B301B's own PASSIVE uses, see executor.collectVpModifiers).
-          if (faceId === 'B301B') {
-            e.usageSum += executor.evalMetric(state, index, playerId, { name: 'MAX_EMBLEM_COUNT', args: [] });
-          }
-          // 孤児院の支配LV1/LV2 (A201A/A201B) (2026-08-28, per user request): this player's own cumulative
-          // VP from 孤児院's CHANGE(...,VP,...) ACTION, whole game -- see orphanageVpSum's own doc above.
-          // Building A201A upgrades MAP010 to AREA010B, A201B to AREA010C; a player who upgrades further
-          // in a LATER round still only appears in buildsByRound[round] for A201A in THIS (earlier) round
-          // -- their eventual A201B build (if any) gets counted separately, in whichever later round that
-          // happens, under A201B's own row.
-          if (faceId === 'A201A' || faceId === 'A201B') {
-            e.orphanageVpSum += detail.orphanageVpGained;
-          }
+          // パンとサーカスLV1/LV2 (B301A/B301B) (2026-12-02, per user「パンとサーカスを使って獲得したVPの合計に LV1は LV1のときと
+          // LV2の時の合計 LV2は LV2のみ」): ターン終了時のCHANGE(ANY,VP)で得たVP (PlayerState.reportVpGained)。
+          // 以前の栄光の証(B301A=LVUP率、B301B=最多エンブレム数)の数え方は、カードが変わったので置き換えた。
+          const vpByFace = detail.reportVpGained || {};
+          if (faceId === 'B301A') e.usageSum += (vpByFace.B301A || 0) + (vpByFace.B301B || 0);
+          if (faceId === 'B301B') e.usageSum += vpByFace.B301B || 0;
+          // 孤児院の支配LV1/LV2 (A201A/A201B): LV1の行は孤児院で得たVPの合計(LV1・LV2の時の両方、2026-08-28から)、
+          // LV2の行はLV2(AREA010C)の時に得たVPだけ (2026-12-02, per user「LV1 は 孤児院で獲得したVPの総合計 LV2 は LV2のみ」)。
+          if (faceId === 'A201A') e.orphanageVpSum += detail.orphanageVpGained;
+          if (faceId === 'A201B') e.orphanageVpSum += vpByFace.AREA010C || 0;
           // 宝物庫・晩餐会 (2026-12-02): そのカードだけで得た最終VP = 全部の最終VP − そのカードを除いた最終VP。
           if (FINAL_VP_FACES.has(faceId)) {
             e.usageSum += executor.collectFinalOnlyVpModifiers(state, index, playerId)

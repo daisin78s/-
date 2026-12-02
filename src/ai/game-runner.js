@@ -373,6 +373,8 @@ function createGameRecorder(state, index) {
           // with buildsByRound above (which round A201A/A201B was built in, if at all) by
           // tools/ai_data_report.js to fill in the ABCM sheet's "孤児院の支配LV1/LV2" rows.
           orphanageVpGained: player.orphanageVpGained,
+          // 孤児院LV2・パンとサーカスの、面ごとに得たVP (2026-12-02、PlayerState.reportVpGained、executor.applyTurnEnd / board.js参照)。
+          reportVpGained: { ...(player.reportVpGained || {}) },
           finalScore: scoreByPlayerId[player.id],
           qstScore: qstScoreByPlayerId[player.id] || 0,
           rank: rankByPlayerId[player.id],
