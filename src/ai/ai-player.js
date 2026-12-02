@@ -432,6 +432,21 @@ class AIPlayer {
     return best;
   }
 
+  /** 使用料を取った後の盤面で、置く手の中で一番良い点(無ければ-Infinity)。ダイスを置く手の採点(selectMove)と同じく、
+   * 置いた後このターンのフリーアクションまで打った点も見る(高いほう)。 */
+  #bestPlacementScoreAfter(after, playerId) {
+    let best = -Infinity;
+    for (const next of this.moveGenerator.generateMoves(after, this.index, playerId, { hasPlacedDieThisTurn: false })) {
+      if (!DICE_MOVE_TYPES.has(next.type) || next.type === 'PASS_DIE') continue;
+      const r = this.simulator.apply(after, this.index, next);
+      if (!r.result.success) continue;
+      const placed = this.#resolveUntapChoiceQuick(r.state, playerId, true);
+      const v = Math.max(this.evaluator.score(placed, playerId), this.evaluator.score(this.#playFreeActionsThisTurn(placed, playerId), playerId));
+      if (v > best) best = v;
+    }
+    return best;
+  }
+
   #betterToPlaceBeforeConversionTap(state, playerId, context, move) {
     if (move.type !== 'BARE_TAP' || (context && context.hasPlacedDieThisTurn)) return null;
     const card = state.cards && state.cards[move.physicalId];
@@ -541,6 +556,10 @@ class AIPlayer {
       // 5を9にすれば2個で水道橋が取れるのに、タップ直後は何も建っていないので点が低く、先読みの候補(上位3つ)に入らなかった)。
       // 目を変えたダイスは必ず置く(MoveGeneratorのmustUseChangedDie)ので、タップと置く手はひとまとまり。
       if (!placedNow && move.type === 'BARE_TAP') score = Math.max(score, this.#bestPlacementAfterDieTap(state, resultState, playerId, move));
+      // 使用料を取る手も、まだダイスを置いていなければ「取った後の一番良い置き方」の点で比べる (2026-12-02, per user のナビの
+      // バグ報告「市場に行く前に使用料を取りたい」-- 暴食持ちは食料の使用料を使う直前に取るきまり(move-generator.js)だが、
+      // 未回収の使用料も評価値に入るので取った直後の点は取る前と同じで、先読みする上位3つに入らず、2K残したまま市場(K→C全部)を勧めていた)。
+      if (!placedNow && move.type === 'COLLECT_FEE') score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
       // ダイスを置く手は、置いたあとこのターンの中でするタップ・交渉術など(フリーアクション)まで、いつもの打ち方で
       // ターン終了の手前まで打ってから点を付ける(高いほう) (2026-11-30, per user のナビのバグ報告「この場面では勧めてこない」
       // →「市場に行くところで 読みを打ち切らずに フリーアクションを するところまで読むのは / 次のターンに 評価値が上がるのではなく
