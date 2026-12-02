@@ -574,6 +574,13 @@ class AIPlayer {
       // バグ報告「市場に行く前に使用料を取りたい」-- 暴食持ちは食料の使用料を使う直前に取るきまり(move-generator.js)だが、
       // 未回収の使用料も評価値に入るので取った直後の点は取る前と同じで、先読みする上位3つに入らず、2K残したまま市場(K→C全部)を勧めていた)。
       if (!placedNow && move.type === 'COLLECT_FEE') score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
+      // フリーアクション(タップ・交換)も同じく、まだダイスを置いていなければ「それをした後の一番良いメインアクション(置く手)まで
+      // 打った点」で比べる (2026-12-02, per user「メインアクションと フリーアクションを そのままくらべてる？」→「おねがい」-- 置く手は
+      // その場で資源やカードが増えるので直後の点が大きく、料理人(3K→2Z)のようなタップは直後の点がほとんど変わらず、先読みする
+      // 上位3つに入れなかった)。目を変えるだけのタップは上の#bestPlacementAfterDieTapのまま。
+      else if (!placedNow && (move.type === 'FREE_ACTION' || (move.type === 'BARE_TAP' && !move.chosenDieId))) {
+        score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
+      }
       // ダイスを置く手は、置いたあとこのターンの中でするタップ・交渉術など(フリーアクション)まで、いつもの打ち方で
       // ターン終了の手前まで打ってから点を付ける(高いほう) (2026-11-30, per user のナビのバグ報告「この場面では勧めてこない」
       // →「市場に行くところで 読みを打ち切らずに フリーアクションを するところまで読むのは / 次のターンに 評価値が上がるのではなく
