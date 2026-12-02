@@ -76,8 +76,13 @@ function siblingFaceId(faceId) {
  * for an ineligible id, so eligibility only decides whether a real (possibly zero) sum gets reported as
  * an average or suppressed as inapplicable (per user spec: "Dも空欄でOK", and by the same logic every
  * TAP-less B/C face too). */
+/** 宝物庫(M401)・晩餐会(M403) (2026-12-02, per user「宝物庫と 晩餐会 使用回数の欄に 最終的に獲得したVPを記載」):
+ * 「使用回数」の欄は、ゲーム終了時にそのカードで得たVP(VP_MODIFIER_FINAL、上限込み)の平均。 */
+const FINAL_VP_FACES = new Set(['M401', 'M403']);
+
 function isUsageEligible(index, id) {
   if (AREA_FEE_FACES.has(id) || id === 'B301A' || id === 'B301B') return true;
+  if (FINAL_VP_FACES.has(id)) return true;
   if (!/^[BC]\d{3}[AB]$/.test(id)) return false; // only B/C-deck faces can reach the TAP-field check
   return !!getCardRow(index, id).TAP;
 }
@@ -278,6 +283,11 @@ function createAggregate(index, highScoreThreshold, saved) {
           // happens, under A201B's own row.
           if (faceId === 'A201A' || faceId === 'A201B') {
             e.orphanageVpSum += detail.orphanageVpGained;
+          }
+          // 宝物庫・晩餐会 (2026-12-02): そのカードだけで得た最終VP = 全部の最終VP − そのカードを除いた最終VP。
+          if (FINAL_VP_FACES.has(faceId)) {
+            e.usageSum += executor.collectFinalOnlyVpModifiers(state, index, playerId)
+              - executor.collectFinalOnlyVpModifiers(state, index, playerId, false, new Set([faceId]));
           }
           const feeForThisCard = (detail.areaFeeByRoundAndCard[round] || {})[faceId];
           if (feeForThisCard !== undefined) e.usageSum += feeForThisCard;
