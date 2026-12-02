@@ -57,7 +57,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { spawnSync, execFile, execFileSync } = require('child_process');
+const { spawnSync, execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
 const { buildEvalTable, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, repairResourceTiers, RESOURCE_TIER_COUNTS, RESOURCE_TIER_FIRST_MIN } = require('../src/ai/eval-table');
@@ -486,16 +486,6 @@ async function climb(state, raw) {
     });
   }
 
-  // ゲームが新しくなったか数分ごとに調べる (上の gameCodeUpdated 参照)。評価値ALLの更新中は調べない。
-  const updateTimer = setInterval(() => {
-    if (stopRequested || evalAllRunning) return;
-    const reason = gameCodeUpdated();
-    if (!reason) return;
-    log(`${reason}。打っている途中の試合が終わったら止めて、起動し直します。`);
-    codeUpdateRequested = true;
-    stopRequested = true;
-    dispatch();
-  }, CODE_UPDATE_CHECK_MS);
   // 前回の途中の挑戦者(成績は16試合単位で保存済み)を続きから、足りない分は新しく作る
   for (const c of state.challengers) enqueueBatch(c);
   while (state.challengers.length < args.parallel) newChallenger();
@@ -503,7 +493,6 @@ async function climb(state, raw) {
   try {
     await done;
   } finally {
-    clearInterval(updateTimer);
     for (const worker of pool) worker.terminate();
     saveState(state);
     if (pairStats) cardPairStats.save(pairStats);
@@ -511,38 +500,6 @@ async function climb(state, raw) {
     if (acqStats) cardAcqStats.save(acqStats);
     if (aiData) { aiData.save(); aiData.writeXlsx(); }
   }
-}
-
-/** Claude Codeがゲームを新しくしたら自動で再起動する (2026-12-02, per user「新しくしたら自動で進化AI再起動できるようにならないかな」
- * 「くろーどこーどさんが新しくするたびに」): 起動した時のゲームのフォルダのコミットを覚えておき、数分ごとに、その後のコミットで
- * プログラム(src・tools)が変わったか、カードデータ(game.json の評価値のシート以外)がこのフォルダのコピーと違うかを調べる。
- * 変わっていたら、打っている途中の試合を終えて保存し、終了コード75で終わる -- 見張り役(run_hillclimb_keepalive.ps1)が最新の
- * プログラムとデータをコピーしてすぐ起動し直す。進化AI自身のコミット(評価値ALLの自動更新・関門)は評価値のシートとindex.htmlしか
- * 変えず、game.jsonのコピーも自分で済ませるので、きっかけにならない。 */
-const CODE_UPDATE_EXIT_CODE = 75;
-const CODE_UPDATE_CHECK_MS = 3 * 60 * 1000;
-let codeUpdateRequested = false;
-function gitHead(dir) {
-  try { return execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { return null; }
-}
-const START_GAME_HEAD = gitHead(args.gameDir);
-function withoutEvalSheets(raw) {
-  const out = {};
-  for (const [k, v] of Object.entries(raw)) if (!k.startsWith('評価値')) out[k] = v;
-  return JSON.stringify(out);
-}
-function gameCodeUpdated() {
-  try {
-    const head = gitHead(args.gameDir);
-    if (START_GAME_HEAD && head && head !== START_GAME_HEAD) {
-      const changed = execFileSync('git', ['-C', args.gameDir, 'diff', '--name-only', START_GAME_HEAD, head, '--', 'src', 'tools'], { encoding: 'utf8' }).trim();
-      if (changed) return `プログラムが変わりました (${changed.split(String.fromCharCode(10)).length}ファイル)`;
-    }
-    const gameRaw = JSON.parse(fs.readFileSync(path.join(args.gameDir, 'data', 'game.json'), 'utf8'));
-    const localRaw = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-    if (withoutEvalSheets(gameRaw) !== withoutEvalSheets(localRaw)) return 'カードデータが変わりました';
-  } catch (e) { return null; }
-  return null;
 }
 
 async function main() {
@@ -554,7 +511,6 @@ async function main() {
     // 前回、関門の途中で止まっていたら続きから
     if (args.gate && state.acceptsSinceGate >= args.gateEvery) { runGate(state); continue; }
     await climb(state, raw);
-    if (codeUpdateRequested) { log('ゲームが新しくなったので、最新のプログラムで起動し直します。'); process.exit(CODE_UPDATE_EXIT_CODE); }
     if (args.gate && state.acceptsSinceGate >= args.gateEvery) runGate(state);
   }
 }
