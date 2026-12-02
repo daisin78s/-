@@ -165,6 +165,17 @@ function hereticLowDicePenalty(state, playerId, jobId) {
   return lowCount * HERETIC_LOW_DICE.penaltyPerLowDie;
 }
 
+/** 料理人(JOB011)は小麦畑の支配か農園の支配が取れる時は強いが、そうでないと弱いので、ジョブを選ぶ時に最初の手番で
+ * どちらもダイス1個で取れない(findReachableOutcomesに無い)なら点数を下げる (2026-12-02, per user「料理人は どちらかが
+ * 取れるときは強いがそうでないと弱い」→「最初の手番で、小麦畑の支配か農園の支配のどちらも取れないなら…-20」「A」)。
+ * 性格の表・裏ごとに(初期資源が変わるので)調べる。 */
+const COOK_NEEDS_FARM = { jobId: 'JOB011', faceIds: ['A004A', 'A005A'], penalty: 20 };
+function cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator) {
+  if (jobId !== COOK_NEEDS_FARM.jobId) return 0;
+  const reachable = findReachableOutcomes(clone, index, playerId, moveGenerator, simulator);
+  return COOK_NEEDS_FARM.faceIds.some((id) => reachable.cardFaceIds.has(id)) ? 0 : COOK_NEEDS_FARM.penalty;
+}
+
 function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator, rngState, excludeFaceIds) {
   let bestValue = -Infinity;
   let bestJobIds = [];
@@ -175,7 +186,8 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
     let jobValue = -Infinity;
     for (const face of ['A', 'B']) {
       const { clone, conFaceId } = simulateOnboardingChoice(state, index, playerId, jobId, face);
-      const value = bestAchievableSynergyValue(clone, index, playerId, jobId, conFaceId, synergyTable2, moveGenerator, simulator);
+      const value = bestAchievableSynergyValue(clone, index, playerId, jobId, conFaceId, synergyTable2, moveGenerator, simulator)
+        - cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator);
       if (value > jobValue) jobValue = value;
     }
     jobValue -= hereticLowDicePenalty(state, playerId, jobId);
@@ -208,6 +220,6 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   return values[0] > values[1] ? 'A' : 'B';
 }
 
-module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE };
+module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM };
 
 })();
