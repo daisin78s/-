@@ -6,6 +6,7 @@ const { compareExSlotPreference } = require('./slot-priority');
 const turnFlow = require('../turn-flow');
 const rng = require('../rng');
 const executor = require('../executor');
+const board = require('../board');
 const scoring = require('../scoring');
 // AIの読みの中のコピーは、カードを変わった物だけ写す(game-state.jsのcloneStateCow参照)。
 const { cloneStateCow: cloneState, writableCard } = require('../game-state');
@@ -1463,14 +1464,17 @@ function endgameBetter(vA, planA, vB, planB) {
   return vA > vB;
 }
 
-/** 特別ショップ(SHOP201〜203)のA/B/Cの強化カードを無くした盤面(浅い写し、元の盤面は変えない)。無ければそのまま。 */
+/** 特別ショップ(SHOP201〜203)のA/B/Cの強化カードを無くした盤面(浅い写し、元の盤面は変えない)。無ければそのまま。
+ * 今のラウンドで取れるカードだけ無くす (2026-12-02, per user のナビのバグ報告「ダイス増やしてからやった方が得」「訓練場 小麦畑 料理人なら…」--
+ * 次のラウンドから取れるカード(R2のR3用など)まで無くしていたので、評価値の「次のラウンドのカードの分」(約260点)が、先読みで次の手番まで
+ * 進んだ道(訓練場でダイスを増やす手など)だけから消え、ダイスを増やす手が大きく損に見えていた)。 */
 function withoutSpecialShopCards(state) {
   const special = state && state.shops && state.shops.SPECIAL;
   if (!special || !special.slots) return state;
   const slots = { ...special.slots };
   let changed = false;
   for (const key of Object.keys(slots)) {
-    if (slots[key] && /^[ABC]\d/.test(String(slots[key]))) { slots[key] = null; changed = true; }
+    if (slots[key] && /^[ABC]\d/.test(String(slots[key])) && board.specialShopMinRound(String(slots[key])) <= (state.round || 1)) { slots[key] = null; changed = true; }
   }
   if (!changed) return state;
   return { ...state, shops: { ...state.shops, SPECIAL: { ...special, slots } } };

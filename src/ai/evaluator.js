@@ -190,6 +190,7 @@ function monumentSecurableByPlayer(state, index, playerId, monumentFaceId) {
 
 const BANQUET_FACE_IDS = new Set(['M403']); // 晩餐会 (score()のR3参照)
 const BEFORE_R4_IGNORED_VP_PENALTY_FACES = new Set(['CON001A']); // 強欲 (score()のR1〜R3参照)
+const COLOR_COST_RESOURCES = new Set(['A', 'B', 'C']); // 人脈(Z)で代わりに払える資源 (executor.jsのCOLOR_RESOURCESと同じ、#levelUpPotential参照)
 
 class Evaluator {
   /** @param {DataIndex} index @param {Object} evalTable - see eval-table.js's buildEvalTable()
@@ -314,12 +315,31 @@ class Evaluator {
         let need = 0;
         let have = 0;
         try {
-          for (const item of lowerCostList(e.costText)) {
+          const items = lowerCostList(e.costText);
+          const short = [];
+          for (const item of items) {
             const n = Number(item.count) || 0;
             const got = Math.min(n, Math.max(0, pool[item.resource] || 0));
             need += n;
             have += got;
             pool[item.resource] = (pool[item.resource] || 0) - got;
+            if (n > got) short.push({ resource: item.resource, count: n - got });
+          }
+          // 足りない分は、実際の支払い(executor.resolvePayment)と同じ代わり払いで数える (2026-12-02, per user のナビのバグ報告
+          // 「訓練場 小麦畑 料理人なら…次のラウンド料理人使えば 4C 7Z」-- 人脈(Z)はA/B/Cの代わりに払えるのに、見込みは本物のA/B/Cだけで
+          // 数えていたので、Z7 C4 でも哲学者・軍団長(1A,2C)のLVアップが払えないと見て、A3を持つ道を270点ほど高くしていた)。
+          // A/B/C の不足は Z で、K の不足は A/B/C/Z の多いものから。
+          for (const s of short) {
+            const subs = COLOR_COST_RESOURCES.has(s.resource) ? ['Z'] : (s.resource === 'K' ? ['A', 'B', 'C', 'Z'] : []);
+            let left = s.count;
+            while (left > 0) {
+              const from = subs.filter((r) => (pool[r] || 0) > 0).sort((x, y) => (pool[y] || 0) - (pool[x] || 0))[0];
+              if (!from) break;
+              const got = Math.min(left, pool[from]);
+              pool[from] -= got;
+              have += got;
+              left -= got;
+            }
           }
         } catch (err) {
           need = 0;
@@ -858,7 +878,11 @@ class Evaluator {
         if (board.specialShopMinRound(faceId) !== round + 1) continue;
         const row = getCardRow(this.index, faceId);
         const costItems = lowerCostList(row.COST);
-        const affordable = costItems.every((item) => (player.resources[item.resource] || 0) >= item.count);
+        // 払えるかは実際の支払いと同じ代わり払い(人脈ZでA/B/Cなど、executor.resolvePayment)で見る (2026-12-02, per user のナビの
+        // バグ報告「訓練場 小麦畑 料理人なら…4C 7Z」-- 本物のAだけで見ていたので、Z7 C4 では皇女LV1(1A,3C)が払えないことになり、
+        // A1個で約80点の差がついて、ローマ市街でAを作る道が小麦畑+料理人の道より高く出ていた)。
+        let affordable = false;
+        try { affordable = executor.resolvePayment(state, this.index, playerId, costItems).ok; } catch (e) { affordable = false; }
         if (!affordable) continue;
         const vp = typeof row.VP === 'number' ? row.VP : 0;
         // 払う資源の値打ちを引く (2026-11-26, per user「根本的にカードやダイスをとる＜資源をとる なのが問題」→「何パターンか
