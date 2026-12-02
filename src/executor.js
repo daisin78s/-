@@ -1321,7 +1321,8 @@ function runSetCurrentArea(state, index, context, cmd) {
   // else is owed; cleared unconditionally below since the old banked-fee tracking is resolved either way
   // (discarded here, or left in accumulatedFee for THIS new owner -- a different player -- to collect
   // normally via collectUsageFee).
-  if (map.hereticBankerId === context.playerId) map.accumulatedFee = 0;
+  // 2026-12-02 INST変更「そのエリアを支配したプレイヤーは誰でも使用料を回収できます」で、異端者自身が支配者になった時に
+  // 捨てる決まりはなくなった(異端者本人も回収できる)。hereticBankerIdは記録だけ残して、ここで消す。
   map.hereticBankerId = null;
   // Every "MAP{n}.CURRENT_AREA=..." assignment in the data is a tier upgrade (A->B or B->C)
   // triggered by the card the acting player just built/upgraded, so they become the fee owner.

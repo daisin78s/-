@@ -2543,9 +2543,10 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   executor.applyTurnEnd(state, index, 'P1');
   check('...fee actually banked into accumulatedFee (2K)', state.maps['MAP001'].accumulatedFee, 2);
 
-  // P1 (the SAME 異端者 who banked it) now becomes the real owner -- the banked fee is discarded.
+  // P1 (the SAME 異端者 who banked it) now becomes the real owner -- 2026-12-02 INST変更「誰でも回収できます」:
+  // 捨てずに残る(異端者本人も回収できる)。
   executor.runCommand(state, index, { playerId: 'P1' }, { type: 'SET_CURRENT_AREA', mapId: 'MAP001', value: 'AREA001B' });
-  check('異端者 becoming the real owner of their own self-charged map discards the banked fee', state.maps['MAP001'].accumulatedFee, 0);
+  check('異端者 becoming the real owner of their own self-charged map keeps the banked fee (誰でも回収できる)', state.maps['MAP001'].accumulatedFee, 2);
   check('...hereticBankerId is cleared', state.maps['MAP001'].hereticBankerId, null);
   check('...P1 is still recorded as the real owner as normal', state.maps['MAP001'].feeOwnerId, 'P1');
 }
