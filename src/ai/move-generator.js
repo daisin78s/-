@@ -457,8 +457,13 @@ class MoveGenerator {
    * per user のナビのバグ報告「なぜ酒場」→「料理人を使って 哲学者をとる」-- 料理人でZ2を作れば哲学者(1A,2C)をZで払えるのに、
    * タップだけの手はその場の点が上がらず先読みの候補に入らないので、酒場を勧めていた)。タップしないと取れないカード
    * (同じエリアで同じカードを取る手がタップ前に無いもの)だけ、move.preTap {physicalId} 付きで足す。 */
+  // 〇が足りず代わり払いになる時(#bareTapMovesではタップだけの手として出さない)も、ここではカードが取れるようになるなら出す
+  // (2026-12-02, per user「K2C1 を Z2 に変えて カードやダイスをとれるようなら ありなこともある」)。なのでbareTapsではなく、
+  // 持っているタップしていないカードから直接選ぶ。
   #conversionTapThenBuildMoves(state, index, playerId, player, bareTaps, baseMoves) {
-    const taps = bareTaps.filter((m) => m.type === 'BARE_TAP' && !m.chosenDieId && m.buildCandidateIndex === undefined && !m.skipDieChange);
+    const taps = player.ownedCardPhysicalIds
+      .filter((id) => state.cards[id] && !state.cards[id].tapped)
+      .map((id) => ({ physicalId: id }));
     if (taps.length === 0) return [];
     const baseKeys = new Set(baseMoves.filter((m) => m.buildCandidateKey && m.mapId).map((m) => `${m.mapId}|${m.buildCandidateKey}`));
     const out = [];
