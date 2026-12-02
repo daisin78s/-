@@ -615,6 +615,115 @@ let sessionResumeChoicePending = false;
 
 function clearGameSession() {
   try { localStorage.removeItem(GAME_SESSION_STORAGE_KEY); } catch (e) { /* ignore */ }
+  clearHistoryIdb();
+}
+
+// 「ゲームに戻る」でリプレイ履歴(replayHistory)とターン・ラウンドの巻き戻し履歴(turnHistory)も戻す (2026-12-02, per user
+// 「戻る履歴が消えてしまうのは仕方がないかな」→「ウィークリーのランキングに保存されるリプレイも消えるの？」→「おねがい」)。
+// 履歴は1ゲームで数MB〜10MB以上になりlocalStorage(iPadで約5MB)に入らないので、IndexedDBに1件ずつ書き足す。
+// saveGameSessionIfApplicable(毎回のrender)が、前に書いた所から変わった分だけ書く(配列の中身を同じ物かどうかで比べるので、
+// 足した・途中から切った・作り直した、のどれでも分かる)。どのゲームの履歴かは historySessionId(localStorageの保存にも入れる)で
+// 合わせ、違えば読まない。書き込みは1本の列(historyIdbQueue)で順番に。失敗しても遊ぶのは止めない(履歴が戻らないだけ)。
+const HISTORY_DB_NAME = 'diceWpHistory';
+let historyDbPromise = null;
+let historyIdbQueue = Promise.resolve();
+let historySessionId = null;
+let historyIdbCleared = false;
+let persistedReplayRefs = [];
+let persistedTurnRefs = [];
+let persistedHistoryCursor = null;
+function historyDb() {
+  if (!historyDbPromise) {
+    historyDbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') { reject(new Error('NO_IDB')); return; }
+      const req = indexedDB.open(HISTORY_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        for (const name of ['replay', 'turn', 'meta']) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    historyDbPromise.catch(() => {});
+  }
+  return historyDbPromise;
+}
+/** fn(stores)で書く1回分を列に足す(1つのreadwriteのtransaction)。 */
+function enqueueHistoryWrite(fn) {
+  historyIdbQueue = historyIdbQueue.then(() => historyDb()).then((db) => new Promise((resolve) => {
+    const tx = db.transaction(['replay', 'turn', 'meta'], 'readwrite');
+    fn({ replay: tx.objectStore('replay'), turn: tx.objectStore('turn'), meta: tx.objectStore('meta') });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+    tx.onabort = () => resolve();
+  })).catch(() => {});
+}
+function clearHistoryIdb() {
+  if (historySessionId === null && historyIdbCleared) return;
+  historySessionId = null;
+  historyIdbCleared = true;
+  persistedReplayRefs = [];
+  persistedTurnRefs = [];
+  persistedHistoryCursor = null;
+  enqueueHistoryWrite((s) => { s.replay.clear(); s.turn.clear(); s.meta.clear(); });
+}
+/** 配列の、前に書いた物と違う最初の位置(全部同じならその長さ)。 */
+function firstChangedIndex(list, persisted) {
+  const n = Math.min(list.length, persisted.length);
+  for (let i = 0; i < n; i++) if (list[i] !== persisted[i]) return i;
+  return n;
+}
+function syncHistoryToIdb() {
+  try {
+    if (historySessionId === null) {
+      historySessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      historyIdbCleared = false;
+      persistedReplayRefs = [];
+      persistedTurnRefs = [];
+      persistedHistoryCursor = null;
+      enqueueHistoryWrite((s) => { s.replay.clear(); s.turn.clear(); s.meta.clear(); });
+    }
+    const replayFrom = firstChangedIndex(replayHistory, persistedReplayRefs);
+    const turnFrom = firstChangedIndex(turnHistory, persistedTurnRefs);
+    if (replayFrom === replayHistory.length && replayHistory.length === persistedReplayRefs.length
+      && turnFrom === turnHistory.length && turnHistory.length === persistedTurnRefs.length
+      && historyCursor === persistedHistoryCursor) return;
+    const replayItems = replayHistory.slice(replayFrom);
+    const turnItems = turnHistory.slice(turnFrom);
+    const meta = { sessionId: historySessionId, replayLen: replayHistory.length, turnLen: turnHistory.length, historyCursor };
+    enqueueHistoryWrite((s) => {
+      replayItems.forEach((item, i) => s.replay.put(item, replayFrom + i));
+      turnItems.forEach((item, i) => s.turn.put(item, turnFrom + i));
+      s.meta.put(meta, 'meta');
+    });
+    persistedReplayRefs = replayHistory.slice();
+    persistedTurnRefs = turnHistory.slice();
+    persistedHistoryCursor = historyCursor;
+  } catch (e) { /* best-effort */ }
+}
+/** sessionIdのゲームの履歴を読む。無い・違うゲーム・読めない・4秒かかった時はnull。 */
+function loadHistoryFromIdb(sessionId) {
+  if (!sessionId) return Promise.resolve(null);
+  const load = historyIdbQueue.then(() => historyDb()).then((db) => new Promise((resolve) => {
+    const tx = db.transaction(['replay', 'turn', 'meta'], 'readonly');
+    const out = { meta: null, replay: null, turn: null };
+    const metaReq = tx.objectStore('meta').get('meta');
+    metaReq.onsuccess = () => {
+      const m = metaReq.result;
+      if (!m || m.sessionId !== sessionId) return;
+      out.meta = m;
+      const r = tx.objectStore('replay').getAll();
+      r.onsuccess = () => { out.replay = r.result.slice(0, m.replayLen); };
+      const t = tx.objectStore('turn').getAll();
+      t.onsuccess = () => { out.turn = t.result.slice(0, m.turnLen); };
+    };
+    tx.oncomplete = () => resolve(out.meta && out.replay && out.turn
+      && out.replay.length === out.meta.replayLen && out.turn.length === out.meta.turnLen ? out : null);
+    tx.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
+  })).catch(() => null);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 4000));
+  return Promise.race([load, timeout]);
 }
 function clearOnlineSession() {
   try { localStorage.removeItem(ONLINE_SESSION_STORAGE_KEY); } catch (e) { /* ignore */ }
@@ -657,6 +766,9 @@ function saveGameSessionIfApplicable(state) {
     // 人間/AIとAIのレベルも保存する (2026-12-01, per user「なおして」-- 再開するとローカル対戦は途中で変えた割り当てが、
     // チュートリアルは相手のLV1が、読み込んだ時の初期設定に戻っていた)。
     payload.playerRoles = Array.from(playerRoles.entries());
+    // リプレイ・巻き戻しの履歴はIndexedDBへ(上のclearGameSessionの下の説明参照)。どのゲームの履歴かの印をこちらにも入れる。
+    syncHistoryToIdb();
+    payload.historySessionId = historySessionId;
     localStorage.setItem(GAME_SESSION_STORAGE_KEY, JSON.stringify(payload));
   } catch (e) { /* best-effort, ignore */ }
 }
@@ -673,6 +785,30 @@ function resumeSavedSession() {
   }
   if (pendingGameSession) {
     const session = pendingGameSession;
+    // 先にリプレイ・巻き戻しの履歴をIndexedDBから読む(読めなければ今までどおり履歴なしで続ける)。
+    if (!resumeSavedSession.historyLoaded) {
+      loadHistoryFromIdb(session.historySessionId).then((loaded) => {
+        resumeSavedSession.historyLoaded = true;
+        if (loaded) {
+          replayHistory = loaded.replay;
+          turnHistory = loaded.turn;
+          historyCursor = turnHistory.length === 0 ? -1
+            : Math.max(0, Math.min(typeof loaded.meta.historyCursor === 'number' ? loaded.meta.historyCursor : turnHistory.length - 1, turnHistory.length - 1));
+          const last = replayHistory[replayHistory.length - 1];
+          if (last) {
+            const { __replayTurnPlayerId, ...rest } = last;
+            lastReplaySnapshotJson = JSON.stringify(rest);
+          }
+          historySessionId = session.historySessionId;
+          historyIdbCleared = false;
+          persistedReplayRefs = replayHistory.slice();
+          persistedTurnRefs = turnHistory.slice();
+          persistedHistoryCursor = historyCursor;
+        }
+        resumeSavedSession();
+      });
+      return;
+    }
     Object.keys(STATE).forEach((k) => delete STATE[k]);
     Object.assign(STATE, session.state);
     if (session.mode === 'weekly') {
