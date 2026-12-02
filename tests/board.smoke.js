@@ -2480,18 +2480,41 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...pays the REAL usage fee (owed to P2) instead, same as any non-異端者 visitor', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
-  // Color-die-only restriction (2026-10-11, per user follow-up: "異端者 色ダイス配置時に変更できますか"):
-  // a WHITE die placement on the same qualifying AREA gets no override at all, only the real tier-A action.
+  // 2026-12-02 (エクセル「目1か2以外のダイス」、「白ダイスOK」): 色ダイス限定をやめた -- 目3のWHITEダイスでもLV1の効果。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
   const wd = createDie('test-heretic-wd', 'WHITE');
-  wd.value = 1; // AREA001A SLOT1=1
+  wd.value = 3; // AREA001A SLOT3=3
   p1.dice.push(wd);
   const beforeK = p1.resources.K || 0;
-  board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 0);
-  check('異端者: a WHITE die placement gets only AREA001A\'s own 3K, no LV1 override', p1.resources.K - beforeK, 3);
+  board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 2);
+  check('異端者: a WHITE die (value 3) now gets the LV1 override (6K)', p1.resources.K - beforeK, 6);
+  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+}
+{
+  // 目が1か2のダイスでは発動しない (色でも白でも)。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  p1.jobCardId = 'JOB012';
+  const d1 = giveDie(state, 'P1', 1); // AREA001A SLOT1=1
+  const beforeK = p1.resources.K || 0;
+  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
+  check('異端者: a die showing 1 gets only the base 3K, no LV1 override', p1.resources.K - beforeK, 3);
   check('...and no self-charged fee either', p1.pendingFee, null);
+}
+{
+  // ☆ダイス (2026-12-02, per user「☆ダイスOK」): placeWildcardDie でも、目に関係なくLV1の効果+使用料。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  p1.jobCardId = 'JOB012';
+  const d1 = giveDie(state, 'P1', 1);
+  d1.isWildcardThisTurn = true;
+  const beforeK = p1.resources.K || 0;
+  const result = board.placeWildcardDie(state, index, { playerId: 'P1' }, d1.id, 'MAP001');
+  check('異端者: a ☆ die placement succeeds', result.success, true);
+  check('...gets the LV1 override (6K) even though the die showed 1', p1.resources.K - beforeK, 6);
+  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
   // Group placement (2026-10-11, per user follow-up: "元老院にダイスを２個置いても 2Kもらって 1Kエリアに
@@ -2511,8 +2534,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...self-charges AREA009B\'s own fee (1K) exactly ONCE, not once per die', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1 });
 }
 {
-  // Group placement, no color die at all in the group: no override (same .some(COLOR) gate as placeDice's
-  // own die.kind==='COLOR' check, just per-group instead of per-die).
+  // Group placement, all WHITE dice (6,6): 2026-12-02 から白ダイスでも発動 -- LV1の効果が1回だけ。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2522,9 +2544,9 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(w1, w2);
   const beforeK = p1.resources.K;
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [w1.id, w2.id], 'MAP009');
-  check('異端者: an all-WHITE-dice group at 元老院 gets no override (only AREA009A\'s own bare BUILD())', result.success, true);
-  check('...no K granted at all (AREA009A\'s ACTION is bare BUILD(), nothing else)', p1.resources.K - beforeK, 0);
-  check('...no self-charged fee either', p1.pendingFee, null);
+  check('異端者: an all-WHITE-dice group at 元老院 succeeds', result.success, true);
+  check('...now gets the LV1 ADD(2K) once (白ダイスでも発動)', p1.resources.K - beforeK, 2);
+  check('...and self-charges the LV1 fee once', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1 });
 }
 
 // ---------------------------------------------------------------------------

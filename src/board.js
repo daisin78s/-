@@ -403,7 +403,9 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // narrows the color-die gate to only faces 3-6, excluding 1/2) -- same call-site gating convention as
   // the kind check just above (see hereticBorrowedAreaRow's own doc on why value/kind filtering lives at
   // the call site, not inside that function).
-  const hereticRow = (die.kind === 'COLOR' && die.value >= 3) ? hereticBorrowedAreaRow(state, index, context, map) : null;
+  // 2026-12-02, per user のエクセル「目1か2以外のダイスを置いたとき」「白ダイスOK」「７以上の目OK」「☆ダイスOK」: 色ダイスだけ・目3〜6
+  // だけの決まりをやめ、目が1か2でなければ白ダイスでも発動 (hereticDieQualifies)。
+  const hereticRow = hereticDieQualifies(die) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
 
   const actionContext = context;
@@ -1012,7 +1014,8 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // group only needs at least one color die in it, not every die. && d.value >= 3 (2026-10-18, see
   // placeDice's own matching comment) -- same "at least one qualifying die" shape, now also requiring
   // that color die to show 3-6.
-  const hereticRow = dice.some((d) => d.kind === 'COLOR' && d.value >= 3) ? hereticBorrowedAreaRow(state, index, context, map) : null;
+  // 2026-12-02: 色ダイスに限らず、目が1か2でないダイスが1個でもあれば (hereticDieQualifies、placeDice参照)。
+  const hereticRow = dice.some(hereticDieQualifies) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
   // 怠惰 (2026-11-02) -- see isLazyTrainingGroundBlocked's own doc.
   if (isLazyTrainingGroundBlocked(state, index, playerId, resolvedAreaRow.ID)) return { success: false, reason: 'LAZY_TRAINING_GROUND' };
@@ -1203,6 +1206,9 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   const ownColorDiceAlreadyThere = countOwnColorDiceInMapSlots(state, map, context.playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
   const requirements = getSlotRequirements(areaRow);
+  // 異端者 (2026-12-02, per user「☆ダイスOK」): ☆ダイスでも、支配者のいないエリアならLV1の効果 (placeDiceのhereticRow参照)。
+  const hereticRow = hereticBorrowedAreaRow(state, index, context, map);
+  const resolvedAreaRow = hereticRow || areaRow;
 
   const eligibleIndexes = [];
   for (let i = 0; i < requirements.length; i++) {
@@ -1244,7 +1250,7 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   // 訓練場LV1/LV2 (2026-08-25) -- see TRAINING_GROUND_COLOR_DIE_CAP's own doc and placeDice's matching
   // comment; a ☆ die can land on 訓練場 same as any other AREA ("全AREA共通"), so this needs the same
   // handling here.
-  actionContext.trainingGroundColorDieCapOnce = TRAINING_GROUND_COLOR_DIE_CAP[areaRow.ID];
+  actionContext.trainingGroundColorDieCapOnce = TRAINING_GROUND_COLOR_DIE_CAP[resolvedAreaRow.ID];
 
   // 地主/開拓者 (2026-08-18/2026-08-20, see placeDice's matching comment/grantLandlordBonusIfEarned/
   // grantPioneerBonusIfEarned's own docs): granted speculatively before the NO_EFFECT prediction/usage-
@@ -1259,10 +1265,10 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
     grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, [die.value],
-      (candidateState) => wouldAreaActionHaveEffect(candidateState, index, actionContext, areaRow, abcBuildValue, monumentBuildValue));
+      (candidateState) => wouldAreaActionHaveEffect(candidateState, index, actionContext, resolvedAreaRow, abcBuildValue, monumentBuildValue));
   }
 
-  const prediction = wouldAreaActionHaveEffect(state, index, actionContext, areaRow, abcBuildValue, monumentBuildValue);
+  const prediction = wouldAreaActionHaveEffect(state, index, actionContext, resolvedAreaRow, abcBuildValue, monumentBuildValue);
   if (!prediction.ok) {
     if (preJobBonusSnapshot) {
       Object.keys(state).forEach((k) => delete state[k]);
@@ -1293,9 +1299,10 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
     countsForTurnOrder: !excludedFromBuildValue && die.kind !== 'WHITE',
   });
   chargeUsageFeeIfOwed(state, index, map, context.playerId);
+  if (hereticRow) chargeHereticFee(state, actionContext, mapId, hereticRow); // 異端者 (placeDiceと同じ)
 
   executor.emitAndResolve(state, index, actionContext, 'PLACE', mapId);
-  const actionResult = resolveAreaAction(state, index, actionContext, areaRow, abcBuildValue, monumentBuildValue);
+  const actionResult = resolveAreaAction(state, index, actionContext, resolvedAreaRow, abcBuildValue, monumentBuildValue);
 
   // 2026-09-06, per user request -- same removal as placeDice's own matching rollback above: an
   // otherwise-unpayable fee no longer refuses the placement itself, since executor.canEndTurn's USAGE_FEE
@@ -1813,6 +1820,12 @@ function grantLandlordBonusIfEarned(state, index, context, mapId, ownColorDiceAl
  * placeDice's pioneerEligible/placeDiceGroup's own matching check) -- a solo white die, or a group with
  * no color die in it at all, never triggers this ability.
  */
+/** 異端者が発動するダイスか (2026-12-02, per user「目1か2以外のダイス」「白ダイスOK」「７以上の目OK」「☆ダイスOK」): 目が1か2で
+ * なければ、色・白どちらでも。☆ダイス(placeWildcardDie)は目に関係なく発動する(そちらでは呼ばない)。 */
+function hereticDieQualifies(die) {
+  return die.value !== 1 && die.value !== 2;
+}
+
 function hereticBorrowedAreaRow(state, index, context, map) {
   const player = state.players.find((p) => p.id === context.playerId);
   if (!player.jobCardId || getCardRow(index, player.jobCardId).NAME !== '異端者') return null;
@@ -2264,6 +2277,7 @@ module.exports = {
   isDieWildcard,
   hasPioneerAbility,
   hereticBorrowedAreaRow,
+  hereticDieQualifies,
   isMapEmptyOfDice,
   isCandidateAffordable,
   canAffordFee,

@@ -208,7 +208,7 @@ class MoveGenerator {
     // →「元老院のほうが得なら それがただしい」)。
     const senateDiceIds = new Set(moves.filter((m) => m.mapId === SENATE).flatMap((m) => m.dieIds || [m.dieId]));
     const player = state.players.find((p) => p.id === playerId);
-    const hereticOnSenate = player.dice.some((d) => senateDiceIds.has(d.id) && d.kind === 'COLOR' && d.value >= 3)
+    const hereticOnSenate = player.dice.some((d) => senateDiceIds.has(d.id) && (board.hereticDieQualifies(d) || board.isDieWildcard(state, index, playerId, d)))
       && !!board.hereticBorrowedAreaRow(state, index, { playerId }, state.maps[SENATE]);
     if (hereticOnSenate) return moves;
     let dropMapId = SENATE;
