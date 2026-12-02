@@ -366,6 +366,9 @@ class AIPlayer {
    */
   selectMove(state, playerId, context) {
     this.lastEndgame = null; // 終盤の読み切りの結果(点・手順)。読み切りをしなかった時はnull
+    this.lastRootScores = null; // 手分けして付けた点(context.rootShardの時だけ、#selectMoveInner参照)
+    this.lastDeepResults = null; // 手分けして読んだ先読みの結果(context.beamShardの時だけ)
+    this.lastRootMoveCount = null; // 手分けして点を付けた時の、手の数(main.jsが先読みも手分けするか決める)
     // 上限の無い資源の使用料は、R4の読み切りの前でも必ず先に取る (2026-11-24, per user のナビのバグ報告「使用料をすぐ取らない
     // とった後に推奨の手が変わる」-- R1〜R3は#checkForcedMovesで先に取るが、R4の読み切りはその前に手順を返していたので、
     // 使用料を後回しにする手順を勧めることがあった。先に取って損をすることは無い)。
@@ -558,12 +561,35 @@ class AIPlayer {
       });
     }
     const scored = [];
+    // 結果の盤面が同じ手(同じ目・同じ種類のダイスを同じ所に置くなど)は、点を1回だけ計算して使い回す (2026-12-02, per user
+    // 「何か 計算を 早くするような方法ないかな」→「1(3 4)おねがい」-- 3Rのカードの多い場面で、329個の手のうち結果が違うのは169個だった)。
+    // 選ぶ手は変わらない(同じ盤面には同じ点が付くので、並べ方・同点の決まりも今までどおり)。
+    const scoreMemo = new Map();
+    // 複数のWorkerで手分けして点を付ける (2026-12-02, per user「(計算を早くする)4」、main.jsのaiWorkerSelectMove参照):
+    // context.rootShard {index, count} なら、自分の受け持ち(手の番号 % count === index)の点だけ付けて lastRootScores に残し、手は選ばない(null)。
+    // context.rootScores {手のJSON: 点} なら、そこにある手は点を計算せずに使う(手分けして付けた点を集めた物。選ぶ手は1人で考えた時と同じ)。
+    const rootShard = context && context.rootShard;
+    const rootScores = context && context.rootScores;
+    const shardScores = rootShard ? {} : null;
+    let moveNo = -1;
     for (const move of moves) {
+      moveNo++;
+      if (rootShard && moveNo % rootShard.count !== rootShard.index) continue;
       const applied = this.simulator.apply(state, this.index, move);
       if (!applied.result.success) continue; // defensive -- MoveGenerator should only ever offer legal moves
       // この手でアンタップするカードを選ぶことになる(軍団長LV2・皇女など)なら、選んだ後の盤面で点をつける(2026-11-23)。
       const placedNow = !!(context && context.hasPlacedDieThisTurn) || DICE_MOVE_TYPES.has(move.type);
       const resultState = this.#resolveUntapChoiceQuick(applied.resultState || applied.state, playerId, placedNow);
+      if (rootScores) {
+        const pre = rootScores[JSON.stringify(move)];
+        if (typeof pre === "number") { scored.push({ move, resultState, score: pre }); continue; }
+      }
+      const memoKey = `${DICE_MOVE_TYPES.has(move.type) ? 'D' : move.type}|${move.physicalId || ''}|${equivalentStateKey(resultState)}`;
+      if (scoreMemo.has(memoKey)) {
+        if (shardScores) { shardScores[JSON.stringify(move)] = scoreMemo.get(memoKey); continue; }
+        scored.push({ move, resultState, score: scoreMemo.get(memoKey) });
+        continue;
+      }
       let score = this.evaluator.score(resultState, playerId);
       // 目を変えるだけのタップは、タップした直後ではなく「変えたダイスで一番良い置き方をした後」の点で比べる
       // (2026-11-24, per user のナビのバグ報告「ダイス2個で水道橋取れるのに3個で取るのを推奨してくる」-- 幾何学LV2(+4)で
@@ -595,8 +621,11 @@ class AIPlayer {
       else if (this.#acquiresUntapCard(move)) {
         score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
       }
+      scoreMemo.set(memoKey, score);
+      if (shardScores) { shardScores[JSON.stringify(move)] = score; continue; }
       scored.push({ move, resultState, score });
     }
+    if (rootShard) { this.lastRootScores = shardScores; this.lastRootMoveCount = moves.length; return null; }
     if (scored.length === 0) return null;
     removeDominatedPlacements(scored, state, playerId);
     // First-max-wins tie-break (no randomness) -- stable sort keeps MoveGenerator's own generation
@@ -679,19 +708,31 @@ class AIPlayer {
       diceGainAdded++;
     }
     let bestEntry = null;
+    // 先読みも複数のWorkerで手分けする (2026-12-02、上の点の手分けと同じ。main.jsのaiWorkerSelectMove参照):
+    // context.beamShard {index, count} なら、自分の受け持ちの候補だけ先読みして lastDeepResults {手のJSON: {deepScore, trace}} に残し、手は選ばない。
+    // context.deepResults なら、そこにある候補は先読みせずにその結果を使う(選ぶ手は1人で考えた時と同じ)。
+    const beamShard = context && context.beamShard;
+    const deepResults = context && context.deepResults;
+    const shardDeep = beamShard ? {} : null;
+    let candidateNo = -1;
     for (const candidate of beam) {
+      candidateNo++;
+      const candidateKey = (beamShard || deepResults) ? JSON.stringify(candidate.move) : null;
+      const given = deepResults && deepResults[candidateKey];
+      if (!given && beamShard && candidateNo % beamShard.count !== beamShard.index) continue;
       // Once the time budget is already spent, don't start yet another candidate's rollout -- keep
       // whichever candidate (rolled-out or, worst case, the plain 1-ply best) is already `best`.
-      if (Date.now() > deadline) break;
-      const trace = this.mainActionTieBreak ? { path: [] } : null;
+      if (!given && Date.now() > deadline) break;
+      const trace = given ? given.trace : (this.mainActionTieBreak ? { path: [] } : null);
       // ターン終了でラウンドが終わる時は、終わる直前の盤面で採点する (2026-12-01, per user のナビのバグ報告「交渉術 研究 研究LVUP は
       // 読めていますか」→「結局研究がこのラウンド使えてないよね」)。先読みの途中(#rolloutScore)は Ver.1.1746 からそうしているが、
       // 一番初めの手そのものがラウンドを終わらせるターン終了の時だけ、次のラウンドのダイスで続きを打って次のラウンドの評価値で
       // 採点していた(ダイスも全部戻るので点がふくらむ: 研究LVアップ920点に対しターン終了988点)。
       const endsRound = candidate.move.type === 'END_TURN' && plannedOwnTurnsThisRound === null && candidate.resultState
         && candidate.resultState.phase !== 'GAME_END' && (candidate.resultState.round || 0) > (state.round || 0);
-      const deepScore = endsRound ? this.evaluator.score(state, playerId)
+      const deepScore = given ? given.deepScore : endsRound ? this.evaluator.score(state, playerId)
         : this.#rolloutScore(candidate.resultState, playerId, candidate.move, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound, trace);
+      if (shardDeep) { if (Number.isFinite(deepScore)) shardDeep[candidateKey] = { deepScore, trace }; continue; }
       // 同点なら: 研究のタップを先に(上の研究のコメント)。メインアクション同士ならその場の点が高い方 (mainActionTieBreak)。
       const tieWins = deepScore === bestDeepScore && bestEntry && (
         (isResearchTap(candidate.move) && !isResearchTap(best))
@@ -702,6 +743,7 @@ class AIPlayer {
         bestEntry = { candidate, trace };
       }
     }
+    if (beamShard) { this.lastDeepResults = shardDeep; return null; }
     if (this.mainActionTieBreak && bestEntry && bestEntry.trace && best.type === 'PLACE_DIE' && Date.now() <= deadline) {
       const swapped = this.#swappedOrderMove(state, playerId, context, best, bestEntry, bestDeepScore, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound);
       if (swapped) best = swapped;
@@ -1488,6 +1530,16 @@ function endgameBetter(vA, planA, vB, planB) {
  * 今のラウンドで取れるカードだけ無くす (2026-12-02, per user のナビのバグ報告「ダイス増やしてからやった方が得」「訓練場 小麦畑 料理人なら…」--
  * 次のラウンドから取れるカード(R2のR3用など)まで無くしていたので、評価値の「次のラウンドのカードの分」(約260点)が、先読みで次の手番まで
  * 進んだ道(訓練場でダイスを増やす手など)だけから消え、ダイスを増やす手が大きく損に見えていた)。 */
+/** 盤面を比べるための文字列: ダイスのid・置いた順番(seq)・ログ・「ターン開始に戻す」用の控えを除き、ダイスは並べ替える。
+ * 目と種類が同じダイスは入れ替えても同じ盤面になる(selectMoveの点の使い回し用)。 */
+function equivalentStateKey(state) {
+  return JSON.stringify(state, (k, v) => {
+    if (k === 'dieId' || k === 'seq' || k === 'log' || k === 'undoCheckpoint' || k === '__replayTurnPlayerId') return undefined;
+    if (k === 'dice' && Array.isArray(v)) return v.map((d) => { const { id, ...rest } = d; return JSON.stringify(rest); }).sort();
+    return v;
+  });
+}
+
 function withoutSpecialShopCards(state) {
   const special = state && state.shops && state.shops.SPECIAL;
   if (!special || !special.slots) return state;

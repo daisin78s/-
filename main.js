@@ -1651,6 +1651,8 @@ function aiWorkerRequest(worker, msg) {
 /** 裏でselectMove。{move, plannedUntap}になるPromiseを返す。Workerが無ければnull(呼ぶ側がこの画面で計算する)。
  * R4のLV3(終盤の読み切りを使う時)は、Workerが複数あれば最初の手の候補を手分けして同時に読み、一番点の高い答えを選んで、
  * その手順を全員に覚えさせる(次の手の使い回し用)。 */
+// 先読みも手分けするのは、打てる手がこの数以上の時だけ(下のaiWorkerSelectMove参照)。
+const AI_PARALLEL_BEAM_MIN_MOVES = 120;
 function aiWorkerSelectMove(state, playerId, options) {
   if (!aiWorker) return null;
   const level = aiWorkerLevelFor(playerId);
@@ -1658,6 +1660,37 @@ function aiWorkerSelectMove(state, playerId, options) {
   const light = { ...state, log: [], progressLog: [], undoCheckpoint: null, players: state.players.map((p) => (p && Array.isArray(p.lifeStoryLog) && p.lifeStoryLog.length > 0 ? { ...p, lifeStoryLog: [] } : p)) };
   const workers = aiWorkerAll();
   const parallel = workers.length > 1 && state.round >= 4 && state.phase !== 'GAME_END' && (level === 'lv3' || level === 'lv3weekly');
+  // R1〜R3: 一番初めに全部の手に点を付ける所を手分けする (2026-12-02, per user「(計算を早くする)4」 -- カードの多い場面で考える
+  // 時間の約7割がここだった)。①全部のWorkerが受け持ちの手の点を付ける(options.rootShard) → ②集めた点(options.rootScores)を
+  // 一番目のWorkerに渡し、そこから先(先読み)はいつもどおり。選ぶ手は1つのWorkerで考えた時と同じ。一番目が手を返した時(必ず
+  // やる手など)はそれを使う。手伝いが失敗しても、その分は②で一番目が自分で点を付ける。
+  const parallelRoot = workers.length > 1 && state.round >= 1 && state.round <= 3 && state.phase === 'ROUND' && (level === 'lv3' || level === 'lv3weekly');
+  if (parallelRoot) {
+    const count = workers.length;
+    const shards = workers.map((w, index) => aiWorkerRequest(w, { type: 'select', level, state: light, playerId, options: { ...options, rootShard: { index, count } } })
+      .catch(() => null));
+    return Promise.all(shards).then((results) => {
+      const first = results[0];
+      if (!first) return aiWorkerRequest(aiWorker, { type: 'select', level, state: light, playerId, options });
+      if (first.move) return first;
+      const rootScores = {};
+      for (const r of results) if (r && r.rootScores) Object.assign(rootScores, r.rootScores);
+      // 手の数が少ない(軽い)時は、先読みの手分けはやり取りの分かえって遅いので、一番目がそのまま決める。
+      if ((first.rootMoveCount || 0) < AI_PARALLEL_BEAM_MIN_MOVES) {
+        return aiWorkerRequest(aiWorker, { type: 'select', level, state: light, playerId, options: { ...options, rootScores } });
+      }
+      // ③先読みする候補も手分けする(options.beamShard) → ④集めた結果(options.deepResults)で一番目が手を決める。
+      const beams = workers.map((w, index) => aiWorkerRequest(w, { type: 'select', level, state: light, playerId, options: { ...options, rootScores, beamShard: { index, count } } })
+        .catch(() => null));
+      return Promise.all(beams).then((beamResults) => {
+        const lead = beamResults[0];
+        if (lead && lead.move) return lead;
+        const deepResults = {};
+        for (const r of beamResults) if (r && r.deepResults) Object.assign(deepResults, r.deepResults);
+        return aiWorkerRequest(aiWorker, { type: 'select', level, state: light, playerId, options: { ...options, rootScores, deepResults } });
+      });
+    });
+  }
   if (!parallel) return aiWorkerRequest(aiWorker, { type: 'select', level, state: light, playerId, options });
   const count = workers.length;
   const requests = workers.map((w, index) => aiWorkerRequest(w, { type: 'select', level, state: light, playerId, options: { ...options, endgameShard: { index, count } } })

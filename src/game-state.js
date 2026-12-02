@@ -511,6 +511,11 @@ function cloneState(state) {
  *   (本番の盤面のカードは、今までどおりその場で書き換えられる)。
  * 環境変数 COW_CHECK=1 (nodeの確かめ用) では共有中のカードを凍らせ、writableCardを通らない書き換えがあればすぐエラーにする。 */
 const cowOwnedCards = new WeakMap(); // state.cards -> Set(その盤面が自分の物として書き換えてよいカードのid)
+const cowParents = new WeakMap(); // state.cards -> {parent: 写した元のstate.cards, version: 写した時の元の書き換え回数}
+/** cloneStateCowで写したカードなら {parent, version}(写した元と、その時の元の書き換え回数)。それ以外はnull。 */
+function cowParentOf(cards) {
+  return (cards && cowParents.get(cards)) || null;
+}
 const COW_CHECK = typeof process !== 'undefined' && process.env && process.env.COW_CHECK === '1';
 function cloneStateCow(state) {
   if (!state || !state.cards || !cowOwnedCards.has(state.cards)) {
@@ -530,6 +535,9 @@ function cloneStateCow(state) {
       cards[id] = inst;
     }
     cowOwnedCards.set(cards, new Set());
+    // 写した時の元のカードと、その時の元の書き換え回数を覚える(executor.ownedCardRowsが、カードが変わっていなければ
+    // 元の盤面の「持っているカードの一覧」を引き継ぐのに使う、2026-12-02)。
+    cowParents.set(cards, { parent: parentCards, version: cardsVersionOf(parentCards) });
     out.cards = cards;
   }
   return out;
@@ -604,6 +612,7 @@ module.exports = {
   createEmptyGameState,
   cloneState,
   cloneStateCow,
+  cowParentOf,
   writableCard,
   putCard,
   cardsVersionOf,

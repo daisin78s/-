@@ -73,7 +73,7 @@ self.onmessage = (e) => {
       const player = ai[msg.level] || ai.lv3;
       const move = player.selectMove(msg.state, msg.playerId, msg.options);
       const eg = player.lastEndgame; // 終盤の読み切りの点と手順(手分けして読んだ時にmain.jsが比べる)
-      self.postMessage({ id: msg.id, move, plannedUntap: player.peekPlannedUntap(), endgame: eg ? { v: eg.v, plan: eg.plan } : null });
+      self.postMessage({ id: msg.id, move, plannedUntap: player.peekPlannedUntap(), endgame: eg ? { v: eg.v, plan: eg.plan } : null, rootScores: player.lastRootScores || null, deepResults: player.lastDeepResults || null, rootMoveCount: player.lastRootMoveCount || 0 });
     } catch (err) {
       self.postMessage({ id: msg.id, error: String(err && (err.stack || err.message) || err) });
     }

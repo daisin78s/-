@@ -38,7 +38,7 @@
 const { parse } = require('./dsl-parser');
 const { lowerProgram, lowerCall, lowerCostList, isChoiceCost, lowerChoiceCostOptions } = require('./command-builder');
 const { getCardRow, getAreaRow, findCardFace, getCardAutoDefault } = require('./data-loader');
-const { splitCardId, createDie, INITIAL_COLOR_DICE, cloneState, cloneStateCow, writableCard, cardsVersionOf, isCowCards } = require('./game-state');
+const { splitCardId, createDie, INITIAL_COLOR_DICE, cloneState, cloneStateCow, writableCard, cardsVersionOf, isCowCards, cowParentOf } = require('./game-state');
 const { rollDie } = require('./rng');
 
 class NotImplementedError extends Error {}
@@ -102,6 +102,16 @@ function ownedCardRows(state, index, playerId) {
     ownedRowsByCards.set(cards, entry);
   }
   let rows = entry.byPlayer.get(playerId);
+  if (!rows && version === 0) {
+    // 写したばかり(まだカードを書き換えていない)盤面なら、写した元の一覧をそのまま使う(元もその時から書き換わっていない時だけ)
+    // (2026-12-02, per user「(計算を早くする)3」-- 盤面を写すたびに一覧を作り直していた)。
+    const link = cowParentOf(cards);
+    const parentEntry = link && ownedRowsByCards.get(link.parent);
+    if (parentEntry && parentEntry.version === link.version && parentEntry.index === index) {
+      rows = parentEntry.byPlayer.get(playerId) || null;
+      if (rows) entry.byPlayer.set(playerId, rows);
+    }
+  }
   if (!rows) { rows = ownedCardRowsScan(state, index, playerId); entry.byPlayer.set(playerId, rows); }
   return rows;
 }
