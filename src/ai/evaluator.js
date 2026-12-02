@@ -89,8 +89,7 @@ const SENATE_SYNERGY_FACE_IDS = new Set([
  * at whatever number a human picked. Seeded at -50/-30 (this feature's own original hand-chosen values) in
  * game.xlsx, one flat number across all 4 rounds -- nothing stops evolution from diverging that per round
  * once training resumes. See score()'s own use of these for the actual penalty math. */
-const SAME_ROLE_GROUP_A = { ids: new Set(['A004', 'A005', 'A006']), penaltyId: '小麦畑農園歓楽街重複ペナルティ' };
-const SAME_ROLE_GROUP_B = { ids: new Set(['A001', 'A002', 'A003', 'A006', 'C001', 'C002', 'C003']), penaltyId: '城下町大聖堂ギルド重複ペナルティ' };
+// SAME_ROLE_GROUP_A/B (上の説明の2つの組) は外した (2026-12-02、score() の説明参照)。
 // 旧 SAME_ROLE_GROUP_C (B004-B006 の「兆し重複ペナルティ」、2026-09-18) は外した (2026-12-01, per user「古い「兆し重複
 // ペナルティ」(-30)が残っていました はずして」): B004-B006 は今は交渉術・研究・土木技術で、「始まりの兆し/革命の兆し/移ろいの
 // 兆し」ではない。交渉術と研究を両方持つだけで-30になり、ナビが「交渉術 → 研究 → 研究LVUP」を選ばなかった。評価値シートの
@@ -569,14 +568,10 @@ class Evaluator {
     const totalColorDiceCount = player.dice.filter((d) => d.kind === 'COLOR').length;
     const hasNoDiceLeftThisRound = player.dice.every((d) => d.placedMapId !== null || d.passed);
 
-    // Same-role redundancy penalty (see SAME_ROLE_GROUP_A/B's own doc above) -- counted once per group,
-    // not per owned card, since what matters is how many DISTINCT family members are owned in total, not
-    // which specific one "is" the redundant one. v(group.penaltyId) is already negative in the sheet (seeded
-    // -50/-30), so ADDING it (not subtracting) is what actually applies the penalty.
-    for (const group of [SAME_ROLE_GROUP_A, SAME_ROLE_GROUP_B]) {
-      const ownedInGroup = player.ownedCardPhysicalIds.filter((id) => group.ids.has(id)).length;
-      if (ownedInGroup > 1) total += (ownedInGroup - 1) * v(group.penaltyId);
-    }
+    // 重複ペナルティ(SAME_ROLE_GROUP_A/B: 小麦畑農園歓楽街 -50 / 城下町大聖堂ギルド -30)は外した (2026-12-02, per user
+    // 「ALL*ALLができて不要になっています はずして」): 評価値ALLができる前の手作りの決まり。データでは小麦畑+農園の補正後の相性は
+    // -0.02位でほぼ0、城下町・大聖堂・ギルドの組も-0.02〜-0.05位で、組み合わせの良し悪しは評価値ALLが自動で持っている。
+    // 評価値シートの行は残っているが、もう読まない。
 
     // Unclaimed-fee-opportunity bonus (see FEE_OPPORTUNITY_GROUP_A/B's own doc above) -- per owned member,
     // not once per group: with a 3-member group, owning one while the OTHER two are still both unclaimed

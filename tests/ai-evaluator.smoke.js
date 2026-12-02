@@ -289,7 +289,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A005A', 'P1'); // 農園 -- 2nd GROUP_A member
   dominate(state, 'MAP001', 'P1');
   dominate(state, 'MAP002', 'P1');
-  check('小麦畑 + 農園 (both GROUP_A) applies a single redundancy penalty', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A + evalTable[1]['小麦畑農園歓楽街重複ペナルティ']));
+  check('小麦畑 + 農園: no redundancy penalty any more (removed 2026-12-02)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A));
 }
 {
   const state = freshState(1);
@@ -298,13 +298,13 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A006A', 'P1'); // 歓楽街 -- 3rd GROUP_A member (not itself farm-synergy, nor in any FEE_OPPORTUNITY group)
   dominate(state, 'MAP001', 'P1');
   dominate(state, 'MAP002', 'P1');
-  check('3 GROUP_A cards applies the penalty twice (2 extras beyond the first)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A + evalTable[1].A006A + 2 * evalTable[1]['小麦畑農園歓楽街重複ペナルティ']));
+  check('小麦畑 + 農園 + 歓楽街: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A + evalTable[1].A006A));
 }
 {
   const state = freshState(1);
   giveCard(state, 'C001A', 'P1'); // 代官
   giveCard(state, 'C002A', 'P1'); // 修道士 -- 2nd GROUP_B member (neither is in any FEE_OPPORTUNITY group)
-  check('代官 + 修道士 (both GROUP_B) applies a single redundancy penalty', round6(evaluator.score(state, 'P1')), round6(evalTable[1].C001A + evalTable[1].C002A + evalTable[1]['城下町大聖堂ギルド重複ペナルティ']));
+  check('代官 + 修道士: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(evalTable[1].C001A + evalTable[1].C002A));
 }
 {
   // 歓楽街(A006) sits in BOTH groups (per user confirmation "歓楽街は両方です") -- owning it alongside one
@@ -315,7 +315,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A001A', 'P1'); // 城下町 -- makes GROUP_B have 2 members (歓楽街 + 城下町)
   dominate(state, 'MAP002', 'P1'); // 農園's map -- neutralizes 小麦畑's own FEE_OPPORTUNITY_GROUP_A check
   dominate(state, 'MAP004', 'P1'); // 大聖堂's map -- neutralizes 城下町's own FEE_OPPORTUNITY_GROUP_B check
-  check('歓楽街 stacks both groups\' penalties at once', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A006A + evalTable[1].A004A + evalTable[1].A001A + evalTable[1]['小麦畑農園歓楽街重複ペナルティ'] + evalTable[1]['城下町大聖堂ギルド重複ペナルティ']));
+  check('歓楽街 + 小麦畑 + 城下町: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A006A + evalTable[1].A004A + evalTable[1].A001A));
 }
 {
   // A202(訓練場)/A201(孤児院)/A301(元老院) are deliberately excluded from both groups. An unplaced die is
@@ -366,7 +366,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A005A', 'P1');
   dominate(state, 'MAP001', 'P1');
   dominate(state, 'MAP002', 'P1');
-  check('Owning BOTH 小麦畑 and 農園 credits no fee-opportunity bonus for either (self-cannibalized)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A + evalTable[1]['小麦畑農園歓楽街重複ペナルティ']));
+  check('Owning BOTH 小麦畑 and 農園 credits no fee-opportunity bonus for either (self-cannibalized)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A));
 }
 {
   // 3-member group: owning one requires BOTH others to still be unclaimed, not just one of them. Note
