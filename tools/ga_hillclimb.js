@@ -60,7 +60,7 @@ const crypto = require('crypto');
 const { spawnSync, execFile } = require('child_process');
 const { Worker } = require('worker_threads');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
-const { buildEvalTable, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, repairResourceTiers } = require('../src/ai/eval-table');
+const { buildEvalTable, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, repairResourceTiers, RESOURCE_TIER_COUNTS, RESOURCE_TIER_FIRST_MIN } = require('../src/ai/eval-table');
 const rng = require('../src/rng');
 const cardPairStats = require('./card_pair_stats');
 const cardAcqStats = require('./card_acq_stats'); // カードを取ったラウンドと順位 (2026-11-24)
@@ -203,6 +203,28 @@ function makeChallenger(champion, id, seed, onlyIds = null) {
     const sign = rng.next(r) < upProbability(key, target) ? 1 : -1;
     const factor = 1 + sign * (FACTOR_MIN + rng.next(r) * (FACTOR_MAX - FACTOR_MIN));
     const smallStep = sign * (SMALL_VALUE_STEP_MIN + rng.next(r) * (SMALL_VALUE_STEP_MAX - SMALL_VALUE_STEP_MIN));
+    // 資源の段(A_2など)は「1つ前の段からの増え方」を動かし、それより多い段も同じだけ動かす (2026-12-02, per user
+    // 「個数1と3が固定だったら2は真ん中でないといけないので動かしようがない / 2が動いたら3以降も動くようにしないと」)。
+    // 増え方は10未満なので、動かし幅は±0.5〜2(smallStep)。シートの表記(その個数の時の合計)は今まで通り。
+    const tierMatch = /^([KABCZ])_(\d+)$/.exec(key);
+    if (tierMatch && RESOURCE_TIER_COUNTS.includes(Number(tierMatch[2]))) {
+      const resource = tierMatch[1];
+      const pos = RESOURCE_TIER_COUNTS.indexOf(Number(tierMatch[2]));
+      for (const round of target) {
+        const before = genome[round][key];
+        const prevKey = pos > 0 ? `${resource}_${RESOURCE_TIER_COUNTS[pos - 1]}` : null;
+        const prevTotal = prevKey ? genome[round][prevKey] : 0;
+        const marginalBefore = before - prevTotal;
+        const marginalAfter = Math.max(pos === 0 ? RESOURCE_TIER_FIRST_MIN[resource] : 0.01, marginalBefore + smallStep);
+        const delta = marginalAfter - marginalBefore;
+        for (const n of RESOURCE_TIER_COUNTS.slice(pos)) {
+          const k = `${resource}_${n}`;
+          if (typeof genome[round][k] === 'number') genome[round][k] = Math.round((genome[round][k] + delta) * 1000) / 1000;
+        }
+        changes.push(`${key} ${round}R 増え方${+marginalBefore.toFixed(3)}→${+marginalAfter.toFixed(3)}(${resource}_${RESOURCE_TIER_COUNTS[pos]}以上の段も${delta >= 0 ? '+' : ''}${+delta.toFixed(3)})`);
+      }
+      continue;
+    }
     for (const round of target) {
       const before = genome[round][key];
       // 割合の行(アンタップ見込み・LVアップ見込みなど)は小さくても倍率で動かす (2026-11-30: ±0.5〜2だと0.3が2.3や0になった)。
