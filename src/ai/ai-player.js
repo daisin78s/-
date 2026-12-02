@@ -235,16 +235,29 @@ class AIPlayer {
     const farmPrefixes = COOK_NEEDS_FARM.faceIds.map((id) => id.slice(0, 4));
     const ownsFarm = player.ownedCardPhysicalIds.some((id) => state.cards[id] && farmPrefixes.includes(String(state.cards[id].currentFaceId).slice(0, 4)));
     if (ownsFarm) return null;
-    let best = null;
-    for (const move of this.moveGenerator.generateMoves(state, this.index, playerId, { hasPlacedDieThisTurn: false })) {
-      const { state: resultState, result } = this.simulator.apply(state, this.index, move);
-      if (!result.success || !result.candidate) continue;
-      const faceId = result.candidate.type === 'BUILD_NEW' ? result.candidate.faceId : result.candidate.toFaceId;
-      if (!COOK_NEEDS_FARM.faceIds.includes(faceId)) continue;
-      const score = this.evaluator.score(resultState, playerId);
-      if (!best || score > best.score) best = { move, score };
+    const bestFarmMove = (st) => {
+      let best = null;
+      for (const move of this.moveGenerator.generateMoves(st, this.index, playerId, { hasPlacedDieThisTurn: false })) {
+        const { state: resultState, result } = this.simulator.apply(st, this.index, move);
+        if (!result.success || !result.candidate) continue;
+        const faceId = result.candidate.type === 'BUILD_NEW' ? result.candidate.faceId : result.candidate.toFaceId;
+        if (!COOK_NEEDS_FARM.faceIds.includes(faceId)) continue;
+        const score = this.evaluator.score(resultState, playerId);
+        if (!best || score > best.score) best = { move, score };
+      }
+      return best ? best.move : null;
+    };
+    const direct = bestFarmMove(state);
+    if (direct) return direct;
+    // そのままでは払えなくても、料理人をタップ(3K→2Z)すれば払えるなら、先にタップする (2026-12-02, per user のナビのバグ報告
+    // 「なぜ酒場」-- Z1では皇帝宮殿で小麦畑の支配(2A,B、Zで払える)が取れず、料理人をタップしてZ3にすれば取れるのに、この決まりが
+    // 働かずに酒場を勧めていた)。タップした後は、次の手でこの決まりがそのまま置く手を選ぶ。
+    if (jobCard && !jobCard.tapped) {
+      const tap = { type: 'BARE_TAP', playerId, physicalId: player.jobCardId };
+      const tapped = this.simulator.apply(state, this.index, tap);
+      if (tapped.result.success && bestFarmMove(tapped.state)) return tap;
     }
-    return best ? best.move : null;
+    return null;
   }
 
   /** 宮廷人(MONUMENT_CHANGE_DIE_VALUE-shaped BZ tap) -- which die to +6 (2026-10-29, per user request:
