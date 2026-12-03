@@ -656,17 +656,10 @@ class AIPlayer {
     // カードのタップの対象違い)も、一番点の良いものだけを残す (per user のバグ報告「測量術を使って元老院を取って元老院に
     // 行って皇女をとる手が見えていない」-- 先まで読む3つの枠が全部「黄金宮殿」の置き方違いで埋まり、別の考えの手が読まれな
     // かった + 「微妙な手を読まなくすることで時間を浮かせて先読みできるようにできない？」)。
-    const deduped = [];
-    let lastScore = null;
-    const seenIdeas = new Set();
-    for (const candidate of scored) {
-      if (candidate.score === lastScore) continue;
-      const idea = moveIdeaKey(candidate.move);
-      if (seenIdeas.has(idea)) continue;
-      seenIdeas.add(idea);
-      deduped.push(candidate);
-      lastScore = candidate.score;
-    }
+    // 2026-12-03から: 別のエリアに置く手・別のカードを取る手は、点がぴったり同じでも捨てない (per user「ローマ市街 図書館 市場 の
+    // いずれかに行くのを 同じ盤面扱いしてなかった？」→「おねがい」-- 赤〇・青〇・黄〇の評価値が同じなので、〇を赤〇にする/青〇にする/
+    // 黄〇にする手が1手読みで同じ点になり、先読みされるのが1つだけだった)。置き方違いは上の「同じ考えの手」でまとまる。
+    const deduped = dedupeScoredCandidates(scored, true);
 
     const { lookaheadExtraTurns, beamWidth, maxRolloutMoves, beamWidths } = this.#effectiveOptions(state.round);
     const deadline = this.maxDecisionTimeMs ? Date.now() + this.maxDecisionTimeMs : Infinity;
@@ -1497,14 +1490,7 @@ class AIPlayer {
       scored.push({ move, resultState, score: this.evaluator.score(resultState, playerId) });
     }
     scored.sort((a, b) => b.score - a.score);
-    const deduped = [];
-    let lastScore = null;
-    for (const candidate of scored) {
-      if (candidate.score === lastScore) continue;
-      deduped.push(candidate);
-      lastScore = candidate.score;
-    }
-    return deduped;
+    return dedupeScoredCandidates(scored, false);
   }
 }
 
@@ -1557,6 +1543,28 @@ function buildsEarlier(planA, planB) {
   const a = first(planA);
   const b = first(planB);
   return a >= 0 && (b < 0 || a < b);
+}
+
+/** 点の良い順に並んだ候補から、同じ考えの手を1つにする。点がぴったり同じ手は1つにするが、エリアに置く手(別のエリア・
+ * 別のカードを取る手)は点が同じでも残す (2026-12-03、selectMove内のコメント参照)。useIdeas: moveIdeaKeyでもまとめる。 */
+function dedupeScoredCandidates(scored, useIdeas) {
+  const deduped = [];
+  let lastScore = null;
+  const seenIdeas = new Set();
+  for (const candidate of scored) {
+    const isPlacement = isAreaPlacementMove(candidate.move);
+    if (candidate.score === lastScore && !isPlacement) continue;
+    const idea = moveIdeaKey(candidate.move);
+    if ((useIdeas || isPlacement) && seenIdeas.has(idea)) continue;
+    seenIdeas.add(idea);
+    deduped.push(candidate);
+    lastScore = candidate.score;
+  }
+  return deduped;
+}
+
+function isAreaPlacementMove(move) {
+  return (move.type === 'PLACE_DIE' || move.type === 'PLACE_WILDCARD_DIE' || move.type === 'PLACE_DICE_GROUP') && !!move.mapId;
 }
 
 function moveIdeaKey(move) {

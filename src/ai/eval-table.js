@@ -41,57 +41,40 @@ function buildEvalTable(rawData) {
   return byRound;
 }
 
-/* 資源を何個持っている時に何点か (2026-11-30, per user「A12やB12やC12 より A4B4C4のほうが 使いやすい」→ 何個目かで点を上下させる
- * 案 + 回答: 〇・赤〇・青〇・黄〇・人脈 / ラウンド別 / 1,2,3,4,6,8,10個の7段 / 最初は1個あたり〇2・赤〇青〇黄〇3・人脈4 /
- * それは1個の点の下限でもある / 3＝＜A1＜A2＜A3＜A4 / 12・14個も)。評価値シートの行 "A_1","A_2",...,"A_14"(1R〜4R) が「その個数を持っている
- * 時の合計の点」。5・7・9・11・13個は前後の段の間を直線で、15個目からは1個ごとに1個あたりの値段の行("A")を足す。段の行が無ければ
- * 今まで通り「1個の値段(行 "A")× 個数」。 */
-const RESOURCE_TIER_COUNTS = [1, 2, 3, 4, 6, 8, 10, 12, 14]; // 12・14個は「たくさん払うカード(晩餐会〇12・街道黄〇14など)があるから」(2026-11-30, per user)
-const RESOURCE_TIER_FIRST_MIN = { K: 2, A: 3, B: 3, C: 3, Z: 4 };
-const RESOURCE_TIER_STEP_MIN = 0.01; // 1段多いほうが必ず高い(同じ点にしない)
+/* 資源を何個持っている時に何点か (2026-11-30, per user「A12やB12やC12 より A4B4C4のほうが 使いやすい」→ 何個目かで点を上下させる)。
+ * 2026-12-03 作り直し (per user「縦でではなく 横で連動する方がいいのでは」「だんだんになるのは正しいよね」「わかりやすく すべて1個の値にして」
+ * 「3 2.9 2.8 ではなく 3%へる」「1個づつで動かさない」): 評価値シートの行 "K_1","A_1","B_1","C_1","Z_1"(1R〜4R) が「1個目の点」。
+ * 2個目からは1個ごとに3%ずつ減る(2個目 = 1個目×0.97、3個目 = 1個目×0.97²…)。15個目から先も同じ。n個持っている時の合計は
+ * 1個目 × (1 - 0.97^n) / 0.03(端数の個数でもそのまま使える)。昔の段の行(K_2〜Z_14)はもう読まない。
+ * 1個目の行が無ければ今まで通り「1個の値段(行 "K" など)× 個数」。行 "K","A","B","C","Z" は今まで通り別の所
+ * (資源をもらうカードの点、次のラウンドの支払いの点など)で使う。 */
+const RESOURCE_DECAY_PER_UNIT = 0.97;
+const RESOURCE_TIER_FIRST_MIN = { K: 2, A: 3, B: 3, C: 3, Z: 4 }; // 1個目の点の下限
 function resourceTierId(resource, count) {
   return `${resource}_${count}`;
 }
-/** 表(1R〜4R)の段の点を決まりに合わせて直す: 1個の点は下限以上、多い段ほど高い。進化AIの挑戦者にも使う。 */
+/** 表(1R〜4R)の1個目の点を下限以上に直す。進化AIの挑戦者にも使う。 */
 function repairResourceTiers(table) {
   for (const round of [1, 2, 3, 4]) {
     const t = table[round];
     if (!t) continue;
     for (const resource of Object.keys(RESOURCE_TIER_FIRST_MIN)) {
-      if (t[resourceTierId(resource, 1)] === undefined) continue;
-      let prev = null;
-      for (const n of RESOURCE_TIER_COUNTS) {
-        const id = resourceTierId(resource, n);
-        let value = typeof t[id] === 'number' ? t[id] : 0;
-        if (prev === null) value = Math.max(RESOURCE_TIER_FIRST_MIN[resource], value);
-        else value = Math.max(prev + RESOURCE_TIER_STEP_MIN, value);
-        t[id] = Math.round(value * 1000) / 1000;
-        prev = t[id];
-      }
+      const id = resourceTierId(resource, 1);
+      if (t[id] === undefined) continue;
+      const value = typeof t[id] === 'number' ? t[id] : 0;
+      t[id] = Math.round(Math.max(RESOURCE_TIER_FIRST_MIN[resource], value) * 1000) / 1000;
     }
   }
   return table;
 }
-/** resource を count 個持っている時の点(上の段の表から)。段の行が無ければ「1個の値段 × 個数」。 */
+/** resource を count 個持っている時の点(1個目の点から、1個ごとに3%減る)。1個目の行が無ければ「1個の値段 × 個数」。 */
 function resourceHoldingValue(table, round, resource, count) {
   if (!(count > 0)) return 0;
   const r = Math.max(1, Math.min(4, round));
   const t = table[r] || {};
-  if (!(resource in RESOURCE_TIER_FIRST_MIN) || t[resourceTierId(resource, 1)] === undefined) return count * ((t[resource]) || 0);
-  const at = (n) => t[resourceTierId(resource, n)];
-  const last = RESOURCE_TIER_COUNTS[RESOURCE_TIER_COUNTS.length - 1];
-  // 一番上の段より多い分は、1個あたりの値段の行("K","A"...)を1個ごとに足す (2026-11-30, per user「これは 10以上になったとき用」)。
-  if (count >= last) return at(last) + (count - last) * Math.max(0, t[resource] || 0);
-  for (let i = 0; i < RESOURCE_TIER_COUNTS.length; i++) {
-    const n = RESOURCE_TIER_COUNTS[i];
-    if (count === n) return at(n);
-    if (count < n) {
-      const lo = i === 0 ? 0 : RESOURCE_TIER_COUNTS[i - 1];
-      const vLo = i === 0 ? 0 : at(lo);
-      return vLo + (at(n) - vLo) * (count - lo) / (n - lo);
-    }
-  }
-  return 0;
+  const first = t[resourceTierId(resource, 1)];
+  if (!(resource in RESOURCE_TIER_FIRST_MIN) || first === undefined) return count * ((t[resource]) || 0);
+  return first * (1 - Math.pow(RESOURCE_DECAY_PER_UNIT, count)) / (1 - RESOURCE_DECAY_PER_UNIT);
 }
 
 /** 資源・ダイス・白ダイス・VPの評価値の下限 (2026-11-30, per user のナビのバグ報告「酒場より1番LV2の方が資源総数増えるけど
@@ -102,6 +85,8 @@ function resourceHoldingValue(table, round, resource, count) {
 // 赤〇青〇黄〇2・〇1.333・人脈2.667にした(per user「１５個目から2」)ので、赤〇・青〇・黄〇・人脈の下限は3→2に。
 // 2026-11-30 その後「1個目3、2個目2.9、3個目2.8…」(1個ごとに0.1ずつ下がる)の初期値にして、15個目からは1.6(〇1.067・人脈2.133)
 // にしたので、赤〇・青〇・黄〇の下限は2→1.6に。
+// 2026-12-03 から持っている数の点は1個目の行(K_1など)と3%減りで計算するので、この行は15個目からには使わない
+// (資源をもらうカードの点・次のラウンドの支払いの点などで今まで通り使う)。
 const EVAL_LOWER_BOUNDS = { VP: 0, K: 1, A: 1.6, B: 1.6, C: 1.6, Z: 2, BZ: 0, D: 0, wD: 0, 'アンタップ見込み': 0, 'LVアップ見込み': 0, 'LVアップ見込み資源': 0, '見込みの減り': 0, 'カード獲得タップ': 0, '未使用タップ見込み': 0 };
 
 /** Looks up id's evaluation value at `round` (clamped to 1..4 -- rounds are always 1-4 in this game,
@@ -146,6 +131,6 @@ function isStructurallyBlankRound(id, round) {
   return false;
 }
 
-module.exports = { buildEvalTable, evalValue, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, RESOURCE_TIER_COUNTS, RESOURCE_TIER_FIRST_MIN, resourceTierId, repairResourceTiers, resourceHoldingValue };
+module.exports = { buildEvalTable, evalValue, isStructurallyBlankRound, EVAL_LOWER_BOUNDS, RESOURCE_DECAY_PER_UNIT, RESOURCE_TIER_FIRST_MIN, resourceTierId, repairResourceTiers, resourceHoldingValue };
 
 })();
