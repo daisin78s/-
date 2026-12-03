@@ -46,6 +46,10 @@ const UNTAP_SYNERGY_FACE_IDS = new Set([
   'C001A', 'C001B', 'C002A', 'C002B', 'C003A', 'C003B',
   'C004A', 'C004B', 'C005A', 'C005B', 'C006A', 'C006B', 'C201A', 'C201B',
 ]);
+// ダイスの目を変えるカード(基礎学問・高等学問・幾何学)は、タップしていても「聖女王女ラウンドタップ相性」に数えない (2026-12-03,
+// per user のナビのバグ報告「無駄にダイス目変換をすすめてくる」「ここでもダイス目変換」→ 案C -- 軍団長LV1を取る時、基礎学問で
+// 目を1にして皇帝宮殿の左のマスに置くだけの手が、タップ済みのカードが1枚増えるぶん約7.6点高く見えていた)。
+const DIE_CHANGE_FACE_IDS = new Set(['B001A', 'B001B', 'B002A', 'B002B', 'B003A', 'B003B']);
 
 /** 小麦畑/農園の支配(A004/A005) + 農場主(C201), either tier -- the user's own K-stockpiling-economy group
  * feeding the 晩餐会(M401) synergy bonus in score(). */
@@ -807,7 +811,7 @@ class Evaluator {
         const faceId = inst.currentFaceId;
         if (faceId === 'C202A' || faceId === 'C202B' || faceId === 'C301A' || faceId === 'C301B') {
           ownsFairyOrPrincess = true;
-        } else if (inst.tapped && UNTAP_SYNERGY_FACE_IDS.has(faceId)) {
+        } else if (inst.tapped && UNTAP_SYNERGY_FACE_IDS.has(faceId) && !DIE_CHANGE_FACE_IDS.has(faceId)) {
           tappedUntapSynergyCount++;
         }
       }

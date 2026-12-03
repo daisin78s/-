@@ -1101,19 +1101,34 @@ index.raw.QST = [
 // ---------------------------------------------------------------------------
 {
   // Isolates the synergy bonus itself: 2 states identical except for the SAME 2 owned cards' tapped
-  // flag -- everything else (王女's own eval value, C001A/B003A's own eval values) cancels in the diff.
+  // flag -- everything else (王女's own eval value, C001A/B004A's own eval values) cancels in the diff.
   const round = 3;
   const makeState = (tapped) => {
     const state = freshState(round);
     giveCard(state, 'C301A', 'P1'); // 王女LV1
     giveCard(state, 'C001A', 'P1').tapped = tapped; // 代官LV1, a ラウンドタップ card
-    giveCard(state, 'B003A', 'P1').tapped = tapped; // 運命の導きLV1, also ラウンドタップ
+    giveCard(state, 'B004A', 'P1').tapped = tapped; // 交渉術LV1, also ラウンドタップ (2026-12-03: 目を変えるB001-B003は数えなくなったのでB003Aから変更)
     return state;
   };
   check(
     '王女 + 2 tapped ラウンドタップ cards credits the synergy bonus twice, vs both untapped',
     evaluator.score(makeState(true), 'P1') - evaluator.score(makeState(false), 'P1'),
     2 * 20,
+  );
+}
+{
+  // 目を変えるカード(基礎学問・高等学問・幾何学)はタップ済みでも数えない (2026-12-03、バグ報告「無駄にダイス目変換をすすめてくる」)。
+  const round = 3;
+  const makeState = (tapped) => {
+    const state = freshState(round);
+    giveCard(state, 'C301A', 'P1'); // 王女LV1
+    giveCard(state, 'B001A', 'P1').tapped = tapped; // 基礎学問LV1 (目を1にする)
+    return state;
+  };
+  check(
+    '王女 + a tapped die-change card (基礎学問) credits no synergy bonus',
+    evaluator.score(makeState(true), 'P1') - evaluator.score(makeState(false), 'P1'),
+    0,
   );
 }
 {
