@@ -406,7 +406,7 @@ class AIPlayer {
       }
       if (r) {
         this.#plannedUntap = r.untap;
-        const plan = { steps: r.plan, v: r.v, exact: r.exact };
+        const plan = { steps: r.plan, v: r.v, exact: r.exact, te: r.te };
         this.#endgamePlans.set(playerId, plan);
         this.lastEndgame = { v: r.v, plan, reused: false };
         return this.#courtierBeforeMonument(state, playerId, r.move, r.untap, placed);
@@ -1276,11 +1276,19 @@ class AIPlayer {
     reps.sort((a, b) => b.f0 - a.f0 || b.h - a.h);
     const myReps = reps.filter((c, i) => mine(i));
     const rolloutDeadline = t0 + limitMs * 0.6;
+    // 手順のこのターン終了後の資源の点(endgameBetter参照、同じ手順は一度だけ計算)
+    const teCache = new Map();
+    const teOf = (plan) => () => {
+      const k = JSON.stringify(turnMovesOf(plan));
+      if (!teCache.has(k)) teCache.set(k, this.#planTurnEndValue(root, playerId, plan));
+      return teCache.get(k);
+    };
     for (const c of myReps) {
       if (Date.now() > rolloutDeadline) { anyTimedOut = true; break; }
       const r = this.#endgameRollout(c, playerId);
-      if (r && (!best || endgameBetter(r.v, [{ m: c.m }].concat(r.steps), best.v, best.plan))) {
-        best = { v: r.v, move: c.m, untap: c.untap, plan: [{ key: rootKey, m: c.m, untap: c.untap }].concat(r.steps), fromRollout: true };
+      const cPlan = r ? [{ key: rootKey, m: c.m, untap: c.untap }].concat(r.steps) : null;
+      if (r && (!best || endgameBetter(r.v, cPlan, best.v, best.plan, teOf(cPlan), teOf(best.plan)))) {
+        best = { v: r.v, move: c.m, untap: c.untap, plan: cPlan, fromRollout: true };
       }
     }
     for (let i = 0; i < rootChildren.length; i++) {
@@ -1321,11 +1329,12 @@ class AIPlayer {
       const v = Math.max(dfs(ch.c, ch.np, ch.k), found);
       if (timedOut) anyTimedOut = true;
       const chPlan = [{ key: rootKey, m: ch.m, untap: ch.untap }].concat(foundPath);
-      if (v >= 0 && (!best || endgameBetter(v, chPlan, best.v, best.plan))) {
+      if (v >= 0 && (!best || endgameBetter(v, chPlan, best.v, best.plan, teOf(chPlan), teOf(best.plan)))) {
         best = { v, move: ch.m, untap: ch.untap, plan: chPlan };
       }
     }
     if (best) {
+      best.te = teOf(best.plan)(); // 手分けして読んだ時にmain.jsが比べる
       best.exact = !anyTimedOut && !best.fromRollout;
       best.plan = this.#withFullPlanKeys(root, playerId, placed0, best.plan);
     }
@@ -1380,6 +1389,26 @@ class AIPlayer {
     for (const r of ['K', 'A', 'B', 'C', 'Z']) left += resourceHoldingValue(table, 4, r, Math.max(0, (p && p.resources[r]) || 0));
     left += Math.max(0, (p && p.resources.BZ) || 0) * Math.max(0, w.BZ || 0);
     return total + Math.min(left, 100000) * ENDGAME_LEFTOVER_SCALE;
+  }
+
+  /** 読み切りの手順を root から打ち直し、このターンの終わり(最初のEND_TURNの後)に持っている〇・赤〇・青〇・黄〇・人脈の点
+   * (今のラウンドの評価値の表、resourceHoldingValue)。軽減はターン終了で0になるので数えない。endgameBetter参照 (2026-12-03)。 */
+  #planTurnEndValue(root, playerId, plan) {
+    const st = cloneState(root);
+    try {
+      for (const step of turnMovesOf(plan)) {
+        const r = applyInPlace(st, this.index, step.m);
+        if (!r.success || r.pendingBuild) break;
+        const uc = (st.pendingChoices || []).find((x) => x.playerId === playerId && x.kind === 'UNTAP_CHOICE');
+        if (uc) executor.resolveUntapChoice(st, playerId, step.untap || []);
+      }
+    } catch (e) { /* 打ち直せなかった所までの資源で数える */ }
+    const p = st.players.find((pl) => pl.id === playerId);
+    const table = (this.evaluator && this.evaluator.evalTable) || {};
+    const round = Math.max(1, Math.min(4, root.round || 4));
+    let value = 0;
+    for (const r of ['K', 'A', 'B', 'C', 'Z']) value += resourceHoldingValue(table, round, r, Math.max(0, (p && p.resources[r]) || 0));
+    return value;
   }
 
   /** アンタップするカードの選び方(重さの合計が上限以内で、これ以上足せない組)を全部挙げる。 */
@@ -1503,12 +1532,22 @@ class AIPlayer {
 const ENDGAME_LEFTOVER_SCALE = 1e-6; // 残った資源の価値を最後の点に足す時の倍率(合計が0.1VPに届かない)
 /** 読み切りの点 vA(手順planA) が vB(planB) より良いか: 最後の点(四捨五入) → カードを早く取る(buildsEarlier) → 残った資源
  * (#endgameFinalValueの小数の部分) の順に比べる (2026-11-30)。 */
-function endgameBetter(vA, planA, vB, planB) {
+// 2026-12-03 「このターンを終えた後の資源」を「残った資源」の前に足した (per user のバグ報告「料理人は使わないの」→
+// 「完全に無駄に宮廷人も使うようになるよね」→ カードの名前で分けず、ターン終了後に残る資源の点で比べる案に「おねがい」)。
+// 2秒の読みでは料理人を今使っても後で使っても最後の点が同じに見え、「何もせずターン終了」を選んでいた(60秒読むと今使う方が
+// 1VP高かった)。料理人(〇3→Z2)はZが残るので点が上がり、宮廷人(軽減はターン終了で0)は何も残らないので選ばれない。
+// teA/teB: その手順のこのターン終了後の資源の点を返す関数(無ければ比べない)。必要な時だけ計算する。
+function endgameBetter(vA, planA, vB, planB, teA, teB) {
   const a = Math.round(vA);
   const b = Math.round(vB);
   if (a !== b) return a > b;
   if (buildsEarlier(planA, planB)) return true;
   if (buildsEarlier(planB, planA)) return false;
+  if (teA && teB) {
+    const ta = teA();
+    const tb = teB();
+    if (Math.abs(ta - tb) > 1e-9) return ta > tb;
+  }
   return vA > vB;
 }
 
@@ -1538,8 +1577,30 @@ function withoutSpecialShopCards(state) {
   return { ...state, shops: { ...state.shops, SPECIAL: { ...special, slots } } };
 }
 
+/** 読み切りの手順のうち、このターンの手(最初のEND_TURNまで、END_TURNも含む)。 */
+function turnMovesOf(plan) {
+  const out = [];
+  for (const st of plan || []) {
+    if (!st || !st.m) break;
+    out.push({ m: st.m, untap: st.untap });
+    if (st.m.type === 'END_TURN') break;
+  }
+  return out;
+}
+
+// 早いか遅いかは「何ターン目に取るか」で比べる (2026-12-03 -- 前は手順の何手目かで比べていたので、同じターンに取る手順でも、
+// 先に料理人をタップする手順は1手多いぶん「遅い」と見なされ、料理人を使わない手順が選ばれていた)。
 function buildsEarlier(planA, planB) {
-  const first = (plan) => (Array.isArray(plan) ? plan.findIndex((st) => st && st.m && st.m.buildCandidateKey) : -1);
+  const first = (plan) => {
+    if (!Array.isArray(plan)) return -1;
+    let turn = 0;
+    for (const st of plan) {
+      if (!st || !st.m) continue;
+      if (st.m.buildCandidateKey) return turn;
+      if (st.m.type === 'END_TURN') turn++;
+    }
+    return -1;
+  };
   const a = first(planA);
   const b = first(planB);
   return a >= 0 && (b < 0 || a < b);

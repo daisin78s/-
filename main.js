@@ -1700,7 +1700,17 @@ function aiWorkerSelectMove(state, playerId, options) {
     if (ok.length === 0) throw new Error('AI workers failed');
     const withEndgame = ok.filter((r) => r.endgame);
     // 点が同じなら、カードを早く取る手順の方(ai-player.jsのendgameFirstBuildStep、2026-11-25)。
-    const firstBuild = (r) => (r.endgame.plan && Array.isArray(r.endgame.plan.steps) ? r.endgame.plan.steps.findIndex((st) => st.m && st.m.buildCandidateKey) : -1);
+    // 何ターン目に取るかで比べる(2026-12-03、ai-player.jsのbuildsEarlierと同じ)
+    const firstBuild = (r) => {
+      const steps = r.endgame.plan && Array.isArray(r.endgame.plan.steps) ? r.endgame.plan.steps : [];
+      let turn = 0;
+      for (const st of steps) {
+        if (!st || !st.m) continue;
+        if (st.m.buildCandidateKey) return turn;
+        if (st.m.type === 'END_TURN') turn++;
+      }
+      return -1;
+    };
     const earlier = (b, a) => { const fb = firstBuild(b); const fa = firstBuild(a); return fb >= 0 && (fa < 0 || fb < fa); };
     // 比べる順は ai-player.jsのendgameBetterと同じ: 最後の点(四捨五入) → カードを早く取る → 残った資源(点の小数の部分、2026-11-30)。
     const better = (b, a) => {
@@ -1709,6 +1719,10 @@ function aiWorkerSelectMove(state, playerId, options) {
       if (vb !== va) return vb > va;
       if (earlier(b, a)) return true;
       if (earlier(a, b)) return false;
+      // このターン終了後の資源の点(2026-12-03、ai-player.jsのendgameBetter参照)
+      const tb = b.endgame.plan && b.endgame.plan.te;
+      const ta = a.endgame.plan && a.endgame.plan.te;
+      if (typeof tb === 'number' && typeof ta === 'number' && Math.abs(tb - ta) > 1e-9) return tb > ta;
       return b.endgame.v > a.endgame.v;
     };
     const win = withEndgame.length > 0 ? withEndgame.reduce((a, b) => (better(b, a) ? b : a)) : ok[0];
