@@ -431,6 +431,12 @@ print(f'ABCM: wrote {abcm_written} card rows, skipped {len(abcm_skipped)}: {abcm
 # ---------------------------------------------------------------------------
 if 'HighScores' in wb.sheetnames:
     del wb['HighScores']
+# 2026-12-03 (per user「今後ハイスコアはださなくていい」): しきい値が無い(null)レポート(進化AIのAIDATA、tools/ga_ai_data.js)
+# では、HighScoresの表を作らない(上で消したまま)。
+if report.get('highScoreThreshold') is None:
+    wb.save(XLSX_PATH)
+    print('HighScores: skipped (no threshold)')
+    sys.exit(0)
 ws3 = wb.create_sheet('HighScores')
 ws3.append(['Score', 'CON', 'JOB', 'Resources', 'R1 Builds', 'R2 Builds', 'R3 Builds', 'R4 Builds'])
 # E (R1 Builds) widened to 4x Excel's own default column width (8.43); F:H (R2-R4 Builds) widened

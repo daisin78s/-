@@ -29,7 +29,10 @@ const STATE_PATH = path.join(STATS_ROOT, 'output', 'ai_data_ga.json');
 const REPORT_PATH = path.join(STATS_ROOT, 'output', 'ai_data_ga_report.json');
 const TEMPLATE_PATH = path.join(STATS_ROOT, 'AI.DATA.xlsx');
 const WRITE_SCRIPT = path.join(PROJECT_ROOT, 'tools', 'ai_data_write.py');
-const HIGH_SCORE_THRESHOLD = 40; // AI対戦の既定値と同じ (tools/run_ai_battle.js)
+// 進化AIのAIDATAにはハイスコア(HighScores)の表を出さない (2026-12-03, per user「いま40点以上の記録は出るようになっていますが
+// 今後ハイスコアはださなくていい」)。Infinity なら1行も集めず、レポートでは null になり、ai_data_write.py が表ごと消す。
+// AI対戦(tools/run_ai_battle.js)は今まで通り40点以上を出す。
+const HIGH_SCORE_THRESHOLD = Infinity;
 
 function fingerprint(raw, aiLevel) {
   const rest = {};
