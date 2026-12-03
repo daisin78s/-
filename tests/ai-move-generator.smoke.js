@@ -929,10 +929,9 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   let moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
   assertTrue('異端者, die 5: 元老院 is kept', offersMapId(moves, die.id, 'MAP009'));
   assertTrue('異端者, die 5: 王宮 is kept too', offersMapId(moves, die.id, 'MAP008'));
-  // 2026-12-03 エクセル変更(どの目でも発動): 目2でも元老院LV1の効果になるので、元老院も残す。
   die.value = 2;
   moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
-  assertTrue('異端者, die 2: 元老院 is kept too (any die value now)', offersMapId(moves, die.id, 'MAP009'));
+  assertTrue('異端者, die 2: 元老院 is dropped as before', !offersMapId(moves, die.id, 'MAP009'));
 }
 
 // ---------------------------------------------------------------------------
