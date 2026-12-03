@@ -1933,7 +1933,12 @@ function scheduleNavPrefetch(state, playerId) {
  * タップした後の盤面でもう一度置く手を出す。AIも画面ではタップと置くを別々に打つ。preTapの無い手はそのまま。 */
 function navStep(move) {
   // 使用料を取ってからタップする手(move.preCollect、2026-12-03)は、まず使用料を取る1歩。
-  if (move && move.preCollect) return { type: 'COLLECT_FEE', playerId: move.playerId, mapId: move.preCollect.mapId };
+  // 何か所もある時(move.preCollect.mapIds)は、まだ取っていない最初の1か所(取った後の盤面でもう一度ナビが次の1か所を出す)。
+  if (move && move.preCollect) {
+    const ids = move.preCollect.mapIds || [move.preCollect.mapId];
+    const next = ids.find((id) => STATE.maps[id] && (STATE.maps[id].accumulatedFee || 0) > 0) || ids[0];
+    return { type: 'COLLECT_FEE', playerId: move.playerId, mapId: next };
+  }
   if (!move || !move.preTap) return move;
   return { type: 'BARE_TAP', playerId: move.playerId, ...move.preTap };
 }

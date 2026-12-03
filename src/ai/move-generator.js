@@ -356,6 +356,7 @@ class MoveGenerator {
     //  - 上限がある: まだダイスを置いていない手番で、その資源を使う置き方(CHANGEで払うエリア・その資源が要る建築)が
     //    ある時だけ候補にする(取ってすぐ使う)。ゲーム最後の手番は取ってよい(残しても意味がないため)。
     const feeMoves = this.#feeCollectionMoves(state, playerId);
+    let feeMapIdsBeforeConvertAll = []; // ローマ市街・図書館・市場の前に取る使用料(下のpreCollect参照)
     if (feeMoves.length > 0) {
       const limits = executor.activeResourceLimits(state, index, playerId);
       const unplacedCount = player.dice.filter((d) => d.placedMapId === null && !d.passed).length;
@@ -375,20 +376,10 @@ class MoveGenerator {
         if (limits[res] === undefined) immediate.push(m);
         else if (lastTurnOfGame || (!context.hasPlacedDieThisTurn && usesResource(res))) {
           moves.push(m);
-          // その資源を全部換えるエリア(市場CHANGE(K,C,ALL)など)に置く手は、上限を超えないなら「使用料を取ってから置く」1つの手にする
-          // (move.preCollect、simulator.applyInPlaceが先に取る。画面ではmain.jsのnavStepで先に使用料を取る1歩) (2026-12-03, per user の
-          // ナビのバグ報告「市場行くなら先に使用料取らないと」-- 取ってから市場の方が点は高いが、差が小さく先読みでそのまま市場が選ばれていた)。
-          // 2026-12-03 (per user のナビのバグ報告「ローマ市街に行くなら使用料とってほしい」): 前は「取っても上限を超えない時だけ」だったが、
-          // 全部換えるエリアなので取った分もすぐ全部換わり、上限は関係ない(〇6個+使用料4K、上限7の時にこの手が作られていなかった)。
-          const convertsAll = new RegExp(`CHANGE\\(${res},[A-Z]+,ALL\\)`);
-          for (const pm of moves) {
-            if (!pm.mapId || pm.preCollect || pm.preTap || pm.preConvert || pm.buildCandidateKey) continue;
-            if (pm.type !== 'PLACE_DIE' && pm.type !== 'PLACE_WILDCARD_DIE') continue;
-            if (convertsAll.test(String(getAreaRow(index, state.maps[pm.mapId].currentAreaId).ACTION || ''))) pm.preCollect = { mapId: m.mapId };
-          }
         } else moves.push(...this.#collectThenTapMoves(state, index, playerId, player, m.mapId, res));
       }
       moves.push(...immediate);
+      feeMapIdsBeforeConvertAll = feeMoves.map((m) => m.mapId);
     }
     const bareTaps = this.#bareTapMoves(state, index, playerId, player, context);
     moves.push(...bareTaps);
@@ -417,6 +408,22 @@ class MoveGenerator {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
+    // ローマ市街・図書館・市場(〇を全部換えるエリア、CHANGE(K,A|B|C,ALL))に置く手は、必ず先に使用料を全部取ってから置く1つの手にする
+    // (move.preCollect {mapId, mapIds}、simulator.applyInPlaceが先に全部取る。画面ではmain.jsのnavStepで1か所ずつ取る1歩)。
+    // 取らずに置く手は作らない。タップしてから置く手(☆など)も同じ。下の「先に換える数」の手もこの手から作るので、取った後で換える。
+    // 2026-12-03, per user のナビのバグ報告「市場行くなら先に使用料取らないと」→「ローマ市街に行くなら使用料とってほしい」
+    // (〇6個+使用料4K、上限7の時に作られていなかった)→「ローマ図書館市場に行くまえに必ず使用料すべて回収するようにして その方が
+    // 考慮時間も減るはず」。取った〇もすぐ全部換わるので、上限は関係ない。
+    if (feeMapIdsBeforeConvertAll.length > 0 && !context.hasPlacedDieThisTurn) {
+      const convertsAllK = /^CHANGE\(K,[ABC],ALL\)/;
+      for (const pm of moves) {
+        if (!pm.mapId || pm.preCollect || pm.buildCandidateKey) continue;
+        if (pm.type !== 'PLACE_DIE' && pm.type !== 'PLACE_WILDCARD_DIE') continue;
+        if (convertsAllK.test(String(getAreaRow(index, state.maps[pm.mapId].currentAreaId).ACTION || '').trim())) {
+          pm.preCollect = { mapId: feeMapIdsBeforeConvertAll[0], mapIds: feeMapIdsBeforeConvertAll };
+        }
+      }
+    }
     if (!context.hasPlacedDieThisTurn) moves = this.#withPreConvertedPlacements(state, index, player, moves);
     // 同じカードを「タップ(交渉術・土木技術・研究・測量術など)で取る手」でも取れるなら、「ダイスを置いて取る手」は候補にしない
     // (2026-12-01, per user「カードを獲得するときは 交渉術や 土木を ゆうせんするようにしてほしい」→「A」: タップで取って、ダイスは
