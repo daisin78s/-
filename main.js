@@ -1723,6 +1723,10 @@ function aiWorkerSelectMove(state, playerId, options) {
       const tb = b.endgame.plan && b.endgame.plan.te;
       const ta = a.endgame.plan && a.endgame.plan.te;
       if (typeof tb === 'number' && typeof ta === 'number' && Math.abs(tb - ta) > 1e-9) return tb > ta;
+      // カードを使う回数の少ない手順(2026-12-03、ai-player.jsのturnTapCount参照)
+      const cb = aiPlayerMod.turnTapCount(b.endgame.plan && b.endgame.plan.steps);
+      const ca = aiPlayerMod.turnTapCount(a.endgame.plan && a.endgame.plan.steps);
+      if (cb !== ca) return cb < ca;
       return b.endgame.v > a.endgame.v;
     };
     const win = withEndgame.length > 0 ? withEndgame.reduce((a, b) => (better(b, a) ? b : a)) : ok[0];
@@ -7651,10 +7655,14 @@ function computeShopAcquirableMoveCache() {
     // ときナビだと10と3 カードを獲得だと10と5 違ってくるのはなんで」→「ナビと同じにする」-- 残るダイスの目は点に入らない
     // ので同点になり、先に見つけた10+5を選んでいた)。
     const diceSum = moveDieIds.reduce((sum, id) => { const d = actingPlayer && actingPlayer.dice.find((x) => x.id === id); return sum + (d ? d.value : 0); }, 0);
+    // カードをタップしてから置く手(基礎学問で☆にする等、move.preTap)は、タップしないで取れる手が無い時だけ (2026-12-03, per user
+    // のバグ報告「軍団長をカードから直接獲得すると星ダイスを使わされる」-- 普通に置いて取れるのに、点が少し高い☆の置き方を選んでいた)。
+    const usesTap = !!move.preTap;
     const better = !existing || (usesChangedDie !== existing.usesChangedDie ? usesChangedDie
+      : usesTap !== existing.usesTap ? !usesTap
       : score !== existing.score ? score > existing.score : diceSum < existing.diceSum);
     // physicalId: LVアップするカード(獲得済みカードの拡大画面の「LVアップする」、ownedCardUpgradePickAction)。
-    if (better) bestByFaceId.set(builtFaceId, { playerId, move, score, usesChangedDie, diceSum, isUpgrade: result.candidate.type === 'UPGRADE', physicalId: result.candidate.type === 'UPGRADE' ? result.candidate.physicalId : null });
+    if (better) bestByFaceId.set(builtFaceId, { playerId, move, score, usesChangedDie, usesTap, diceSum, isUpgrade: result.candidate.type === 'UPGRADE', physicalId: result.candidate.type === 'UPGRADE' ? result.candidate.physicalId : null });
   }
   return bestByFaceId;
 }

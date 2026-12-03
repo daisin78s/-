@@ -619,7 +619,12 @@ class AIPlayer {
       // (2026-11-30, per user「問題は 皇女 元老院 パンとサーカス全部とれるのに そこまでいかないことでは」-- 市場に置いた後、
       // 交渉術で皇女を取る手が取った直後の点で低く、高等学問を選んでいた。#greedyMoveと同じ決まりを今の1手にも)。
       else if (this.#acquiresUntapCard(move)) {
-        score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
+        const afterFree = this.#playFreeActionsThisTurn(resultState, playerId);
+        score = Math.max(score, this.evaluator.score(afterFree, playerId));
+        // まだダイスを置いていなければ、その後の一番良い置き方(置いた直後)の点も見る (2026-12-03, per user のナビのバグ報告
+        // 「交渉術で皇女を取ると元老院は取れる なぜしない？」「この方がいいのでは」-- 皇女を取る→交渉術・金貸し・軍団長を起こして
+        // もう一度使う→元老院→ローマ市街、の道が、置く手の前で点を数えていたので1手の点が8番目になり、先読みの上位3つに入らなかった)。
+        if (!placedNow) score = Math.max(score, this.#bestPlacementScoreAfter(afterFree, playerId));
       }
       scoreMemo.set(memoKey, score);
       if (shardScores) { shardScores[JSON.stringify(move)] = score; continue; }
@@ -724,7 +729,7 @@ class AIPlayer {
       const endsRound = candidate.move.type === 'END_TURN' && plannedOwnTurnsThisRound === null && candidate.resultState
         && candidate.resultState.phase !== 'GAME_END' && (candidate.resultState.round || 0) > (state.round || 0);
       const deepScore = given ? given.deepScore : endsRound ? this.evaluator.score(state, playerId)
-        : this.#rolloutScore(candidate.resultState, playerId, candidate.move, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound, trace);
+        : this.#rolloutScore(candidate.resultState, playerId, candidate.move, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound, trace, !!(context && context.hasPlacedDieThisTurn));
       if (shardDeep) { if (Number.isFinite(deepScore)) shardDeep[candidateKey] = { deepScore, trace }; continue; }
       // 同点なら: 研究のタップを先に(上の研究のコメント)。メインアクション同士ならその場の点が高い方 (mainActionTieBreak)。
       const tieWins = deepScore === bestDeepScore && bestEntry && (
@@ -874,11 +879,15 @@ class AIPlayer {
    * changes nothing -- #rolloutScore behaves exactly as it did before this option existed. */
   // trace (mainActionTieBreak): {path:[]} なら打った手を {turn, move} で記録する(turn: 0=今の手番、1=次の手番…)。
   // {turn, mapId, dieId, buildCandidateKey} なら、その手番の最初のダイスを置く手をそれに替える(無ければ trace.failed)。
-  #rolloutScore(state, playerId, firstMove, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound = null, trace = null) {
+  // placedBefore: この手を打つ前に、このターンもうダイスを置いていたか (2026-12-03, per user のナビのバグ報告「交渉術で皇女を取ると
+  // 元老院は取れる なぜしない？」-- 前は最初の手がダイスを置く手かどうかだけで決めていたので、置いた後のタップ・ターン終了などの
+  // 先読みで、同じターンにもう1個ダイスを置いていた。ローマ市街に置いた後、元老院を取る道にありえない2個目の置く手の点が入り、
+  // 皇女を取る道より高く見えていた)。
+  #rolloutScore(state, playerId, firstMove, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound = null, trace = null, placedBefore = false) {
     let ownTurnIndex = 0;
     // JOB003/道化 (2026-08-20 fix, per user bug report -- see game-runner.js driveTurn's matching comment
     // for the full story): PLACE_WILDCARD_DIE counts as "placed a die this turn" too, both here and below.
-    let hasPlacedDieThisTurn = firstMove.type === 'PLACE_DIE' || firstMove.type === 'PLACE_WILDCARD_DIE' || firstMove.type === 'PLACE_DICE_GROUP' || firstMove.type === 'PASS_DIE';
+    let hasPlacedDieThisTurn = placedBefore || firstMove.type === 'PLACE_DIE' || firstMove.type === 'PLACE_WILDCARD_DIE' || firstMove.type === 'PLACE_DICE_GROUP' || firstMove.type === 'PASS_DIE';
     let turnsLeft = lookaheadExtraTurns;
     // AI LV5 only (plannedOwnTurnsThisRound !== null): counts this player's own completed turns since
     // this rollout started, compared against the fixed plan (see this method's own doc) rather than the
@@ -1548,7 +1557,19 @@ function endgameBetter(vA, planA, vB, planB, teA, teB) {
     const tb = teB();
     if (Math.abs(ta - tb) > 1e-9) return ta > tb;
   }
+  const ca = turnTapCount(planA);
+  const cb = turnTapCount(planB);
+  if (ca !== cb) return ca < cb;
   return vA > vB;
+}
+
+/** 手順のこのターンにカードを使う回数(タップ・タップしてから置く手) (2026-12-03, per user のナビのバグ報告「ダイス目変換無駄に
+ * すすめてくる」-- 最後の点もターン終了後の資源も同じ時、基礎学問で☆にしてから置く手順が、残った資源の小数の差で選ばれることが
+ * あった。同じなら使う回数の少ない手順を選ぶ)。 */
+function turnTapCount(plan) {
+  let n = 0;
+  for (const st of turnMovesOf(plan)) if (st.m.type === 'BARE_TAP' || st.m.preTap) n++;
+  return n;
 }
 
 /** 特別ショップ(SHOP201〜203)のA/B/Cの強化カードを無くした盤面(浅い写し、元の盤面は変えない)。無ければそのまま。
@@ -1613,7 +1634,9 @@ function dedupeScoredCandidates(scored, useIdeas) {
   let lastScore = null;
   const seenIdeas = new Set();
   for (const candidate of scored) {
-    const isPlacement = isAreaPlacementMove(candidate.move);
+    // カードを取るタップ(交渉術で皇女を取るなど)も、点が同じでも捨てない (2026-12-03, per user のナビのバグ報告「交渉術で皇女を
+    // 取ると元老院は取れる なぜしない？」-- 皇女を取る道の点が、一番良い置く手とぴったり同じになり、1手で捨てられていた)。
+    const isPlacement = isAreaPlacementMove(candidate.move) || (candidate.move.type === 'BARE_TAP' && !!candidate.move.buildCandidateKey);
     if (candidate.score === lastScore && !isPlacement) continue;
     const idea = moveIdeaKey(candidate.move);
     if ((useIdeas || isPlacement) && seenIdeas.has(idea)) continue;
@@ -1675,6 +1698,6 @@ function removeDominatedPlacements(scored, state, playerId) {
   for (let i = scored.length - 1; i >= 0; i--) if (dominated.has(scored[i])) scored.splice(i, 1);
 }
 
-module.exports = { AIPlayer };
+module.exports = { AIPlayer, turnTapCount };
 
 })();
