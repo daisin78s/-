@@ -1822,8 +1822,10 @@ function grantLandlordBonusIfEarned(state, index, context, mapId, ownColorDiceAl
  */
 /** 異端者が発動するダイスか (2026-12-02, per user「目1か2以外のダイス」「白ダイスOK」「７以上の目OK」「☆ダイスOK」): 目が1か2で
  * なければ、色・白どちらでも。☆ダイス(placeWildcardDie)は目に関係なく発動する(そちらでは呼ばない)。 */
-function hereticDieQualifies(die) {
-  return die.value !== 1 && die.value !== 2;
+// 2026-12-03 (per user「異端者 へんこうしたい」→「エクセル見て」-- エクセルのINSTが「支配者のいないエリアにダイスを置いたとき」に
+// なり、「目1か2以外の」が無くなった): どの目のダイスでも発動する。呼んでいる所はそのまま(いつもtrue)。
+function hereticDieQualifies(die) { // eslint-disable-line no-unused-vars
+  return true;
 }
 
 function hereticBorrowedAreaRow(state, index, context, map) {

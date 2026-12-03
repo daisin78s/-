@@ -2431,8 +2431,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
   // AREA001A is the default face MAP001 starts at -- no explicit currentAreaId override needed.
-  // die value 3 at SLOT3 (2026-10-18: 異端者 now requires a die showing 3-6, not any value -- see
-  // hereticBorrowedAreaRow's own call-site doc).
+  // die value 3 at SLOT3 (2026-10-18〜2026-12-02は3〜6・1か2以外だけ発動。2026-12-03からどの目でも発動)。
   const d1 = giveDie(state, 'P1', 3); // AREA001A SLOT3=3
   const beforeK = p1.resources.K || 0;
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
@@ -2493,15 +2492,15 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
-  // 目が1か2のダイスでは発動しない (色でも白でも)。
+  // 2026-12-03 エクセル変更「支配者のいないエリアにダイスを置いたとき」: 目が1のダイスでも発動する(前は1か2では発動しなかった)。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
   const d1 = giveDie(state, 'P1', 1); // AREA001A SLOT1=1
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者: a die showing 1 gets only the base 3K, no LV1 override', p1.resources.K - beforeK, 3);
-  check('...and no self-charged fee either', p1.pendingFee, null);
+  check('異端者: a die showing 1 now gets the LV1 override (6K)', p1.resources.K - beforeK, 6);
+  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
   // ☆ダイス (2026-12-02, per user「☆ダイスOK」): placeWildcardDie でも、目に関係なくLV1の効果+使用料。

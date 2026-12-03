@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "3c8cce452b72d78e",
- "generatedAt": "2026-11-29T14:00:55.187Z",
+ "gameDataVersion": "de35ebaeb46f4cf9",
+ "generatedAt": "2026-12-03T12:25:07.168Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 148,
  "cards": {
@@ -174,7 +174,7 @@
   "A201A": {
    "sheet": "A",
    "name": "孤児院の支配LV1",
-   "COST": "A,B",
+   "COST": "2A,B",
    "VP": 0,
    "LEVEL": 1,
    "ONCE": "MAP010.CURRENT_AREA=AREA010B",
@@ -183,7 +183,7 @@
   "A202A": {
    "sheet": "A",
    "name": "訓練場の支配LV1",
-   "COST": "2A,B",
+   "COST": "A,B",
    "VP": 0,
    "LEVEL": 1,
    "ONCE": "MAP007.CURRENT_AREA=AREA007B",
@@ -255,7 +255,7 @@
   "A201B": {
    "sheet": "A",
    "name": "孤児院の支配LV2",
-   "COST": "A,B",
+   "COST": "2A,B",
    "VP": 1,
    "LEVEL": 2,
    "ONCE": "MAP010.CURRENT_AREA=AREA010C",
@@ -264,7 +264,7 @@
   "A202B": {
    "sheet": "A",
    "name": "訓練場の支配LV2",
-   "COST": "2A,B",
+   "COST": "A,B",
    "VP": 1,
    "LEVEL": 2,
    "ONCE": "MAP007.CURRENT_AREA=AREA007C",
@@ -792,7 +792,7 @@
   "JOB012": {
    "sheet": "JOB",
    "name": "異端者",
-   "inst": "支配者のいないエリアに目3，4，5，6の色ダイスを置いたとき\nそのエリアがレベル１であるように効果を得て、使用料はそのエリアに置く\n\nQ.エリアに置かれた使用料は回収できますか？\nA.そのエリアを支配したプレイヤーは使用料を回収できます\nただし、異端者を持つプレイヤーがそのエリアを支配した時、使用料は回収されずに即座に捨てられます\nQ.「怠惰」を持っているとき「訓練場」にダイスを置けますか？\nA.はい、訓練場LV1であるように使えるため、置くとこができます"
+   "inst": "支配者のいないエリアにダイスを置いたとき\nそのエリアがレベル１であるように効果を得て、使用料はそのエリアに置く\n\nQ.エリアに置かれた使用料は回収できますか？\nA.そのエリアを支配したプレイヤーは誰でも使用料を回収できます\nQ.「怠惰」を持っているとき「訓練場」にダイスを置けますか？\nA.はい、訓練場LV1であるように使えるため、置くとこができます"
   },
   "R001": {
    "sheet": "RESOURCE",
