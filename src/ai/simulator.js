@@ -96,6 +96,11 @@ function applyInPlace(state, index, move) {
   // どの資源でも払える支払いの払い方(move.anyPayment、move-generator.jsの#withAnyPaymentVariants)を、払う直前に置く
   // (executor.resolveAnyPayment が読む。(2026-11-25, per user「どんな資源でも払えるように」「人間もAIも選べるように」))。
   // 変換してからタップする手(move.preConvert {A:n,...}、move-generator.jsの#withPreConvertedTaps): 先に〇へ変える。
+  // 使用料を取ってからタップする手(move.preCollect {mapId}、move-generator.jsの#collectThenTapMoves、2026-12-03): 先に使用料を取る。
+  if (move.preCollect) {
+    const r = executor.collectUsageFee(state, index, { playerId: move.playerId }, move.preCollect.mapId);
+    if (!r.success) return { success: false, reason: 'PRE_COLLECT_FAILED' };
+  }
   if (move.preConvert) {
     for (const [resource, count] of Object.entries(move.preConvert)) {
       for (let i = 0; i < count; i++) {

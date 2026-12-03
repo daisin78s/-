@@ -374,6 +374,7 @@ class MoveGenerator {
         const res = state.maps[m.mapId].accumulatedFeeResource || 'K';
         if (limits[res] === undefined) immediate.push(m);
         else if (lastTurnOfGame || (!context.hasPlacedDieThisTurn && usesResource(res))) moves.push(m);
+        else moves.push(...this.#collectThenTapMoves(state, index, playerId, player, m.mapId, res));
       }
       moves.push(...immediate);
     }
@@ -865,6 +866,30 @@ class MoveGenerator {
     if (fees.length === 0) return null;
     const limits = executor.activeResourceLimits(state, index, playerId);
     return fees.find((m) => limits[state.maps[m.mapId].accumulatedFeeResource || 'K'] === undefined) || null;
+  }
+
+  /** 上限のある資源(暴食の〇など)の使用料を取って、すぐその資源を換えるタップ(料理人のCHANGE(3K,2Z)など)に使う手 (2026-12-03,
+   * per user のナビのバグ報告「ここでは使用料を取って料理人を使いたい」-- 〇1しか無いので料理人は代わり払いになりタップだけの手が
+   * 出ず、暴食があるのでダイスを置いた後は〇の使用料を取る手も出なかった)。今の数では足りないが、使用料を足せば足りる時だけ。
+   * move.preCollect {mapId}: simulator.applyInPlaceが先に使用料を取る(画面ではmain.jsのnavStepで先に使用料を取る1歩)。 */
+  #collectThenTapMoves(state, index, playerId, player, mapId, res) {
+    const out = [];
+    const have = player.resources[res] || 0;
+    const fee = state.maps[mapId].accumulatedFee || 0;
+    for (const physicalId of player.ownedCardPhysicalIds) {
+      const card = state.cards[physicalId];
+      if (!card || card.tapped) continue;
+      let text = '';
+      try { text = String(getCardRow(index, card.currentFaceId).TAP || '').trim(); } catch (e) { continue; }
+      const match = /^CHANGE\((\d*)([A-Z]+),[^;]*\)$/.exec(text);
+      if (!match || match[2] !== res) continue;
+      const need = match[1] ? Number(match[1]) : 1;
+      if (have >= need || have + fee < need) continue;
+      const move = { type: 'BARE_TAP', playerId, physicalId, preCollect: { mapId } };
+      const r = applyInPlace(cloneState(state), index, move);
+      if (r.success) out.push(move);
+    }
+    return out;
   }
 
   #feeCollectionMoves(state, playerId) {

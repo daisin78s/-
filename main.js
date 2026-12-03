@@ -1914,6 +1914,8 @@ function scheduleNavPrefetch(state, playerId) {
  * #tapThenPlaceMoves、2026-11-26 Ver.1.1747)の、最初の1歩(カードのタップ)。ナビはまずタップするカード・ダイス・目を光らせ、
  * タップした後の盤面でもう一度置く手を出す。AIも画面ではタップと置くを別々に打つ。preTapの無い手はそのまま。 */
 function navStep(move) {
+  // 使用料を取ってからタップする手(move.preCollect、2026-12-03)は、まず使用料を取る1歩。
+  if (move && move.preCollect) return { type: 'COLLECT_FEE', playerId: move.playerId, mapId: move.preCollect.mapId };
   if (!move || !move.preTap) return move;
   return { type: 'BARE_TAP', playerId: move.playerId, ...move.preTap };
 }
