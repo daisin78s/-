@@ -118,8 +118,10 @@ function ownedCardRows(state, index, playerId) {
 const ownedRowsByCards = new WeakMap(); // state.cards -> {version, index, byPlayer: Map(playerId -> rows)}
 function ownedCardRowsScan(state, index, playerId) {
   const out = [];
-  for (const physicalId of Object.keys(state.cards)) {
-    const inst = state.cards[physicalId];
+  // for...in はObject.keysと同じ順で、名前の一覧を作らない (2026-12-03, per user「順番にすべてお願い」(案B)。順番は今までと同じ)。
+  const cards = state.cards;
+  for (const physicalId in cards) {
+    const inst = cards[physicalId];
     if (inst.ownerId !== playerId) continue;
     out.push({ physicalId, inst, row: getCardRow(index, inst.currentFaceId) });
   }

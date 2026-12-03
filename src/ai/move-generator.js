@@ -690,7 +690,19 @@ class MoveGenerator {
     const unplacedDice = player.dice.filter((d) => d.placedMapId === null && !d.passed);
     const diceWithAPlacement = new Set();
     const predictionCache = new Map(); // board.placeDiceのcontext.predictionCache参照(同じ盤面からの確かめを使い回す)
+    // 目・種類・この手番の印がまったく同じダイスは、置いた結果も同じなので最初の1個だけ試す (2026-12-03, per user「ほかに速さを
+    // あげる方法」→「順番にすべてお願い」(案A))。同じダイスの手は点も同じになり、同じ点なら先に作った手(最初の1個)が選ばれるので、
+    // 選ぶ手は変わらない。行ける所(#placeOutcomes)とパスの判断は、同じダイスにも最初の1個の結果を使う。
+    const sameAs = new Map(); // dieId -> 同じダイスの最初の1個のid
+    const firstOfKind = new Map(); // ダイスの中身(idを除く) -> id
     for (const die of unplacedDice) {
+      const { id, ...rest } = die;
+      const k = JSON.stringify(rest);
+      if (firstOfKind.has(k)) sameAs.set(id, firstOfKind.get(k));
+      else firstOfKind.set(k, id);
+    }
+    for (const die of unplacedDice) {
+      if (sameAs.has(die.id)) continue;
       // JOB003/道化 (2026-08-19) or B001B's SET_WILDCARD (2026-10-19, per-die): a wildcard die never uses
       // placeDice's own slotIndex-based path -- see #wildcardPlaceDieMoves' own doc. Checked per-die
       // (not hoisted above the loop) so a B001B-flagged die among otherwise-normal dice only diverts
@@ -747,7 +759,12 @@ class MoveGenerator {
     // weigh against a real placement -- doing that unconditionally is exactly what caused the AI to
     // default to passing almost every turn (found 2026-08-03: 13 passes vs 1 placement in one round,
     // even after correcting a passed die's score -- see evaluator.js's own comment on that fix).
+    for (const [id, first] of sameAs) {
+      if (diceWithAPlacement.has(first)) diceWithAPlacement.add(id);
+      if (outcomesByDie.has(first)) outcomesByDie.set(id, outcomesByDie.get(first));
+    }
     for (const die of unplacedDice) {
+      if (sameAs.has(die.id) && diceWithAPlacement.has(die.id)) continue; // 同じダイスの最初の1個にパスが出ていれば十分
       if (!diceWithAPlacement.has(die.id)) moves.push({ type: 'PASS_DIE', playerId, dieId: die.id });
     }
     // ラウンドパス(残りのダイスを全部パス、画面のラウンドパスボタンと同じ)も候補にする (2026-11-25, per user「AIラウンドパスはできないの」「ラウンドパスが AIもできるようになれば」「孤児院に置かなくても 解決」「ラウンドパスのほうが まし」)。
