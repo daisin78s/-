@@ -382,7 +382,7 @@ class MoveGenerator {
     moves.push(...bareTaps);
     this.#placeOutcomes = null;
     if (!context.hasPlacedDieThisTurn) {
-      moves.push(...this.#tapThenPlaceMoves(state, index, playerId, player, bareTaps));
+      moves.push(...this.#tapThenPlaceMoves(state, index, playerId, player, bareTaps, moves));
       moves.push(...this.#conversionTapThenBuildMoves(state, index, playerId, player, bareTaps, moves));
       // 目を変えるだけのタップ(ダイスを選ぶタップ)は、置く手とセットの物だけにする (2026-11-26 Ver.1.1748, per user
       // 「「タップだけの手」を外しますか？」→「はずして」)。タップだけして置かない無駄うちを無くす。宮廷人の「目を変えない」
@@ -518,13 +518,18 @@ class MoveGenerator {
     return out;
   }
 
-  #tapThenPlaceMoves(state, index, playerId, player, bareTaps) {
+  #tapThenPlaceMoves(state, index, playerId, player, bareTaps, baseMoves = []) {
     const dieTaps = bareTaps.filter((m) => m.type === 'BARE_TAP' && m.chosenDieId && m.buildCandidateIndex === undefined && !m.skipDieChange);
     if (dieTaps.length === 0) return [];
     const unplaced = player.dice.filter((d) => d.placedMapId === null && !d.passed);
     if (unplaced.length === 0) return [];
     const cmp = compareDicePriority(state, state.round || 1);
     const spare = unplaced.map((d) => ({ dieId: d.id })).sort(cmp)[0].dieId;
+    // 目を変えなくても(どれかのダイスで)同じエリアの同じマスに置いて同じカードを取れる手は足さない (2026-12-03, per user のナビの
+    // バグ報告「無駄にダイス目変換する手をすすめてくる」-- 元老院で皇女LV2はどのダイスでもできるのに、基礎学問で6を1にしてから
+    // 置く手を勧めていた。皇女LV2のアンタップで基礎学問も起こせるので点が同じになり、先読みの差で選ばれていた)。
+    const placeKey = (m) => `${m.mapId}|${m.slotIndex === undefined ? '' : m.slotIndex}|${m.buildCandidateKey || ''}`;
+    const baseKeys = new Set(baseMoves.filter((m) => (m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE') && m.mapId && !m.preTap).map(placeKey));
     const out = [];
     for (const tap of dieTaps) {
       if (tap.chosenDieId !== spare) continue;
@@ -537,6 +542,7 @@ class MoveGenerator {
       const tappedPlayer = tapped.players.find((p) => p.id === playerId);
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
         if ((m.type !== 'PLACE_DIE' && m.type !== 'PLACE_WILDCARD_DIE') || m.dieId !== spare) continue;
+        if (baseKeys.has(placeKey(m))) continue;
         out.push({ ...m, preTap });
       }
       this.#placeOutcomes = null;
