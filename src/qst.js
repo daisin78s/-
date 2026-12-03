@@ -95,10 +95,17 @@ function setupQuests(state, forcedFaceIds) {
  * missing GOAL evaluates to 0 for everyone (so a QST card with no GOAL data yet just ties everyone at
  * rank 1, rather than crashing -- keeps this safe to call from the live-preview UI at any time).
  */
+// GOALの文字を読んだ結果は文字ごとに1回だけ作って使い回す (2026-12-03, per user「読みを速くする直し」→「さきにおねがい」--
+// AIの評価のたびに、クエストの目標の文字を毎回読み直していた)。読んだ結果は読むだけで書き換えないので、同じ結果になる。
+const goalMetricCache = new Map();
 function evalGoalMetric(state, index, playerId, goalText) {
   if (!goalText) return 0;
-  const [metricNode] = parseArgList(goalText);
-  const metric = lowerMetric(metricNode);
+  let metric = goalMetricCache.get(goalText);
+  if (metric === undefined) {
+    const [metricNode] = parseArgList(goalText);
+    metric = lowerMetric(metricNode);
+    goalMetricCache.set(goalText, metric);
+  }
   return executorApi.evalMetric(state, index, playerId, metric);
 }
 

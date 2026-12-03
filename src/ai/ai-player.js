@@ -142,9 +142,20 @@ class AIPlayer {
     // のナビのバグ報告(R3強化3枚)→ 案Aに「おねがい」-- 置いた直後の点では赤〇5個を選び、強化3枚に要る7個を選べなかった)。
     // 先読みの中では重くなるので、今まで通り置いた直後の点。
     if (moveGenerator && evaluator && typeof moveGenerator.preConvertScore !== 'function') {
-      moveGenerator.preConvertScore = (st, pid) => (this.#preConvertDeep
-        ? evaluator.score(this.#playFreeActionsThisTurn(st, pid), pid)
-        : evaluator.score(st, pid));
+      // 2026-12-03 (per user「読みを速くする直し」→「さきにおねがい」-- ローマ市街に置く手を作るだけで20秒かかる場面があった。
+      // ダイス5個×エリア3つ×換える数の組み合わせごとに、フリーアクションまで打っていた):
+      // - ダイスのidだけが違う同じ盤面は、1回だけ計算して使い回す(結果は同じ)。
+      // - 1手の時間の上限の半分を過ぎたら、残りは置いた直後の点だけで比べる(ナビが固まらないように)。
+      moveGenerator.preConvertScore = (st, pid) => {
+        if (!this.#preConvertDeep || Date.now() > this.#preConvertDeadline) return evaluator.score(st, pid);
+        const key = `${pid}|${equivalentStateKey(st)}`;
+        let v = this.#preConvertMemo.get(key);
+        if (v === undefined) {
+          v = evaluator.score(this.#playFreeActionsThisTurn(st, pid), pid);
+          this.#preConvertMemo.set(key, v);
+        }
+        return v;
+      };
     }
     const opts = options || {};
     this.lookaheadExtraTurns = opts.lookaheadExtraTurns !== undefined ? opts.lookaheadExtraTurns : 0;
@@ -315,6 +326,8 @@ class AIPlayer {
 
   #topLevelDecision = false;
   #preConvertDeep = false; // 上のpreConvertScore参照
+  #preConvertMemo = new Map(); // 盤面の目印 -> フリーアクションまで打った点(今の1手を決める間だけ)
+  #preConvertDeadline = Infinity; // これを過ぎたら置いた直後の点だけ
   #inUntapFollowUp = false; // #greedyMoveのアンタップできるカードの先読み中(入れ子にしない)
   #plannedCourtierBuild = null;
 
@@ -449,6 +462,46 @@ class AIPlayer {
     return best;
   }
 
+  /** 最初の手の重い方の点(#selectMoveInnerの②)。score: 打った直後の点。 */
+  #rootExtraScore(state, move, resultState, placedNow, score, playerId, context) {
+    // 目を変えるだけのタップは、タップした直後ではなく「変えたダイスで一番良い置き方をした後」の点で比べる
+    // (2026-11-24, per user のナビのバグ報告「ダイス2個で水道橋取れるのに3個で取るのを推奨してくる」-- 幾何学LV2(+4)で
+    // 5を9にすれば2個で水道橋が取れるのに、タップ直後は何も建っていないので点が低く、先読みの候補(上位3つ)に入らなかった)。
+    // 目を変えたダイスは必ず置く(MoveGeneratorのmustUseChangedDie)ので、タップと置く手はひとまとまり。
+    if (!placedNow && move.type === 'BARE_TAP') score = Math.max(score, this.#bestPlacementAfterDieTap(state, resultState, playerId, move));
+    // 使用料を取る手も、まだダイスを置いていなければ「取った後の一番良い置き方」の点で比べる (2026-12-02, per user のナビの
+    // バグ報告「市場に行く前に使用料を取りたい」-- 暴食持ちは食料の使用料を使う直前に取るきまり(move-generator.js)だが、
+    // 未回収の使用料も評価値に入るので取った直後の点は取る前と同じで、先読みする上位3つに入らず、2K残したまま市場(K→C全部)を勧めていた)。
+    if (!placedNow && move.type === 'COLLECT_FEE') score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
+    // フリーアクション(タップ・交換)も同じく、まだダイスを置いていなければ「それをした後の一番良いメインアクション(置く手)まで
+    // 打った点」で比べる (2026-12-02, per user「メインアクションと フリーアクションを そのままくらべてる？」→「おねがい」-- 置く手は
+    // その場で資源やカードが増えるので直後の点が大きく、料理人(3K→2Z)のようなタップは直後の点がほとんど変わらず、先読みする
+    // 上位3つに入れなかった)。目を変えるだけのタップは上の#bestPlacementAfterDieTapのまま。
+    else if (!placedNow && (move.type === 'FREE_ACTION' || (move.type === 'BARE_TAP' && !move.chosenDieId))) {
+      score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
+    }
+    // ダイスを置く手は、置いたあとこのターンの中でするタップ・交渉術など(フリーアクション)まで、いつもの打ち方で
+    // ターン終了の手前まで打ってから点を付ける(高いほう) (2026-11-30, per user のナビのバグ報告「この場面では勧めてこない」
+    // →「市場に行くところで 読みを打ち切らずに フリーアクションを するところまで読むのは / 次のターンに 評価値が上がるのではなく
+    // このターン中に 評価値が上がっている」-- 市場で黄〇を作って交渉術・測量術でカードを何枚も取る道が、置いた直後の点では低く、
+    // 先読みする上位3つに入らなかった)。
+    if (!(context && context.hasPlacedDieThisTurn) && DICE_MOVE_TYPES.has(move.type) && move.type !== 'PASS_DIE') {
+      score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
+    }
+    // アンタップできるカード(皇女・軍団長LV2など)を取る手は、「取る → 起こす → 起こしたカードをもう一度使う」まで打った点も見る
+    // (2026-11-30, per user「問題は 皇女 元老院 パンとサーカス全部とれるのに そこまでいかないことでは」-- 市場に置いた後、
+    // 交渉術で皇女を取る手が取った直後の点で低く、高等学問を選んでいた。#greedyMoveと同じ決まりを今の1手にも)。
+    else if (this.#acquiresUntapCard(move)) {
+      const afterFree = this.#playFreeActionsThisTurn(resultState, playerId);
+      score = Math.max(score, this.evaluator.score(afterFree, playerId));
+      // まだダイスを置いていなければ、その後の一番良い置き方(置いた直後)の点も見る (2026-12-03, per user のナビのバグ報告
+      // 「交渉術で皇女を取ると元老院は取れる なぜしない？」「この方がいいのでは」-- 皇女を取る→交渉術・金貸し・軍団長を起こして
+      // もう一度使う→元老院→ローマ市街、の道が、置く手の前で点を数えていたので1手の点が8番目になり、先読みの上位3つに入らなかった)。
+      if (!placedNow) score = Math.max(score, this.#bestPlacementScoreAfter(afterFree, playerId));
+    }
+    return score;
+  }
+
   /** 使用料・フリーアクションの後の盤面で、置く手の中で一番良い点(無ければ-Infinity)。置いた直後の点だけ (2026-12-02: 置いた後の
    * フリーアクションまで打つと、カードの多い場面で1手の考える時間が約5秒→約9秒に延びたので外した)。 */
   #bestPlacementScoreAfter(after, playerId) {
@@ -551,7 +604,9 @@ class AIPlayer {
     if (forcedAtTop) return forcedAtTop;
     let moves;
     this.#preConvertDeep = true;
-    try { moves = this.moveGenerator.generateMoves(state, this.index, playerId, context); } finally { this.#preConvertDeep = false; }
+    this.#preConvertMemo = new Map();
+    this.#preConvertDeadline = Number.isFinite(this.maxDecisionTimeMs) ? Date.now() + this.maxDecisionTimeMs / 2 : Infinity;
+    try { moves = this.moveGenerator.generateMoves(state, this.index, playerId, context); } finally { this.#preConvertDeep = false; this.#preConvertMemo = new Map(); }
     if (skipDieOnlyTaps) {
       moves = moves.filter((m) => {
         if (m.type !== 'BARE_TAP') return true;
@@ -571,6 +626,10 @@ class AIPlayer {
     const rootShard = context && context.rootShard;
     const rootScores = context && context.rootScores;
     const shardScores = rootShard ? {} : null;
+    // 2026-12-03 (per user「読みを速くする直し」→「さきにおねがい」-- 1手に20秒かかる場面があった): 点は2回に分けて付ける。
+    // ① 全部の手に、打った直後の点。② ①の点の高い手から順に、下の#rootExtraScore(「…した後の一番良い置き方」「フリーアクション
+    // まで打った点」など、重い)。1手の時間の上限の半分を過ぎたら②を打ち切る(残りの手は①の点のまま)。時間が足りれば今までと同じ点。
+    const entries = [];
     let moveNo = -1;
     for (const move of moves) {
       moveNo++;
@@ -582,53 +641,24 @@ class AIPlayer {
       const resultState = this.#resolveUntapChoiceQuick(applied.resultState || applied.state, playerId, placedNow);
       if (rootScores) {
         const pre = rootScores[JSON.stringify(move)];
-        if (typeof pre === "number") { scored.push({ move, resultState, score: pre }); continue; }
+        if (typeof pre === "number") { entries.push({ move, resultState, score: pre, done: true }); continue; }
       }
       const memoKey = `${DICE_MOVE_TYPES.has(move.type) ? 'D' : move.type}|${move.physicalId || ''}|${equivalentStateKey(resultState)}`;
-      if (scoreMemo.has(memoKey)) {
-        if (shardScores) { shardScores[JSON.stringify(move)] = scoreMemo.get(memoKey); continue; }
-        scored.push({ move, resultState, score: scoreMemo.get(memoKey) });
-        continue;
-      }
-      let score = this.evaluator.score(resultState, playerId);
-      // 目を変えるだけのタップは、タップした直後ではなく「変えたダイスで一番良い置き方をした後」の点で比べる
-      // (2026-11-24, per user のナビのバグ報告「ダイス2個で水道橋取れるのに3個で取るのを推奨してくる」-- 幾何学LV2(+4)で
-      // 5を9にすれば2個で水道橋が取れるのに、タップ直後は何も建っていないので点が低く、先読みの候補(上位3つ)に入らなかった)。
-      // 目を変えたダイスは必ず置く(MoveGeneratorのmustUseChangedDie)ので、タップと置く手はひとまとまり。
-      if (!placedNow && move.type === 'BARE_TAP') score = Math.max(score, this.#bestPlacementAfterDieTap(state, resultState, playerId, move));
-      // 使用料を取る手も、まだダイスを置いていなければ「取った後の一番良い置き方」の点で比べる (2026-12-02, per user のナビの
-      // バグ報告「市場に行く前に使用料を取りたい」-- 暴食持ちは食料の使用料を使う直前に取るきまり(move-generator.js)だが、
-      // 未回収の使用料も評価値に入るので取った直後の点は取る前と同じで、先読みする上位3つに入らず、2K残したまま市場(K→C全部)を勧めていた)。
-      if (!placedNow && move.type === 'COLLECT_FEE') score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
-      // フリーアクション(タップ・交換)も同じく、まだダイスを置いていなければ「それをした後の一番良いメインアクション(置く手)まで
-      // 打った点」で比べる (2026-12-02, per user「メインアクションと フリーアクションを そのままくらべてる？」→「おねがい」-- 置く手は
-      // その場で資源やカードが増えるので直後の点が大きく、料理人(3K→2Z)のようなタップは直後の点がほとんど変わらず、先読みする
-      // 上位3つに入れなかった)。目を変えるだけのタップは上の#bestPlacementAfterDieTapのまま。
-      else if (!placedNow && (move.type === 'FREE_ACTION' || (move.type === 'BARE_TAP' && !move.chosenDieId))) {
-        score = Math.max(score, this.#bestPlacementScoreAfter(resultState, playerId));
-      }
-      // ダイスを置く手は、置いたあとこのターンの中でするタップ・交渉術など(フリーアクション)まで、いつもの打ち方で
-      // ターン終了の手前まで打ってから点を付ける(高いほう) (2026-11-30, per user のナビのバグ報告「この場面では勧めてこない」
-      // →「市場に行くところで 読みを打ち切らずに フリーアクションを するところまで読むのは / 次のターンに 評価値が上がるのではなく
-      // このターン中に 評価値が上がっている」-- 市場で黄〇を作って交渉術・測量術でカードを何枚も取る道が、置いた直後の点では低く、
-      // 先読みする上位3つに入らなかった)。
-      if (!(context && context.hasPlacedDieThisTurn) && DICE_MOVE_TYPES.has(move.type) && move.type !== 'PASS_DIE') {
-        score = Math.max(score, this.evaluator.score(this.#playFreeActionsThisTurn(resultState, playerId), playerId));
-      }
-      // アンタップできるカード(皇女・軍団長LV2など)を取る手は、「取る → 起こす → 起こしたカードをもう一度使う」まで打った点も見る
-      // (2026-11-30, per user「問題は 皇女 元老院 パンとサーカス全部とれるのに そこまでいかないことでは」-- 市場に置いた後、
-      // 交渉術で皇女を取る手が取った直後の点で低く、高等学問を選んでいた。#greedyMoveと同じ決まりを今の1手にも)。
-      else if (this.#acquiresUntapCard(move)) {
-        const afterFree = this.#playFreeActionsThisTurn(resultState, playerId);
-        score = Math.max(score, this.evaluator.score(afterFree, playerId));
-        // まだダイスを置いていなければ、その後の一番良い置き方(置いた直後)の点も見る (2026-12-03, per user のナビのバグ報告
-        // 「交渉術で皇女を取ると元老院は取れる なぜしない？」「この方がいいのでは」-- 皇女を取る→交渉術・金貸し・軍団長を起こして
-        // もう一度使う→元老院→ローマ市街、の道が、置く手の前で点を数えていたので1手の点が8番目になり、先読みの上位3つに入らなかった)。
-        if (!placedNow) score = Math.max(score, this.#bestPlacementScoreAfter(afterFree, playerId));
-      }
-      scoreMemo.set(memoKey, score);
-      if (shardScores) { shardScores[JSON.stringify(move)] = score; continue; }
-      scored.push({ move, resultState, score });
+      const same = scoreMemo.get(memoKey);
+      if (same) { entries.push({ move, resultState, same }); continue; }
+      const entry = { move, resultState, placedNow, score: this.evaluator.score(resultState, playerId) };
+      scoreMemo.set(memoKey, entry);
+      entries.push(entry);
+    }
+    const heavy = entries.filter((e) => !e.done && !e.same).sort((x, y) => y.score - x.score);
+    for (const e of heavy) {
+      if (Date.now() > this.#preConvertDeadline) break;
+      e.score = this.#rootExtraScore(state, e.move, e.resultState, e.placedNow, e.score, playerId, context);
+    }
+    for (const e of entries) {
+      const score = e.same ? e.same.score : e.score;
+      if (shardScores) { shardScores[JSON.stringify(e.move)] = score; continue; }
+      scored.push({ move: e.move, resultState: e.resultState, score });
     }
     if (rootShard) { this.lastRootScores = shardScores; this.lastRootMoveCount = moves.length; return null; }
     if (scored.length === 0) return null;
