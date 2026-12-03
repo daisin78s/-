@@ -481,7 +481,7 @@ class MoveGenerator {
   /** 資源を換えるタップ(TAPがCHANGEだけのカード、料理人のCHANGE(3K,2Z)など)をしてから、ダイスを置いてカードを取る手 (2026-12-02,
    * per user のナビのバグ報告「なぜ酒場」→「料理人を使って 哲学者をとる」-- 料理人でZ2を作れば哲学者(1A,2C)をZで払えるのに、
    * タップだけの手はその場の点が上がらず先読みの候補に入らないので、酒場を勧めていた)。タップしないと取れないカード
-   * (同じエリアで同じカードを取る手がタップ前に無いもの)だけ、move.preTap {physicalId} 付きで足す。 */
+   * (同じカードを取る手がタップ前にどのエリアにも無いもの)だけ、move.preTap {physicalId} 付きで足す。 */
   // 〇が足りず代わり払いになる時(#bareTapMovesではタップだけの手として出さない)も、ここではカードが取れるようになるなら出す
   // (2026-12-02, per user「K2C1 を Z2 に変えて カードやダイスをとれるようなら ありなこともある」)。なのでbareTapsではなく、
   // 持っているタップしていないカードから直接選ぶ。
@@ -490,7 +490,10 @@ class MoveGenerator {
       .filter((id) => state.cards[id] && !state.cards[id].tapped)
       .map((id) => ({ physicalId: id }));
     if (taps.length === 0) return [];
-    const baseKeys = new Set(baseMoves.filter((m) => m.buildCandidateKey && m.mapId).map((m) => `${m.mapId}|${m.buildCandidateKey}`));
+    // タップ前にどこかのエリアで取れるカードは足さない (2026-12-03, per user のナビのバグ報告「ここの料理人は損」-- 測量術は
+    // 皇帝宮殿ならタップなしで取れるのに、元老院の手は「皇帝宮殿を優先」で外れていたので、タップしてから元老院で取る手が
+    // 「タップしないと取れない」扱いになり、〇1+黄〇2を人脈2に換える損なタップを勧めていた)。
+    const baseKeys = new Set(baseMoves.filter((m) => m.buildCandidateKey && m.mapId).map((m) => m.buildCandidateKey));
     const out = [];
     for (const tap of taps) {
       const card = state.cards[tap.physicalId];
@@ -505,7 +508,7 @@ class MoveGenerator {
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
         if (!m.buildCandidateKey || !m.mapId) continue;
         const key = `${m.mapId}|${m.buildCandidateKey}`;
-        if (baseKeys.has(key) || seen.has(`${key}|${m.dieId}`)) continue;
+        if (baseKeys.has(m.buildCandidateKey) || seen.has(`${key}|${m.dieId}`)) continue;
         seen.add(`${key}|${m.dieId}`);
         out.push({ ...m, preTap: { physicalId: tap.physicalId } });
       }
