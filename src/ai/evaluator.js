@@ -50,6 +50,7 @@ const UNTAP_SYNERGY_FACE_IDS = new Set([
 // per user のナビのバグ報告「無駄にダイス目変換をすすめてくる」「ここでもダイス目変換」→ 案C -- 軍団長LV1を取る時、基礎学問で
 // 目を1にして皇帝宮殿の左のマスに置くだけの手が、タップ済みのカードが1枚増えるぶん約7.6点高く見えていた)。
 const DIE_CHANGE_FACE_IDS = new Set(['B001A', 'B001B', 'B002A', 'B002B', 'B003A', 'B003B']);
+const DIE_CHANGE_USE_PENALTY = 0.1; // 目を変えるカードを使った時に引く点(下の「聖女王女ラウンドタップ相性」の所参照)
 
 /** 小麦畑/農園の支配(A004/A005) + 農場主(C201), either tier -- the user's own K-stockpiling-economy group
  * feeding the 晩餐会(M401) synergy bonus in score(). */
@@ -814,6 +815,12 @@ class Evaluator {
         } else if (inst.tapped && UNTAP_SYNERGY_FACE_IDS.has(faceId) && !DIE_CHANGE_FACE_IDS.has(faceId)) {
           tappedUntapSynergyCount++;
         }
+      }
+      // 目を変えるカードを使った(タップ済み)なら1枚につき-0.1 (2026-12-03, per user のナビのバグ報告「ここでもダイス目変換を
+      // すすめてくる」→「点数高いならそれでいい ダイス目変換使うと0.1減るようにするのはどう」)。点がほぼ同じ時は使わない手を選ぶ。
+      for (const pid of player.ownedCardPhysicalIds) {
+        const inst = state.cards[pid];
+        if (inst && inst.tapped && DIE_CHANGE_FACE_IDS.has(inst.currentFaceId)) total -= DIE_CHANGE_USE_PENALTY;
       }
       if (ownsFairyOrPrincess) {
         total += tappedUntapSynergyCount * v('聖女王女ラウンドタップ相性');

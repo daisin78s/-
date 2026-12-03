@@ -1126,9 +1126,9 @@ index.raw.QST = [
     return state;
   };
   check(
-    '王女 + a tapped die-change card (基礎学問) credits no synergy bonus',
-    evaluator.score(makeState(true), 'P1') - evaluator.score(makeState(false), 'P1'),
-    0,
+    '王女 + a tapped die-change card (基礎学問) credits no synergy bonus, only the -0.1 use penalty',
+    Math.round((evaluator.score(makeState(true), 'P1') - evaluator.score(makeState(false), 'P1')) * 1000) / 1000,
+    -0.1,
   );
 }
 {
