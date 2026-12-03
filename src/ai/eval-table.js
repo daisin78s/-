@@ -87,7 +87,7 @@ function resourceHoldingValue(table, round, resource, count) {
 // にしたので、赤〇・青〇・黄〇の下限は2→1.6に。
 // 2026-12-03 から持っている数の点は1個目の行(K_1など)と3%減りで計算するので、この行は15個目からには使わない
 // (資源をもらうカードの点・次のラウンドの支払いの点などで今まで通り使う)。
-const EVAL_LOWER_BOUNDS = { VP: 0, K: 1, A: 1.6, B: 1.6, C: 1.6, Z: 2, BZ: 0, D: 0, wD: 0, 'アンタップ見込み': 0, 'LVアップ見込み': 0, 'LVアップ見込み資源': 0, '見込みの減り': 0, 'カード獲得タップ': 0, '未使用タップ見込み': 0 };
+const EVAL_LOWER_BOUNDS = { VP: 0, K: 1, A: 1.6, B: 1.6, C: 1.6, Z: 2, BZ: 0, D: 0, wD: 0, 'アンタップ見込み': 0, 'LVアップ見込み': 0, 'LVアップ見込み資源': 0, '見込みの減り': 0, 'カード獲得タップ': 0, '未使用タップ見込み': 0, '残りダイス': 0 };
 
 /** Looks up id's evaluation value at `round` (clamped to 1..4 -- rounds are always 1-4 in this game,
  * but callers computing "value N rounds from now" can overshoot past 4). Missing ids (not in the

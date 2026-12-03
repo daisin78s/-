@@ -63,6 +63,9 @@ const evalTable = buildEvalTable(raw);
 // 「LVアップの見込み」(2026-11-30)はこのファイルの古いテスト(カード1枚の値だけを見る)では0にし、下の専用テストで確かめる。
 const lvupRates = [1, 2, 3, 4].map((r) => [evalTable[r]['LVアップ見込み'], evalTable[r]['LVアップ見込み資源']]);
 for (const r of [1, 2, 3, 4]) { evalTable[r]['LVアップ見込み'] = 0; evalTable[r]['LVアップ見込み資源'] = 0; }
+// 「残りダイス」(2026-12-03)も古いテストでは0にし、下の専用テストで確かめる。
+const remainingDiceRates = [1, 2, 3, 4].map((r) => evalTable[r]['残りダイス']);
+for (const r of [1, 2, 3, 4]) evalTable[r]['残りダイス'] = 0;
 // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える (2026-11-30, eval-table.jsのresourceHoldingValue)。
 const hv = (round, resource, count) => resourceHoldingValue(evalTable, round, resource, count);
 const evaluator = new Evaluator(index, evalTable);
@@ -1270,6 +1273,20 @@ index.raw.QST = [
   state.players[0].resources.B = 2;
   state.players[0].resources.C = 2;
   check('LVアップ見込み資源: 資源は1回だけ割り振る', Math.round((ev2.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round((hi * 0.3 + lo * 0.3 / 3) * 1000) / 1000);
+}
+{
+  // 残りダイス (2026-12-03): このラウンドでまだ置いていないダイス1個ごとに「残りダイス」。置いたダイス・パスしたダイスは数えない。
+  const table = JSON.parse(JSON.stringify(evalTable));
+  for (const r of [1, 2, 3, 4]) table[r]['残りダイス'] = remainingDiceRates[r - 1];
+  const { Evaluator: Ev } = require('../src/ai/evaluator');
+  const evOn = new Ev(index, table, {});
+  const state = freshState(3);
+  const p = state.players[0];
+  p.dice.push({ id: 'd1', kind: 'COLOR', value: 3, placedMapId: null, passed: false });
+  p.dice.push({ id: 'd2', kind: 'WHITE', value: 4, placedMapId: null, passed: false });
+  p.dice.push({ id: 'd3', kind: 'COLOR', value: 5, placedMapId: 'MAP001', passed: false });
+  p.dice.push({ id: 'd4', kind: 'COLOR', value: 6, placedMapId: null, passed: true });
+  check('残りダイス: 置いていない色・白ダイス2個分', Math.round((evOn.score(state, 'P1') - evaluator.score(state, 'P1')) * 1000) / 1000, Math.round(2 * remainingDiceRates[2] * 1000) / 1000);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);

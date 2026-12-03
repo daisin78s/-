@@ -488,6 +488,11 @@ class Evaluator {
     // 割合は「残りダイス数 × 未使用タップ見込み(ダイス1個あたり、最初0.2)」、1まで (2026-12-01, per user「残りダイス数×0.2 （MAX1）は」)。
     const diceLeftThisRound = player.dice.filter((d) => d.placedMapId === null && !d.passed).length;
     const unusedTapRate = Math.min(1, diceLeftThisRound * v('未使用タップ見込み'));
+    // このラウンドでまだ置いていないダイス1個ごとの点(評価値シートの行「残りダイス」、最初は1R〜3R 20・4R 0) (2026-12-03, per user の
+    // ナビのバグ報告「ダイス3個使って4VP取りに行くのが評価値高いの？」→「足して」): 評価値の「D」は持っているダイスの数の点で、置いても
+    // 減らないので、1手だけの評価ではダイスを3個使う手(=このラウンドの手番を2回分失う)が損に見えなかった。色・白どちらも同じ
+    // (同じエリアなら色でも白でも同じ点、の決まりを崩さない)。パスしたダイスは数えない。
+    if (state.phase !== 'GAME_END') total += diceLeftThisRound * v('残りダイス');
     if (unusedTapRate > 0) {
       for (const id of player.ownedCardPhysicalIds) {
         const card = state.cards[id];
