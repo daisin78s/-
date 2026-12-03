@@ -154,16 +154,8 @@ function simulateOnboardingChoice(state, index, playerId, jobId, face) {
  *   own CLI battle driver) omits this and sees identical behavior to before).
  * @returns {string} the chosen jobId.
  */
-/** 異端者(JOB012)は初期の色ダイスの目が1か2だと弱いので、ジョブを選ぶ時に1・2のダイス1つにつき点数を下げる
- * (2026-11-21, per user「異端者 ダイス目 1か2 の１つにつき-30」、2026-12-02「異端者も 12のダイス １個につき -40」で-40)。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。
- * penaltyPerLowDie は調べる用のツールが0にして前と比べられるよう、外から変えられる形にしてある。 */
-const HERETIC_LOW_DICE = { jobId: 'JOB012', penaltyPerLowDie: 40 };
-function hereticLowDicePenalty(state, playerId, jobId) {
-  if (jobId !== HERETIC_LOW_DICE.jobId) return 0;
-  const player = state.players.find((p) => p.id === playerId);
-  const lowCount = (player.dice || []).filter((d) => d.kind === 'COLOR' && d.value <= 2).length;
-  return lowCount * HERETIC_LOW_DICE.penaltyPerLowDie;
-}
+/* 異端者(JOB012)の「初期の色ダイスの目が1か2なら1個につき-40」(2026-11-21〜12-02)は、2026-12-03に消した (per user「けして」--
+ * 同じ日のエクセル変更で、異端者は目1・2のダイスでも発動するようになったので、1・2のダイスで弱くならない)。 */
 
 /** 料理人(JOB011)は小麦畑の支配か農園の支配が取れる時は強いが、そうでないと弱いので、ジョブを選ぶ時に最初の手番で
  * どちらもダイス1個で取れない(findReachableOutcomesに無い)なら点数を下げる (2026-12-02, per user「料理人は どちらかが
@@ -190,7 +182,6 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
         - cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator);
       if (value > jobValue) jobValue = value;
     }
-    jobValue -= hereticLowDicePenalty(state, playerId, jobId);
     if (jobValue > bestValue) {
       bestValue = jobValue;
       bestJobIds = [jobId];
@@ -220,6 +211,6 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   return values[0] > values[1] ? 'A' : 'B';
 }
 
-module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM };
+module.exports = { pickResourceCards, pickJob, pickConFace, COOK_NEEDS_FARM };
 
 })();
