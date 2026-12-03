@@ -373,8 +373,21 @@ class MoveGenerator {
       for (const m of feeMoves) {
         const res = state.maps[m.mapId].accumulatedFeeResource || 'K';
         if (limits[res] === undefined) immediate.push(m);
-        else if (lastTurnOfGame || (!context.hasPlacedDieThisTurn && usesResource(res))) moves.push(m);
-        else moves.push(...this.#collectThenTapMoves(state, index, playerId, player, m.mapId, res));
+        else if (lastTurnOfGame || (!context.hasPlacedDieThisTurn && usesResource(res))) {
+          moves.push(m);
+          // その資源を全部換えるエリア(市場CHANGE(K,C,ALL)など)に置く手は、上限を超えないなら「使用料を取ってから置く」1つの手にする
+          // (move.preCollect、simulator.applyInPlaceが先に取る。画面ではmain.jsのnavStepで先に使用料を取る1歩) (2026-12-03, per user の
+          // ナビのバグ報告「市場行くなら先に使用料取らないと」-- 取ってから市場の方が点は高いが、差が小さく先読みでそのまま市場が選ばれていた)。
+          const fee = state.maps[m.mapId].accumulatedFee || 0;
+          if ((player.resources[res] || 0) + fee <= limits[res]) {
+            const convertsAll = new RegExp(`CHANGE\\(${res},[A-Z]+,ALL\\)`);
+            for (const pm of moves) {
+              if (!pm.mapId || pm.preCollect || pm.preTap || pm.preConvert || pm.buildCandidateKey) continue;
+              if (pm.type !== 'PLACE_DIE' && pm.type !== 'PLACE_WILDCARD_DIE') continue;
+              if (convertsAll.test(String(getAreaRow(index, state.maps[pm.mapId].currentAreaId).ACTION || ''))) pm.preCollect = { mapId: m.mapId };
+            }
+          }
+        } else moves.push(...this.#collectThenTapMoves(state, index, playerId, player, m.mapId, res));
       }
       moves.push(...immediate);
     }
