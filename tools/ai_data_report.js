@@ -93,8 +93,11 @@ async function main() {
     process.exit(1);
   }
   const XLSX_PATH = process.argv[5] ? path.resolve(process.argv[5]) : DEFAULT_XLSX_PATH;
-  const highScoreThreshold = process.argv[6] !== undefined ? Number(process.argv[6]) : 40;
-  if (!Number.isFinite(highScoreThreshold)) {
+  // 2026-12-03 (per user「(HighScoresは)不要」): 既定はHighScoresを出さない(Infinity = 1行も集めず、表も作らない)。
+  // 数を渡した時だけ、その得点以上を記録する。'none' も「出さない」。
+  const thresholdArg = process.argv[6];
+  const highScoreThreshold = thresholdArg === undefined || thresholdArg === 'none' ? Infinity : Number(thresholdArg);
+  if (Number.isNaN(highScoreThreshold)) {
     console.error(`Invalid highScoreThreshold "${process.argv[6]}" -- expected a number`);
     process.exit(1);
   }

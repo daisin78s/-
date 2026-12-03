@@ -121,14 +121,8 @@ async function main() {
   // High-score logging threshold (2026-08-04, per user feedback: "記録するゲームの得点を記入してください
   // 20 以上（デフォルト値は20変更できるように）"; raised to 30, 2026-08-18; raised to 40, 2026-09-02) --
   // blank input keeps the suggested default (40) rather than forcing the user to retype it every run.
-  let highScoreThreshold;
-  while (true) {
-    const answer = (await ask(lineIterator, '記録するゲームの得点を入力してください（未入力で既定値40）: ')).trim();
-    if (answer === '') { highScoreThreshold = 40; break; }
-    const num = Number(answer);
-    if (Number.isFinite(num)) { highScoreThreshold = num; break; }
-    console.log('数値を入力するか、何も入力せず既定値40を使ってください。');
-  }
+  // 2026-12-03 (per user「(AI対戦のHighScoresも)不要」): HighScoresの表は出さないので、得点は聞かない。
+  const highScoreThreshold = 'none';
 
   // Concurrency (2026-09-16, per user request: "4戦同時にできるようにしてほしい") -- how many games
   // tools/ai_data_report.js plays at once across worker threads instead of strictly one at a time.
@@ -151,7 +145,7 @@ async function main() {
   const jsonPath = xlsxPath.replace(/\.xlsx$/, '.json');
 
   console.log('');
-  console.log(`${n}戦（${aiLevel}、同時${concurrency}戦）を開始します。結果は ${path.basename(xlsxPath)} に10戦ごと自動保存されます（得点${highScoreThreshold}以上を取ったプレイヤーはHighScoresシートにも記録されます）。`);
+  console.log(`${n}戦（${aiLevel}、同時${concurrency}戦）を開始します。結果は ${path.basename(xlsxPath)} に10戦ごと自動保存されます。`);
   console.log('途中で止めたい場合はこのウィンドウを閉じてください（それまでの分は保存済みのファイルに残ります）。');
   console.log('');
 
