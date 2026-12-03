@@ -170,10 +170,14 @@ function hereticLowDicePenalty(state, playerId, jobId) {
  * 取れるときは強いがそうでないと弱い」→「最初の手番で、小麦畑の支配か農園の支配のどちらも取れないなら…-20」「A」、2026-12-02 「料理人の-30 -50に」で-50、同日「-100にして」で-100)。
  * 性格の表・裏ごとに(初期資源が変わるので)調べる。 */
 const COOK_NEEDS_FARM = { jobId: 'JOB011', faceIds: ['A004A', 'A005A'], penalty: 100 };
+// 料理人の特化戦略では、取れなければ料理人にならない(per user「1R 1T 小麦畑か農園をとる 取れなければ
+// 料理人にならない」、2026-12-03)。ほかのジョブより必ず低くなるよう大きく引く。
+const COOK_NO_FARM_EXCLUDE = 1e6;
 function cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator) {
   if (jobId !== COOK_NEEDS_FARM.jobId) return 0;
   const reachable = findReachableOutcomes(clone, index, playerId, moveGenerator, simulator);
-  return COOK_NEEDS_FARM.faceIds.some((id) => reachable.cardFaceIds.has(id)) ? 0 : COOK_NEEDS_FARM.penalty;
+  if (COOK_NEEDS_FARM.faceIds.some((id) => reachable.cardFaceIds.has(id))) return 0;
+  return COOK_NO_FARM_EXCLUDE; // 画面のAIのジョブ選びは方針なしのMoveGeneratorを渡すので、方針の有無に関係なくいつも外す
 }
 
 function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator, rngState, excludeFaceIds) {

@@ -50,7 +50,56 @@ const UNTAP_SYNERGY_FACE_IDS = new Set([
 // per user のナビのバグ報告「無駄にダイス目変換をすすめてくる」「ここでもダイス目変換」→ 案C -- 軍団長LV1を取る時、基礎学問で
 // 目を1にして皇帝宮殿の左のマスに置くだけの手が、タップ済みのカードが1枚増えるぶん約7.6点高く見えていた)。
 const DIE_CHANGE_FACE_IDS = new Set(['B001A', 'B001B', 'B002A', 'B002B', 'B003A', 'B003B']);
-const DIE_CHANGE_USE_PENALTY = 0.1; // 目を変えるカードを使った時に引く点(下の「聖女王女ラウンドタップ相性」の所参照)
+const DIE_CHANGE_USE_PENALTY = 0.1;
+
+/* 料理人(JOB011)の特化戦略 (2026-12-03, per user「料理人だけ評価値ではなく特化戦略できませんか」→ 方針):
+ * 「ほしいのは色ダイス何個でも・人材カード1枚(3コストのほうが使いやすい)・カードが獲得できるカード1枚」「2R 訓練場の支配はLV2にして
+ * 3回おく」「2Rのスタプレ争いが1番重要 可能な限り早い順目になるように」「3R 交渉術などで皇女をとってアンタップ 元老院かパンとサーカスを
+ * とる 可能なら3枚とも」。してはいけない手は move-generator.js の#applyCookStrategy で候補から外す。ここは足す点(大きさは仮)。
+ * policy.cookStrategy か、環境変数 COOK_STRATEGY=1/0 (試合で比べる用) で切り替える。 */
+const COOK_JOB_ID = 'JOB011';
+function cookStrategyOn(policy) {
+  const env = typeof process !== 'undefined' && process.env ? process.env.COOK_STRATEGY : undefined;
+  if (env === '1') return true;
+  if (env === '0') return false;
+  return !!(policy && policy.cookStrategy);
+}
+const COOK_BONUS = { humanCard: 25, humanCard3Cost: 40, cardGetter: 40, trainingLv2: 30, startPlayer: 40, r3Card: 50 };
+function cookStrategyBonus(state, player, round) {
+  const faces = player.ownedCardPhysicalIds.map((id) => state.cards[id] && state.cards[id].currentFaceId).filter(Boolean);
+  const has = (re) => faces.some((f) => re.test(f));
+  let bonus = 0;
+  // 人材カード(C001-C006)1枚。3コスト(貴族・哲学者・金貸し C004-C006)なら多め。
+  if (has(/^C00[456]/)) bonus += COOK_BONUS.humanCard3Cost;
+  else if (has(/^C00[1-6]/)) bonus += COOK_BONUS.humanCard;
+  // カードが獲得できるカード(交渉術・土木技術・測量術)1枚。
+  if (has(/^(B004|B006|B202)/)) bonus += COOK_BONUS.cardGetter;
+  // 訓練場の支配LV2 (2R・3R)。
+  if ((round === 2 || round === 3) && has(/^A202B$/)) bonus += COOK_BONUS.trainingLv2;
+  // 2R: 皇帝宮殿に最後に置いた人(次のラウンドの手番が1番)。
+  if (round === 2) {
+    const castle = state.maps && state.maps.MAP008;
+    if (castle) {
+      let mySeq = -1;
+      let otherMax = -1;
+      const scan = (occ) => {
+        if (!occ.countsForTurnOrder) return;
+        if (occ.playerId === player.id) mySeq = Math.max(mySeq, occ.seq);
+        else otherMax = Math.max(otherMax, occ.seq);
+      };
+      for (const occupants of castle.slots) for (const occ of occupants) scan(occ);
+      for (const occ of castle.discardedTurnOrderEntries || []) scan({ ...occ, countsForTurnOrder: true });
+      if (mySeq >= 0 && mySeq > otherMax) bonus += COOK_BONUS.startPlayer;
+    }
+  }
+  // 3R以降: 皇女・元老院の支配・パンとサーカス。
+  if (round >= 3) {
+    if (has(/^C301/)) bonus += COOK_BONUS.r3Card;
+    if (has(/^A301/)) bonus += COOK_BONUS.r3Card;
+    if (has(/^B301/)) bonus += COOK_BONUS.r3Card;
+  }
+  return bonus;
+} // 目を変えるカードを使った時に引く点(下の「聖女王女ラウンドタップ相性」の所参照)
 
 /** 小麦畑/農園の支配(A004/A005) + 農場主(C201), either tier -- the user's own K-stockpiling-economy group
  * feeding the 晩餐会(M401) synergy bonus in score(). */
@@ -912,6 +961,12 @@ class Evaluator {
         bestNextRoundCredit = Math.max(bestNextRoundCredit, nextRoundValue);
       }
       total += bestNextRoundCredit;
+    }
+
+    // 料理人+小麦畑か農園の支配がそろった時から (per user「料理人+エリアが成立した時にかわる」)。
+    if (cookStrategyOn(this.policy) && player.jobCardId === COOK_JOB_ID
+      && player.ownedCardPhysicalIds.some((id) => state.cards[id] && /^A00[45]/.test(state.cards[id].currentFaceId))) {
+      total += cookStrategyBonus(state, player, round);
     }
 
     return total;

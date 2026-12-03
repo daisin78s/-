@@ -142,6 +142,49 @@ function changePaysResource(action, res) {
  * 今までどおり全部(止まらないように)。置く手以外(タップ・フリーアクションなど)はそのまま。人のプレイ(ゲームのルール)は変えない。 */
 // PASS_DIE には allDice:true(ラウンドパス、残りのダイスを全部パス)もある(#placeDieMoves参照、2026-11-25)。
 const DIE_PLACING_MOVE_TYPES = new Set(['PLACE_DIE', 'PLACE_WILDCARD_DIE', 'PLACE_DICE_GROUP', 'PASS_DIE']);
+
+/* 料理人(JOB011)の特化戦略で、してはいけない手を外す (2026-12-03, per user の方針。強さを見るため「絶対」(ア)で):
+ * - ローマ市街・図書館・市場・酒場(AREA003-006)には置かない(ほかに置ける所が無い時だけ置く)。その支配(A001/A002/A003/A006)も取らない。
+ *   1R〜3Rは孤児院(AREA010)にも置かない。カードが獲得できるカード(交渉術・土木技術・測量術)は1枚だけ。
+ * - 小麦畑の支配は4RまでLVを上げない。小麦畑と農園の支配の両方は取らない。
+ * - 2Rの始まりに色ダイスが3個(=今3個)で訓練場の支配が取れるなら、置く手は訓練場の支配を取る手だけ。
+ * 点を足す方は evaluator.js の cookStrategyBonus。policy.cookStrategy か 環境変数 COOK_STRATEGY=1/0 で切り替える。 */
+function cookStrategyOn(policy) {
+  const env = typeof process !== 'undefined' && process.env ? process.env.COOK_STRATEGY : undefined;
+  if (env === '1') return true;
+  if (env === '0') return false;
+  return !!(policy && policy.cookStrategy);
+}
+/** 料理人で、小麦畑か農園の支配を持っている時(特化戦略を使う時)。 */
+function cookStrategyActive(state, player) {
+  return player.jobCardId === 'JOB011'
+    && player.ownedCardPhysicalIds.some((id) => state.cards[id] && /^A00[45]/.test(state.cards[id].currentFaceId));
+}
+function applyCookStrategy(state, player, moves) {
+  const owns = (prefix) => player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId.startsWith(prefix));
+  const isPlace = (m) => DIE_PLACING_MOVE_TYPES.has(m.type) && m.type !== 'PASS_DIE';
+  // 1R〜3Rは孤児院(AREA010)にも行かない (2026-12-03, per user「123R孤児院にもいかない」)。
+  const avoidArea = (m) => isPlace(m) && !!m.mapId && (/^AREA00[3456]/.test(state.maps[m.mapId].currentAreaId)
+    || ((state.round || 1) <= 3 && /^AREA010/.test(state.maps[m.mapId].currentAreaId)));
+  let out = moves.filter((m) => {
+    const k = m.buildCandidateKey;
+    if (!k) return true;
+    if (/^(U:)?A00[1236][AB]$/.test(k)) return false;
+    if (k === 'U:A004B' && (state.round || 1) < 4) return false;
+    if ((k === 'A004A' && owns('A005')) || (k === 'A005A' && owns('A004'))) return false;
+    // カードが獲得できるカード(交渉術・土木技術・測量術)は1枚だけ。2枚目は取らない(持っている物のLVアップはよい) (2026-12-03, per user
+    // 「カードが獲得できるカード1枚(研究以外)2枚目は要らない」)。
+    if (/^(B004|B006|B202)A$/.test(k) && (owns('B004') || owns('B006') || owns('B202'))) return false;
+    return true;
+  });
+  const withoutAvoided = out.filter((m) => !avoidArea(m));
+  if (withoutAvoided.some(isPlace) || !out.some(isPlace)) out = withoutAvoided;
+  if (state.round === 2 && !owns('A202') && player.dice.filter((d) => d.kind === 'COLOR').length === 3
+    && out.some((m) => m.buildCandidateKey === 'A202A')) {
+    out = out.filter((m) => !isPlace(m) || m.buildCandidateKey === 'A202A');
+  }
+  return out.length > 0 ? out : moves;
+}
 const TRAINING_GROUND_MAP_ID = 'MAP007';
 // 宮廷人(JOB010)をこのターンに使った時は当てはめない (per user「宮廷人以外」-- 宮廷人のタップはBZ+1もあり、目+5を使わなくても
 // 損ではないため)。宮廷人は毎ターン使えるので、タップ済み = このターンに使った。
@@ -438,6 +481,8 @@ class MoveGenerator {
     if (!context.hasPlacedDieThisTurn && this.#waitForTrainingGroundLv2(state, index, player)) {
       moves = moves.filter((m) => !(DIE_PLACING_MOVE_TYPES.has(m.type) && m.type !== 'PASS_DIE' && m.mapId === TRAINING_GROUND_MAP_ID));
     }
+    // 料理人+小麦畑か農園の支配がそろった時から特化戦略 (2026-12-03, per user「料理人+エリアが成立した時にかわる」)。
+    if (cookStrategyOn(this.policy) && cookStrategyActive(state, player)) moves = applyCookStrategy(state, player, moves);
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
   }
 
