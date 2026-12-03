@@ -378,14 +378,13 @@ class MoveGenerator {
           // その資源を全部換えるエリア(市場CHANGE(K,C,ALL)など)に置く手は、上限を超えないなら「使用料を取ってから置く」1つの手にする
           // (move.preCollect、simulator.applyInPlaceが先に取る。画面ではmain.jsのnavStepで先に使用料を取る1歩) (2026-12-03, per user の
           // ナビのバグ報告「市場行くなら先に使用料取らないと」-- 取ってから市場の方が点は高いが、差が小さく先読みでそのまま市場が選ばれていた)。
-          const fee = state.maps[m.mapId].accumulatedFee || 0;
-          if ((player.resources[res] || 0) + fee <= limits[res]) {
-            const convertsAll = new RegExp(`CHANGE\\(${res},[A-Z]+,ALL\\)`);
-            for (const pm of moves) {
-              if (!pm.mapId || pm.preCollect || pm.preTap || pm.preConvert || pm.buildCandidateKey) continue;
-              if (pm.type !== 'PLACE_DIE' && pm.type !== 'PLACE_WILDCARD_DIE') continue;
-              if (convertsAll.test(String(getAreaRow(index, state.maps[pm.mapId].currentAreaId).ACTION || ''))) pm.preCollect = { mapId: m.mapId };
-            }
+          // 2026-12-03 (per user のナビのバグ報告「ローマ市街に行くなら使用料とってほしい」): 前は「取っても上限を超えない時だけ」だったが、
+          // 全部換えるエリアなので取った分もすぐ全部換わり、上限は関係ない(〇6個+使用料4K、上限7の時にこの手が作られていなかった)。
+          const convertsAll = new RegExp(`CHANGE\\(${res},[A-Z]+,ALL\\)`);
+          for (const pm of moves) {
+            if (!pm.mapId || pm.preCollect || pm.preTap || pm.preConvert || pm.buildCandidateKey) continue;
+            if (pm.type !== 'PLACE_DIE' && pm.type !== 'PLACE_WILDCARD_DIE') continue;
+            if (convertsAll.test(String(getAreaRow(index, state.maps[pm.mapId].currentAreaId).ACTION || ''))) pm.preCollect = { mapId: m.mapId };
           }
         } else moves.push(...this.#collectThenTapMoves(state, index, playerId, player, m.mapId, res));
       }
