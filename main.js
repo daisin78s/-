@@ -7723,7 +7723,19 @@ function showCastleAcquirableModal() {
 }
 
 function findBestAcquireMove(faceId) {
-  return shopAcquirableMoveCache.get(faceId) || null;
+  const found = shopAcquirableMoveCache.get(faceId) || null;
+  // ナビが同じカードを勧めている時は、ナビの置き方で獲得する (2026-12-03, per user のバグ報告「4で取るのを推奨しているが
+  // カードから獲得すると1を使う」-- どのダイスで取っても1手の点が同じで、目の合計が小さい1を選んでいた。ナビは先読みで4を選ぶ)。
+  if (found && navSuggestedAcquireFaceId === faceId && navSuggestedMove && navSuggestedMove.playerId === found.playerId
+    && navSuggestedMove.buildCandidateIndex !== undefined && navSuggestedMove.buildCandidateIndex !== null) {
+    try {
+      const { result } = aiSimulator.apply(STATE, INDEX, navSuggestedMove);
+      const built = result && result.success && result.candidate
+        && (result.candidate.type === 'UPGRADE' ? result.candidate.toFaceId : result.candidate.faceId);
+      if (built === faceId) return { ...found, move: navSuggestedMove };
+    } catch (e) { /* ナビの手が打てなければいつもの手 */ }
+  }
+  return found;
 }
 
 /** 獲得済みカードを拡大した時の「LVアップする」(2026-11-15, per user「ショップのカードを獲得するときのショートカット
