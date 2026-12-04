@@ -594,13 +594,23 @@ class MoveGenerator {
     const unplaced = player.dice.filter((d) => d.placedMapId === null && !d.passed);
     if (unplaced.length === 0) return [];
     const cmp = compareDicePriority(state, state.round || 1);
-    const spare = unplaced.map((d) => ({ dieId: d.id })).sort(cmp)[0].dieId;
+    // 先に使うダイスの順に全部試し、前のダイスで作れなかった置き方だけを足す (2026-12-04, per user のナビのバグ報告
+    // 「ダイス目変換を使えばダイス1個で取れる」-- 今までは先に使うダイス1個(R4は小さい目から、この場面は4)だけで試していたので、
+    // 幾何学で5を7にして帝都建設(7以上)を1個で取る手が作られず、ダイス2個の組で取っていた)。同じ種類・同じ目のダイスは1回だけ。
+    const order = unplaced.map((d) => ({ dieId: d.id })).sort(cmp).map((x) => x.dieId);
+    const dieShape = (id) => { const d = unplaced.find((x) => x.id === id); return `${d.kind}|${d.value}|${d.placeAnywhereThisTurn}|${d.isWildcardThisTurn}`; };
+    const tryDice = [];
+    const shapes = new Set();
+    for (const id of order) { const k = dieShape(id); if (!shapes.has(k)) { shapes.add(k); tryDice.push(id); } }
     // 目を変えなくても(どれかのダイスで)同じエリアの同じマスに置いて同じカードを取れる手は足さない (2026-12-03, per user のナビの
     // バグ報告「無駄にダイス目変換する手をすすめてくる」-- 元老院で皇女LV2はどのダイスでもできるのに、基礎学問で6を1にしてから
     // 置く手を勧めていた。皇女LV2のアンタップで基礎学問も起こせるので点が同じになり、先読みの差で選ばれていた)。
     const placeKey = (m) => `${m.mapId}|${m.slotIndex === undefined ? '' : m.slotIndex}|${m.buildCandidateKey || ''}`;
     const baseKeys = new Set(baseMoves.filter((m) => (m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE') && m.mapId && !m.preTap).map(placeKey));
     const out = [];
+    const made = new Set();
+    for (const spare of tryDice) {
+    const fromThisDie = new Set();
     for (const tap of dieTaps) {
       if (tap.chosenDieId !== spare) continue;
       const tapped = cloneState(state);
@@ -612,10 +622,13 @@ class MoveGenerator {
       const tappedPlayer = tapped.players.find((p) => p.id === playerId);
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
         if ((m.type !== 'PLACE_DIE' && m.type !== 'PLACE_WILDCARD_DIE') || m.dieId !== spare) continue;
-        if (baseKeys.has(placeKey(m))) continue;
+        if (baseKeys.has(placeKey(m)) || made.has(placeKey(m))) continue;
+        fromThisDie.add(placeKey(m));
         out.push({ ...m, preTap });
       }
       this.#placeOutcomes = null;
+    }
+    for (const k of fromThisDie) made.add(k);
     }
     return out;
   }
