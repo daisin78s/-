@@ -720,7 +720,15 @@ class AIPlayer {
     // 研究LV2(B005B)のタップは、上位に入っていなくても必ず先読みする。先読みの点が同じなら研究を先に使う手を選ぶ
     // (2026-11-25, per user「レベルを上げるとき研究LV2があったらダイス置くより研究LV2を使うの優先にするのはどう それから研究LV2をもっていて あとでLVUPしても先にしてもいっしょなら先にする 理由 分岐が減り計算が早くなる 支配系のLVを先にあげることによって使用料が増える」→「はい」) + 「ダイスを置く前と置いた後どちらで使うか考えれる(同じなら先に使う)」。
     const isResearchTap = (m) => m.type === 'BARE_TAP' && state.cards[m.physicalId] && state.cards[m.physicalId].currentFaceId === 'B005B';
-    const beam = deduped.slice(0, beamWidth);
+    // まだダイスを置いていない時は、先読みの枠をメインアクション(ダイスを置く・パス)の手で比べる (2026-12-04, per user のナビの
+    // バグ報告「料理人と総督が光っているが、料理人をタップすると農園に変わる」→「先読みは メインアクションのところまででくらべるのでは」
+    // →「おねがい」): 換えるだけのタップ(料理人・総督など、カードを取らないタップ)は「使ってから置く」形(preTap)で置く手の中に
+    // 入っているので、タップだけの手が枠を1つ取ると同じ道を2回読み、4番目の手(農園)が読まれなかった。カードを取るタップ・研究・
+    // ダイスを置いた後のタップは今まで通り。
+    const mainPending = !(context && context.hasPlacedDieThisTurn) && deduped.some((c) => DICE_MOVE_TYPES.has(c.move.type));
+    const isPlainTap = (m) => (m.type === 'BARE_TAP' && !m.buildCandidateKey) || m.type === 'FREE_ACTION';
+    const beamPool = mainPending ? deduped.filter((c) => !isPlainTap(c.move)) : deduped;
+    const beam = beamPool.slice(0, beamWidth);
     for (const c of scored) if (isResearchTap(c.move) && !beam.includes(c)) beam.push(c);
     // ダイスが増える手(訓練場など)は、上位に入っていなくても必ず先読みする (2026-11-30, per user のナビのバグ報告
     // 「訓練場に2回行けるので今酒場を取る必要はない」→「追加色だいすはそのラウンド中にもう一度必ず使えるので 本来は評価が高い」→A案)。
