@@ -1723,6 +1723,10 @@ function aiWorkerSelectMove(state, playerId, options) {
       const tb = b.endgame.plan && b.endgame.plan.te;
       const ta = a.endgame.plan && a.endgame.plan.te;
       if (typeof tb === 'number' && typeof ta === 'number' && Math.abs(tb - ta) > 1e-9) return tb > ta;
+      // このターンに使うダイスの少ない手順(2026-12-04、ai-player.jsのturnDiceCount参照)
+      const db = aiPlayerMod.turnDiceCount(b.endgame.plan && b.endgame.plan.steps);
+      const da = aiPlayerMod.turnDiceCount(a.endgame.plan && a.endgame.plan.steps);
+      if (db !== da) return db < da;
       // カードを使う回数の少ない手順(2026-12-03、ai-player.jsのturnTapCount参照)
       const cb = aiPlayerMod.turnTapCount(b.endgame.plan && b.endgame.plan.steps);
       const ca = aiPlayerMod.turnTapCount(a.endgame.plan && a.endgame.plan.steps);

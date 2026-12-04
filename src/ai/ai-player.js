@@ -1595,10 +1595,27 @@ function endgameBetter(vA, planA, vB, planB, teA, teB) {
     const tb = teB();
     if (Math.abs(ta - tb) > 1e-9) return ta > tb;
   }
+  const da = turnDiceCount(planA);
+  const db = turnDiceCount(planB);
+  if (da !== db) return da < db;
   const ca = turnTapCount(planA);
   const cb = turnTapCount(planB);
   if (ca !== cb) return ca < cb;
   return vA > vB;
+}
+
+/** 手順のこのターンに使うダイスの数 (2026-12-04, per user のナビのバグ報告「ダイス目変換を使えばダイス1個で取れる」→ 同点の時の
+ * 決まりに「タップが少ない方」より前に「使うダイスが少ない方」を入れる案に「2」)。最後の点が同じなら、ダイスが浮く方が相手の動きが
+ * 読みと違った時に対応しやすい。パスはそのダイスを使った数に数える(全部パスは全部)。 */
+function turnDiceCount(plan) {
+  let n = 0;
+  for (const st of turnMovesOf(plan)) {
+    const m = st.m;
+    if (m.type === 'PLACE_DICE_GROUP') n += (m.dieIds || []).length;
+    else if (m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE') n += 1;
+    else if (m.type === 'PASS_DIE') n += m.allDice ? 99 : 1;
+  }
+  return n;
 }
 
 /** 手順のこのターンにカードを使う回数(タップ・タップしてから置く手) (2026-12-03, per user のナビのバグ報告「ダイス目変換無駄に
@@ -1736,6 +1753,6 @@ function removeDominatedPlacements(scored, state, playerId) {
   for (let i = scored.length - 1; i >= 0; i--) if (dominated.has(scored[i])) scored.splice(i, 1);
 }
 
-module.exports = { AIPlayer, turnTapCount };
+module.exports = { AIPlayer, turnTapCount, turnDiceCount };
 
 })();
