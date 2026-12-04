@@ -745,10 +745,20 @@ class Evaluator {
     if (round < 4 && state.phase !== 'GAME_END') total += this.#greedTreasuryVp(state, player) * v('VP');
     // R3は晩餐会(M403)も「今の〇の数でゲームが終わったら何VPか」で数える(下の「晩餐会食料生産相性」の加点はR3ではしない) (2026-11-25, per user のナビのバグ報告「ここで晩餐会はなぜ 食料もそんなにないし」→「相性の加点大きすぎかな」→ 案A「R3も今の〇の数で終わったら何VPかで数え、相性の加点はやめる」に「これで」)。
     // 晩餐会のVPだけ = 全部 - 晩餐会を除いた分(宝物庫などほかのカードはR3では今までどおり数えない)。
+    // 〇の数には、このラウンドに残したダイス1個につき〇3を足す(上の資源の段の表と同じ数え方) (2026-12-04, per user のナビの
+    // バグ報告「晩餐会とってから小麦畑より 小麦畑行ってから晩餐会の方が明らかに得」→ 案に「おねがい」): 今の〇だけで数えると、
+    // 〇が足りない分を赤やZで払って晩餐会を先に取り、後から小麦畑で〇を足す手が、〇2個分(2VP)高く出ていた。残りのダイスで〇は
+    // まだ入るので、上限10に届くなら今の〇が少し多くても晩餐会のVPは変わらない。
     if (round === 3 && state.phase !== 'GAME_END') {
-      const allFinal = executor.collectFinalOnlyVpModifiers(state, this.index, playerId, true);
-      const withoutBanquet = executor.collectFinalOnlyVpModifiers(state, this.index, playerId, true, BANQUET_FACE_IDS);
-      total += (allFinal - withoutBanquet) * v('VP');
+      const savedK = player.resources.K || 0;
+      player.resources.K = savedK + keptDice * 3;
+      try {
+        const allFinal = executor.collectFinalOnlyVpModifiers(state, this.index, playerId, true);
+        const withoutBanquet = executor.collectFinalOnlyVpModifiers(state, this.index, playerId, true, BANQUET_FACE_IDS);
+        total += (allFinal - withoutBanquet) * v('VP');
+      } finally {
+        player.resources.K = savedK;
+      }
     }
 
     // Turn-end lockout risk (2026-08-10, per user report: a greedy AI holding CON005B
