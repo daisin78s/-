@@ -970,7 +970,9 @@ class Evaluator {
           - costItems.reduce((sum, item) => sum + item.count * v(item.resource), 0);
         bestNextRoundCredit = Math.max(bestNextRoundCredit, nextRoundValue);
       }
-      total += bestNextRoundCredit;
+      // 半分だけ足す (2026-12-05, per user「50%にする？」→「1」(プログラムで一律)→「いれて」。哲学者をタップせずにラウンド
+      // パスする手が、次のラウンドの測量術の分で高く出ていたバグ報告 e8d0a7a9 から)。800試合: 満額3席に対して2.454位、VP+0.49。
+      total += bestNextRoundCredit * 0.5;
     }
 
     // 料理人+小麦畑か農園の支配がそろった時から (per user「料理人+エリアが成立した時にかわる」)。
