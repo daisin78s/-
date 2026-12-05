@@ -589,6 +589,16 @@ class MoveGenerator {
         seen.add(`${key}|${m.dieId}`);
         out.push({ ...m, preTap: { physicalId: tap.physicalId } });
       }
+      // タップでカードを取る・LVを上げる手(研究・交渉術など)も同じ (2026-12-05, per user のナビのバグ報告「訓練場のレベルを上げる
+      // 手が出ない」-- 料理人でZ2を作れば研究で訓練場の支配LV2(A,B)が払えるのに、料理人のタップだけの手は先読みの候補に入らない
+      // ので、この道が読まれなかった)。タップ前にも取れるカードは足さない。
+      // (タップの手の一覧には払えない物も入っているので、「タップ前にも取れるか」「タップ後に取れるか」は実際に打って確かめる。)
+      const works = (st, m) => applyInPlace(cloneState(st), index, m).success;
+      for (const m of this.#bareTapMoves(tapped, index, playerId, tappedPlayer, { hasPlacedDieThisTurn: false })) {
+        if (m.type !== 'BARE_TAP' || !m.buildCandidateKey || m.physicalId === tap.physicalId) continue;
+        if (!works(tapped, m) || works(state, m)) continue;
+        out.push({ ...m, preTap: { physicalId: tap.physicalId } });
+      }
       this.#placeOutcomes = null;
     }
     return out;
