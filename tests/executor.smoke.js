@@ -251,7 +251,7 @@ function getDieRef(state, playerId, dieId) { return getPlayerRef(state, playerId
   check('At the real GAME_END: 7K -> 7VP', executor.collectFinalOnlyVpModifiers(state, index, 'P1'), 7);
 
   player.resources.K = 30;
-  check('Capped at 10VP (晩餐会 MAX10VP, 2026-11-23) even though PER(K,1) alone would give 30', executor.collectFinalOnlyVpModifiers(state, index, 'P1'), 10);
+  check('Capped at 晩餐会 MAX (PASSIVE cap, read from data) even though PER(K,1) alone would give 30', executor.collectFinalOnlyVpModifiers(state, index, 'P1'), Number(/,(\d+)\)$/.exec(require('../src/data-loader').getCardRow(index, 'M403').PASSIVE)[1]));
 
   player.resources.K = 0;
   check('0K -> 0VP', executor.collectFinalOnlyVpModifiers(state, index, 'P1'), 0);
@@ -1261,11 +1261,11 @@ const EXTRA_D = { name: 'EXTRA_D_PLUS_ABC_COUNT', args: [] };
   giveCard(state, 'A004A', 'P1'); // 2A,B -> 3
   giveCard(state, 'A001B', 'P1'); // LV2 face 2A -> 2 (only the LV2 face, not LV1+LV2)
   giveCard(state, 'M003', 'P1'); // 3A,B -> 4
-  giveCard(state, 'M403', 'P1'); // 10K -> 10 (〇も含める) (2026-12-05: 12K→10K)
+  giveCard(state, 'M403', 'P1'); // COST nK -> n (〇も含める、データから読む)
   giveCard(state, 'M001', 'P1'); // no COST -> 0
   giveCard(state, 'CON001B', 'P1'); // 性格 -- never counted
-  check('COST_TOTAL = every A/B/C/M card printed COST (3+2+4+10+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 19);
-  check('COST_TOTAL(M) = monuments only, 強化モニュメント and K included (4+10+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: ['M'] }), 14);
+  check('COST_TOTAL = every A/B/C/M card printed COST (3+2+4+晩餐会+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 9 + Number(String(require('../src/data-loader').getCardRow(index, 'M403').COST).replace('K', '')));
+  check('COST_TOTAL(M) = monuments only, 強化モニュメント and K included (4+晩餐会+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: ['M'] }), 4 + Number(String(require('../src/data-loader').getCardRow(index, 'M403').COST).replace('K', '')));
   check('NORMAL_CARD_COUNT = 1R A/B/C cards, LV2 counted once', executor.evalMetric(state, index, 'P1', { name: 'NORMAL_CARD_COUNT', args: [] }), 2);
   for (let i = 0; i < INITIAL_COLOR_DICE + 1; i++) player.dice.push(createDie(`c-${i}`, 'COLOR'));
   check('EXTRA_D_COUNT = additional color dice only (cards not added)', executor.evalMetric(state, index, 'P1', { name: 'EXTRA_D_COUNT', args: [] }), 1);

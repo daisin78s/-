@@ -200,15 +200,15 @@
       "ID": "M403",
       "NAME": "晩餐会",
       "DICE": ">=2",
-      "COST": "10K",
+      "COST": "12K",
       "VP": "",
       "ONCE": "",
       "TAP": "",
-      "PASSIVE": "VP_MODIFIER_FINAL(PER(K,1),10)",
+      "PASSIVE": "VP_MODIFIER_FINAL(PER(K,1),12)",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": "ゲーム終了時持っている〇につき1VP\n（MAX10VP)"
+      "INST": "ゲーム終了時持っている〇につき1VP\n（MAX12VP)"
     },
     {
       "ID": "M404",

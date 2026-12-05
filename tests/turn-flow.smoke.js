@@ -497,7 +497,8 @@ function giveM403(s, playerId) {
   p1.resources.C = 10; // most plentiful of A/B/C -- planFeeConversion prefers this first
   p1.resources.Z = 5;
   turnFlow.endRound(s, index);
-  check('M403 owner auto-converts up to K=10 (MAX10VP, 2026-11-23), preferring the most-plentiful ABC first (C)', [p1.resources.K, p1.resources.C], [10, 3]);
+  { const cap = Number(/,(\d+)\)$/.exec(require('../src/data-loader').getCardRow(index, 'M403').PASSIVE)[1]);
+  check('M403 owner auto-converts up to K=晩餐会 MAX (read from data), preferring the most-plentiful ABC first (C)', [p1.resources.K, p1.resources.C], [cap, 10 - (cap - 3)]); }
   check('...leaving A/B/Z untouched once C alone covered the shortfall', [p1.resources.A, p1.resources.B, p1.resources.Z], [2, 1, 5]);
 }
 {
