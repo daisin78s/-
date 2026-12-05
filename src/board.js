@@ -538,7 +538,8 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
       // its own life-story entry too. mapId (not a card faceId) identifies it -- DONATE is the only
       // lifeStoryLog type keyed by map rather than card, see renderLifeStory's own doc for how it's told
       // apart from ACQUIRE/LEVELUP.
-      player.lifeStoryLog.push({ round: state.round, type: 'DONATE', faceId: mapId });
+      // vp: この施しで得たVP(人生の行の後ろに「（1VP）」と出す、2026-12-05)。
+      player.lifeStoryLog.push({ round: state.round, type: 'DONATE', faceId: mapId, vp: vpGained });
     }
   }
 

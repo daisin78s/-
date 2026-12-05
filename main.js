@@ -12652,6 +12652,28 @@ function lifeStoryPhrase(entry) {
 
 /** The QST section of playerId's life story -- one line per revealed QST card they placed 1st-4th on,
  * "ローマで{rank}番目に{action}". Order follows Object.keys(state.quests) (reveal order), not rank. */
+/** 人生の行の後ろのVP「（5VP）」 (2026-12-05, per user「テルマエの建築に尽力し（5VP）のようにだしたい」→「VPのある行全部」「レベルアップも」)。
+ * 0以下なら何も付けない。 */
+function lifeStoryVpSuffix(vp) {
+  return vp > 0 ? `（${vp}VP）` : '';
+}
+
+/** 人生の1行(lifeStoryLogの1件)で得たVP。カードはその面の印刷のVP(レベルアップはLV2の面のVP)に、ゲーム終了時に数える点
+ * (晩餐会・宝物庫など、今もその面のカードだけ)を足す。施しはその時に得たVP(entry.vp、2026-12-05より前の記録には無い)。 */
+function lifeStoryEntryVp(state, playerId, entry) {
+  if (entry.type === 'DONATE') return entry.vp || 0;
+  let row;
+  try { row = dataLoaderMod.getCardRow(INDEX, entry.faceId); } catch (e) { return 0; }
+  let vp = typeof row.VP === 'number' ? row.VP : 0;
+  const player = state.players.find((p) => p.id === playerId);
+  const stillThisFace = player && player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === entry.faceId);
+  if (stillThisFace) {
+    vp += executorMod.collectFinalOnlyVpModifiers(state, INDEX, playerId, true)
+      - executorMod.collectFinalOnlyVpModifiers(state, INDEX, playerId, true, new Set([entry.faceId]));
+  }
+  return vp;
+}
+
 function buildLifeStoryQstLines(state, playerId) {
   const lines = [];
   for (const questFaceId of Object.keys(state.quests)) {
@@ -12667,7 +12689,9 @@ function buildLifeStoryQstLines(state, playerId) {
       continue;
     }
     const phrase = QST_METRIC_PHRASE_BY_GOAL[row.GOAL];
-    if (phrase) lines.push(`${rankPrefix}${phrase}`);
+    // クエストで得たVP(その順位の報酬、裏切ならもらえないので0)も「（6VP）」のように付ける (2026-12-05)。
+    const questVp = qstMod.forfeitsQuestRewards(state, playerId) ? 0 : questRewardVpAmount(row[`REWARD${entry.rank}`]);
+    if (phrase) lines.push(`${rankPrefix}${phrase}${lifeStoryVpSuffix(questVp)}`);
   }
   return lines;
 }
@@ -12829,7 +12853,7 @@ function fillLifeStoryContent(state, player, rankedEntries) {
   const byRound = { 1: [], 2: [], 3: [], 4: [] };
   for (const entry of player.lifeStoryLog) {
     const phrase = lifeStoryPhrase(entry);
-    if (phrase && byRound[entry.round]) byRound[entry.round].push(phrase);
+    if (phrase && byRound[entry.round]) byRound[entry.round].push(phrase + lifeStoryVpSuffix(lifeStoryEntryVp(state, player.id, entry)));
   }
   for (const round of [1, 2, 3, 4]) {
     if (byRound[round].length === 0) continue;
