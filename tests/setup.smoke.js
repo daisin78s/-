@@ -305,17 +305,17 @@ function forceB005ALocation(state, location) {
 }
 {
   // 食料長官(JOB008)は同時に得たVPを合計してから半分(切り上げ) (2026-11-21, per user「QAのとおりに」): 怠惰(CON005B 3VP) +
-  // R010(1VP,3K) は合計4VP -> 〇2 (1回ずつ計算した〇2+〇1=〇3ではない)。
+  // R007(1VP,3K、2026-12-05の並び替えでR010→R007) は合計4VP -> 〇2 (1回ずつ計算した〇2+〇1=〇3ではない)。
   const state = createEmptyGameState('chef-initial-batch');
   setup.createPlayers(state, ['Alice', 'Bob', 'Carol', 'Dan']);
   setup.dealConCards(state, { P1: 'CON005' });
-  setup.grantResourceCards(state, index, 'P1', ['R010', 'R013']);
+  setup.grantResourceCards(state, index, 'P1', ['R007', 'R010']);
   setup.dealJobPool(state, index, ['JOB008']);
   setup.chooseJob(state, index, 'P1', 'JOB008');
   setup.chooseConFace(state, index, 'P1', 'B');
   setup.receiveInitialResources(state, index, 'P1');
   const r = state.players[0].resources;
-  check('食料長官: 怠惰3VP + R010 1VP (初期資源) -> VP4, K = R010の3 + 〇2', { VP: r.VP, K: r.K }, { VP: 4, K: 5 });
+  check('食料長官: 怠惰3VP + R007 1VP (初期資源) -> VP4, K = R007の3 + 〇2', { VP: r.VP, K: r.K }, { VP: 4, K: 5 });
 }
 {
   const state = createEmptyGameState('debug-setup-resource');
