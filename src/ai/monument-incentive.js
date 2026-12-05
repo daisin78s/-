@@ -303,8 +303,25 @@ const FARM_ROW_NAME = '農園または小麦畑の支配で13Kいじょうため
 const FARM_FACE_IDS = ['A005A', 'A005B', 'A004A', 'A004B'];
 const FARM_K_THRESHOLD = 14;
 
+/** 目を足す数(bonus/delta)はカードのTAP(SELF+n)から読む (2026-12-05, per user「宮廷人 かえました」-- +5→+4。今までは
+ * ここに数字を書いていたので、カードを変えるたびに直す必要があった)。読めない時は書いてある数のまま。 */
+const syncedIndexes = new WeakSet();
+function syncDeltasFromData(index) {
+  if (!index || typeof index !== 'object' || syncedIndexes.has(index)) return;
+  syncedIndexes.add(index);
+  const deltaOf = (faceId) => {
+    try {
+      const m = /SELF\+(\d+)/.exec(String(getCardRow(index, faceId).TAP || ''));
+      return m ? Number(m[1]) : null;
+    } catch (e) { return null; }
+  };
+  for (const row of SINGLE_DIE_ROWS) { const d = deltaOf(row.ownedFaceId); if (d !== null) row.bonus = d; }
+  for (const ability of DELTA_ABILITIES) { const d = deltaOf(ability.faceId); if (d !== null) ability.delta = d; }
+}
+
 /** @returns {number} the total 評価値_戦略 incentive bonus for playerId in state, at state's current round. */
 function monumentIncentiveScore(state, index, playerId, table) {
+  syncDeltasFromData(index);
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return 0;
   const round = state.round || 1;

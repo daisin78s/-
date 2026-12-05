@@ -605,7 +605,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
   const row = getCardRow(index, 'JOB010'); // TAP=ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(...) (2026-08-25: was +2/+1, 2026-09-01: +3, 2026-10-10: +4, 2026-10-29: +6, 2026-11-01: +5)
   const result = executor.runProgram(state, index, { playerId: 'P1', chosenCardPhysicalId: target }, row.TAP);
   check('MONUMENT_CHANGE_DIE_VALUE targeting a card succeeds with no chosenValue/chosenDelta needed (delta is fixed)', result.success, true);
-  check('...buildValueOverride is 1+5=6', state.cards[target].buildValueOverride, 6);
+  check('...buildValueOverride is 1+n (TAP SELF+n, read from data)', state.cards[target].buildValueOverride, 1 + Number(/SELF\+(\d+)/.exec(getCardRow(index, 'JOB010').TAP)[1]));
 }
 {
   // Ineligible targets: not owned by this player, or owned but not a "fixed BUILD value" card at all
@@ -1079,7 +1079,7 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   player.dice.push(die);
   const result = executor.runProgram(state, index, { playerId: 'P1', chosenDieId: die.id }, row.TAP);
   check('JOB007\'s TAP (ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(A/B/C,THIS_TURN)) succeeds and grants BZ', { success: result.success, BZ: player.resources.BZ }, { success: true, BZ: 1 });
-  check('...and changes the chosen die by +5 (4 -> 9)', die.value, 9);
+  check('...and changes the chosen die by +n (TAP SELF+n, read from data)', die.value, 4 + Number(/SELF\+(\d+)/.exec(getCardRow(index, 'JOB010').TAP)[1]));
   check('...and blocks A,B,C for this player this turn', player.blockedBuildCategoriesThisTurn, ['A', 'B', 'C']);
 }
 {

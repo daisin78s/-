@@ -825,11 +825,11 @@ index.raw.QST = [
   const state = freshState(3);
   giveCard(state, 'JOB010', 'P1');
   const d1 = createDie('d1', 'COLOR');
-  d1.value = 2; // 2026-11-01: 宮廷人 +6 -> +5, so 2+5=7 is now the qualifying die
+  d1.value = 7 - Number(/SELF\+(\d+)/.exec(require('../src/data-loader').getCardRow(index, 'JOB010').TAP)[1]); // 宮廷人の+n はデータから読む(2026-12-05: +5→+4)。die+n=7(施療院)になる目
   state.players[0].dice.push(d1);
   const plainScore = evaluator.score(state, 'P1');
   check('plain Evaluator ignores 評価値_戦略 entirely (control)', plainScore, evaluator.score(state, 'P1'));
-  check('monumentIncentiveAware credits 宮廷人+1施療院 (round3=200) with a qualifying die=2', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 200);
+  check('monumentIncentiveAware credits 宮廷人+1施療院 (round3=200) with a qualifying die (7 - 宮廷人のn)', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 200);
 }
 {
   // Same setup, but die=1 -- 1+5=6, doesn't reach 施療院's >=7 -- no credit.
@@ -902,10 +902,10 @@ index.raw.QST = [
   giveCard(state, 'JOB010', 'P1');
   giveCard(state, 'B003B', 'P1');
   const d1 = createDie('d1', 'COLOR');
-  d1.value = 4;
+  d1.value = 13 - Number(/SELF\+(\d+)/.exec(require('../src/data-loader').getCardRow(index, 'JOB010').TAP)[1]) - 4; // 宮廷人(+n、データから読む)+運命の導きLV2(+4)で13(天空の塔)になる目 (2026-12-05: +5→+4で4→5)
   state.players[0].dice.push(d1);
   const plainScore = evaluator.score(state, 'P1');
-  check('monumentIncentiveAware credits 宮廷人+運命の導きLV2 combo -> 天空の塔 (die=4, +5+4=13), plus 運命の導きLV2 own single-row credits for 施療院 and 黄金宮殿 (4+4=8)', Math.round(evaluatorMonumentIncentiveAware.score(state, 'P1') - plainScore), 999 + 100 + 100);
+  check('monumentIncentiveAware credits 宮廷人+運命の導きLV2 combo -> 天空の塔 (die=13-n-4, +n+4=13), plus 運命の導きLV2 own single-row credits for 施療院・黄金宮殿・凱旋門 (die+4 = 9 (2026-12-05: 宮廷人+4でdie=5になり、凱旋門(9以上)も届く))', Math.round(evaluatorMonumentIncentiveAware.score(state, 'P1') - plainScore), 999 + 100 + 100 + 100);
 }
 {
   // Same die (=5), but only 宮廷人 owned (no second die-boosting card) -- exactly 1 die-boost source, so
