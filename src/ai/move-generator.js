@@ -164,8 +164,10 @@ function applyCookStrategy(state, player, moves) {
   const owns = (prefix) => player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId.startsWith(prefix));
   const isPlace = (m) => DIE_PLACING_MOVE_TYPES.has(m.type) && m.type !== 'PASS_DIE';
   // 1R〜3Rは孤児院(AREA010)にも行かない (2026-12-03, per user「123R孤児院にもいかない」)。
-  const avoidArea = (m) => isPlace(m) && !!m.mapId && (/^AREA00[3456]/.test(state.maps[m.mapId].currentAreaId)
-    || ((state.round || 1) <= 3 && /^AREA010/.test(state.maps[m.mapId].currentAreaId)));
+  // 4Rは置き場所の決まりを外す (2026-12-05, per user のナビのバグ報告「交渉術で街道取った方が点数高くないですか」→「1おねがい」--
+  // 4Rは最後の点を数えて選ぶので、市場でKを全部Cに換えて交渉術で街道(14C)を取る手(39VP、ナビの手は36VP)が候補に出なかった)。
+  const avoidArea = (m) => (state.round || 1) <= 3 && isPlace(m) && !!m.mapId
+    && /^AREA0(0[3456]|10)/.test(state.maps[m.mapId].currentAreaId);
   let out = moves.filter((m) => {
     const k = m.buildCandidateKey;
     if (!k) return true;
