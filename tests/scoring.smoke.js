@@ -49,7 +49,7 @@ function giveCard(state, faceCardId, ownerId) {
   // VP_PENALTY_IF_BELOW(RESOURCE(A,B,C,Z),7) instead: A/B/C/Z all 0 -> short 7 -> -7.
   giveCard(state, 'CON001A', 'P1');
 
-  const expected = 4 + a001Vp + 5 + -7;
+  const expected = getCardRow(index, 'M001').VP + a001Vp + 5 + -7;
   check('computeFinalScore sums card VP + resource VP + active VP_PENALTY_IF_BELOW', scoring.computeFinalScore(state, index, 'P1'), expected);
 }
 

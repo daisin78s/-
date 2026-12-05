@@ -200,7 +200,7 @@ function giveJob002(state, playerId) {
   const beforeK = p1.resources.K || 0;
   const result = board.resolveBuild(state, index, { playerId: 'P1' }, { type: 'BUILD_NEW', faceId: 'M001', shopKey: 'M', slotId: 'SHOP001' });
   check('Building M001 (記念碑) succeeds', result.success, true);
-  check('食料長官: building a monument grants half its printed VP (4 -> 2K)', (p1.resources.K || 0) - beforeK, 2);
+  check('食料長官: building a monument grants half its printed VP (rounded up)', (p1.resources.K || 0) - beforeK, Math.ceil(getCardRow(index, 'M001').VP / 2));
 }
 {
   // Initial-RESOURCE-card printed VP is now a LIVE grant (2026-09-23, per user request: "初期資源のVPも

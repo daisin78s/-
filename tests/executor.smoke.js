@@ -1261,11 +1261,11 @@ const EXTRA_D = { name: 'EXTRA_D_PLUS_ABC_COUNT', args: [] };
   giveCard(state, 'A004A', 'P1'); // 2A,B -> 3
   giveCard(state, 'A001B', 'P1'); // LV2 face 2A -> 2 (only the LV2 face, not LV1+LV2)
   giveCard(state, 'M003', 'P1'); // 3A,B -> 4
-  giveCard(state, 'M403', 'P1'); // 12K -> 12 (〇も含める)
+  giveCard(state, 'M403', 'P1'); // 10K -> 10 (〇も含める) (2026-12-05: 12K→10K)
   giveCard(state, 'M001', 'P1'); // no COST -> 0
   giveCard(state, 'CON001B', 'P1'); // 性格 -- never counted
-  check('COST_TOTAL = every A/B/C/M card printed COST (3+2+4+12+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 21);
-  check('COST_TOTAL(M) = monuments only, 強化モニュメント and K included (4+12+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: ['M'] }), 16);
+  check('COST_TOTAL = every A/B/C/M card printed COST (3+2+4+10+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 19);
+  check('COST_TOTAL(M) = monuments only, 強化モニュメント and K included (4+10+0)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: ['M'] }), 14);
   check('NORMAL_CARD_COUNT = 1R A/B/C cards, LV2 counted once', executor.evalMetric(state, index, 'P1', { name: 'NORMAL_CARD_COUNT', args: [] }), 2);
   for (let i = 0; i < INITIAL_COLOR_DICE + 1; i++) player.dice.push(createDie(`c-${i}`, 'COLOR'));
   check('EXTRA_D_COUNT = additional color dice only (cards not added)', executor.evalMetric(state, index, 'P1', { name: 'EXTRA_D_COUNT', args: [] }), 1);
