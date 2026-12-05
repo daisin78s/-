@@ -20985,11 +20985,21 @@ function fitMobileShopWidth() {
  * report: iPhone 16では右と下に不要な隙間、iPhone SE3では右の列が切れる -- 「A」画面いっぱいに広げる)。
  * タイルは固定幅(110px)なので、各段にzoomを掛ける(fitMobileShopWidthと同じやり方)。幅と高さの小さい方の倍率
  * に合わせるので、はみ出さずに、どちらか一方がちょうど埋まる。 */
+// エリアの外枠の高さ(倍率を掛ける前のpx、上段・下段) -- ゲーム開始時(1R)の自然な高さ。エリアは毎回同じ10枚なので固定値で持つ。
+const MOBILE_BOARD_ROW_BASE_H = [110, 139];
 function fitMobileBoard() {
   const board = document.getElementById('board');
   if (!board) return;
   const rows = [...board.querySelectorAll(':scope > .board-row')];
-  rows.forEach((row) => { row.style.zoom = ''; });
+  rows.forEach((row) => {
+    row.style.zoom = '';
+    row.style.height = '';
+    row.querySelectorAll(':scope .map-tile').forEach((tile) => {
+      tile.style.height = '';
+      tile.style.overflow = '';
+      [...tile.children].forEach((c) => { c.style.zoom = ''; c.style.flexShrink = ''; });
+    });
+  });
   if (!window.matchMedia('(max-width: 760px) and (orientation: landscape), (max-height: 500px) and (orientation: landscape)').matches) return;
   if (mobileActiveTab !== 'board' || rows.length === 0 || board.clientWidth === 0) return;
   const style = getComputedStyle(board);
@@ -21000,7 +21010,27 @@ function fitMobileBoard() {
   const rowsH = rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
   const extraH = board.getBoundingClientRect().height - rowsH; // 余白と段の間(倍率を掛けない分)
   const availH = bottom - board.getBoundingClientRect().top - extraH - 8; // 下のタブとの間を少し空ける
-  const zoom = Math.floor(Math.min(availW / needW, availH / rowsH) * 1000) / 1000;
+  // エリアの外枠は固定で動かさない (2026-12-05 Ver.1.3395, per user バグ報告「スマホ版だんだん場面が小さくなって行く」→
+  // 「エリアの外枠は固定で動かさない」)。今までは今の段の高さで倍率を決めていたので、LVアップや使用料でエリアが縦に伸びると
+  // 全部のエリアが一緒に縮んでいた。外枠の高さは1Rの高さ(MOBILE_BOARD_ROW_BASE_H)に固定し、倍率もそれで決める。
+  // 中身がはみ出すエリアだけ、そのエリアの中身を縮めて枠に収める。
+  const baseH = rows.map((row, i) => MOBILE_BOARD_ROW_BASE_H[i] || row.getBoundingClientRect().height);
+  rows.forEach((row, i) => {
+    row.style.height = `${baseH[i]}px`;
+    row.querySelectorAll(':scope .map-tile').forEach((tile) => {
+      tile.style.height = `${baseH[i]}px`;
+      tile.style.overflow = 'hidden';
+      // 中の欄は押しつぶさない(枠が固定なので、縮めないと欄同士が重なる)。はみ出す分は中身ごと縮める。
+      [...tile.children].forEach((c) => { c.style.flexShrink = '0'; });
+      let inner = 1;
+      for (let k = 0; k < 4 && tile.scrollHeight > tile.clientHeight + 1; k++) {
+        inner = Math.floor(inner * (tile.clientHeight / tile.scrollHeight) * 1000) / 1000;
+        [...tile.children].forEach((c) => { c.style.zoom = String(inner); });
+      }
+    });
+  });
+  const baseRowsH = baseH.reduce((a, b) => a + b, 0);
+  const zoom = Math.floor(Math.min(availW / needW, availH / baseRowsH) * 1000) / 1000;
   if (zoom > 0 && Math.abs(zoom - 1) > 0.01) rows.forEach((row) => { row.style.zoom = String(zoom); });
 }
 function setupMobileTabSystem() {
