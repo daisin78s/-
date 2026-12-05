@@ -9738,6 +9738,8 @@ function renderTapChoiceModal() {
       const inst = STATE.cards[physicalId];
       const cell = el('div', 'owned-card-cell owned-card-cell--tall owned-card-cell--selectable');
       cell.classList.toggle('owned-card-cell--selected', physicalId === cardPhysicalId);
+      // ナビ: 目を変えるタップをカード(交渉術など)に使う手なら、そのカードを光らせる (2026-12-05)。
+      if (navTap && navTap.chosenCardPhysicalId === physicalId) cell.classList.add('nav-highlight--pending');
       cell.appendChild(buildCardVisual(inst.currentFaceId, { showEffect: true, noInteraction: true }));
       cell.addEventListener('click', () => { pendingTapChoice.cardPhysicalId = physicalId; pendingTapChoice.dieId = null; pendingTapChoice.skip = false; render(STATE); });
       cardsEl.appendChild(cell);

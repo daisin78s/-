@@ -454,6 +454,7 @@ class MoveGenerator {
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
     moves.push(...this.#shortKConversionTaps(state, index, playerId, player, moves));
+    moves.push(...this.#dieTapOnBuildCardMoves(state, index, playerId, player));
     // ローマ市街・図書館・市場(〇を全部換えるエリア、CHANGE(K,A|B|C,ALL))に置く手は、必ず先に使用料を全部取ってから置く1つの手にする
     // (move.preCollect {mapId, mapIds}、simulator.applyInPlaceが先に全部取る。画面ではmain.jsのnavStepで1か所ずつ取る1歩)。
     // 取らずに置く手は作らない。タップしてから置く手(☆など)も同じ。下の「先に換える数」の手もこの手から作るので、取った後で換える。
@@ -740,6 +741,53 @@ class MoveGenerator {
         const move = { type: 'BARE_TAP', playerId, physicalId, preConvert };
         const clone = cloneState(state);
         if (applyInPlace(clone, index, move).success) out.push(move);
+      }
+    }
+    return out;
+  }
+
+  /** 目を変えるタップ(高等学問・基礎学問・幾何学・宮廷人など)を、ダイスではなく「目でカードを取るカード」(交渉術・土木技術・測量術、
+   * TAP=BUILD(…,n))に使ってから、そのカードでカードを取る手 (2026-12-05, per user のナビのバグ報告「ダイス目変換交渉術に使った方が
+   * いい」-- 高等学問で交渉術の目を7にすれば交渉術で帝都建設が取れて、ダイスはほかに使えるのに、AIは目を変えるタップをカードに
+   * 向ける手を1つも作っていなかった)。move.preTap {physicalId, chosenCardPhysicalId, chosenValue|chosenDelta}。
+   * そのままの交渉術などでは取れないカードだけ足す。 */
+  #dieTapOnBuildCardMoves(state, index, playerId, player) {
+    const out = [];
+    const untapped = player.ownedCardPhysicalIds.filter((id) => state.cards[id] && !state.cards[id].tapped);
+    const buildCards = untapped.filter((id) => {
+      let tap = '';
+      try { tap = String(getCardRow(index, state.cards[id].currentFaceId).TAP || ''); } catch (e) { return false; }
+      return /BUILD\([^)]*\),\s*\d+\)/.test(tap) || /BUILD\(\([^)]*\),\s*\d+\)/.test(tap);
+    });
+    if (buildCards.length === 0) return out;
+    const works = (st, m) => applyInPlace(cloneState(st), index, m).success;
+    for (const dieCard of untapped) {
+      const kind = bareTapKind(index, state.cards[dieCard].currentFaceId);
+      if (!kind) continue;
+      let options;
+      if (kind.kind === 'SET_DIE_VALUE') options = [...new Set(kind.choices || [])].map((v) => ({ chosenValue: v }));
+      else if (kind.kind === 'CHANGE_DIE_VALUE') options = [...new Set(kind.choices || [])].map((v) => ({ chosenDelta: v }));
+      else if (kind.kind === 'MONUMENT_CHANGE_DIE_VALUE') options = [{}];
+      else continue;
+      for (const buildCard of buildCards) {
+        if (buildCard === dieCard) continue;
+        for (const opt of options) {
+          const preTap = { physicalId: dieCard, chosenCardPhysicalId: buildCard, ...opt };
+          const tapped = cloneState(state);
+          const ctx = { playerId, chosenCardPhysicalId: buildCard, ...opt };
+          if (!board.useBareTapAbility(tapped, index, ctx, dieCard).success) continue;
+          const r = board.useBareTapAbility(cloneState(tapped), index, { playerId }, buildCard);
+          if (!r.success || !r.pendingBuild) continue;
+          r.pendingBuild.candidates.forEach((candidate, buildCandidateIndex) => {
+            const plain = { type: 'BARE_TAP', playerId, physicalId: buildCard, buildCandidateIndex, buildCandidateKey: buildCandidateKey(candidate) };
+            if (!works(tapped, plain)) return;
+            // そのままの交渉術などで同じカードが取れるなら足さない(タップの無駄うち)。
+            const before = board.useBareTapAbility(cloneState(state), index, { playerId }, buildCard);
+            if (before.success && before.pendingBuild && before.pendingBuild.candidates.some((c, i) => buildCandidateKey(c) === plain.buildCandidateKey
+              && works(state, { ...plain, buildCandidateIndex: i }))) return;
+            out.push({ ...plain, preTap });
+          });
+        }
       }
     }
     return out;

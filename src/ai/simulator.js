@@ -119,6 +119,7 @@ function applyInPlace(state, index, move) {
     if (move.preTap.chosenDieId !== undefined) tapContext.chosenDieId = move.preTap.chosenDieId;
     if (move.preTap.chosenValue !== undefined) tapContext.chosenValue = move.preTap.chosenValue;
     if (move.preTap.chosenDelta !== undefined) tapContext.chosenDelta = move.preTap.chosenDelta;
+    if (move.preTap.chosenCardPhysicalId !== undefined) tapContext.chosenCardPhysicalId = move.preTap.chosenCardPhysicalId;
     const r = board.useBareTapAbility(state, index, tapContext, move.preTap.physicalId);
     if (!r.success) return { success: false, reason: 'PRE_TAP_FAILED' };
   }
@@ -206,6 +207,7 @@ function applyInPlace(state, index, move) {
       if (move.chosenDieId !== undefined) context.chosenDieId = move.chosenDieId;
       if (move.chosenValue !== undefined) context.chosenValue = move.chosenValue;
       if (move.chosenDelta !== undefined) context.chosenDelta = move.chosenDelta;
+      if (move.chosenCardPhysicalId !== undefined) context.chosenCardPhysicalId = move.chosenCardPhysicalId; // カードの目を変える(2026-12-05)
       // skipDieChange (2026-09-06, JOB007/宮廷人's own MONUMENT_CHANGE_DIE_VALUE -- see
       // executor.runMonumentChangeDieValue's own doc): lets this bare TAP commit its non-die effects
       // (ADD(BZ), BLOCK_BUILD) with no die/card targeted at all.
