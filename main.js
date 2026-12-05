@@ -12608,6 +12608,8 @@ const QST_METRIC_PHRASE_BY_GOAL = {
   'COST_TOTAL(M)': '偉大な建築に財を投じ',
   EXTRA_D_COUNT: '多くの鍛錬をし',
   NORMAL_CARD_COUNT: '勢力を築き',
+  // モニュメント枚数(Q002A) -- 文が無く人生に出ていなかった (2026-12-05, per user「人生で出てないクエストがあるのでは」→ 案「それでOK」)。
+  'CARD_COUNT(M)': '多くの建築を後世に残し',
 };
 
 /** Strips a card face's own tier suffix to its base flavor name -- "小麦畑の支配LV1"->"小麦畑" (A-tier
