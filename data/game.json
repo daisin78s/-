@@ -1171,7 +1171,7 @@
     {
       "ID": "CON004B",
       "NAME": "裏切",
-      "ONCE": "ADD(5VP,2C,wD)",
+      "ONCE": "ADD(7VP,2C,wD)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",
