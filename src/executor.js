@@ -1971,7 +1971,11 @@ function applyTurnEnd(state, index, playerId) {
       player.resources[r] -= paid;
       shortfall -= paid;
     }
-    if (shortfall > 0) player.resources.VP = (player.resources.VP || 0) - shortfall;
+    if (shortfall > 0) {
+      player.resources.VP = (player.resources.VP || 0) - shortfall;
+      // 人生の記録: 使用料を払えなかった分の-VP(ラウンドごとに「使用料を支払えず（-nVP）」、2026-12-05)。
+      if (Array.isArray(player.lifeStoryLog)) player.lifeStoryLog.push({ round: state.round, type: 'VPGAIN', faceId: 'FEE', vp: -shortfall });
+    }
     const map = state.maps[player.pendingFee.mapId];
     map.accumulatedFee += amount;
     map.accumulatedFeeResource = resource; // 回収するとその資源のまま受け取る (per user回答)

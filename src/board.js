@@ -508,7 +508,9 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // style wouldAreaActionHaveEffect already uses elsewhere in this file, rather than special-casing
   // CHANGE's own math here.
   const isOrphanageChangeVp = resolvedAreaRow.ID === 'AREA010B' || resolvedAreaRow.ID === 'AREA010C';
-  const vpBeforeAreaAction = isOrphanageChangeVp ? (player.resources.VP || 0) : null;
+  // 人生の記録はLVアップ前の孤児院(AREA010A)も (2026-12-05, 人生のVPと最終点を合わせる)。AIDATAの集計はLV1・LV2のまま。
+  const isAnyOrphanage = /^AREA010/.test(resolvedAreaRow.ID);
+  const vpBeforeAreaAction = isAnyOrphanage ? (player.resources.VP || 0) : null;
 
   executor.emitAndResolve(state, index, actionContext, 'PLACE', mapId);
   const actionResult = resolveAreaAction(state, index, actionContext, resolvedAreaRow, buildValue);
@@ -528,7 +530,9 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
 
   if (vpBeforeAreaAction !== null && actionResult.success) {
     const vpGained = (player.resources.VP || 0) - vpBeforeAreaAction;
-    if (vpGained > 0) {
+    if (vpGained > 0 && !isOrphanageChangeVp) {
+      player.lifeStoryLog.push({ round: state.round, type: 'DONATE', faceId: mapId, vp: vpGained });
+    } else if (vpGained > 0) {
       player.orphanageVpGained += vpGained;
       // AIDATAの集計用だけ (2026-12-02, per user「孤児院も パンとサーカスと同じ」「LV2は LV2のみ」): エリアの段階
       // (AREA010B=LV1 / AREA010C=LV2)ごとにも足す。
@@ -1303,7 +1307,13 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   if (hereticRow) chargeHereticFee(state, actionContext, mapId, hereticRow); // 異端者 (placeDiceと同じ)
 
   executor.emitAndResolve(state, index, actionContext, 'PLACE', mapId);
+  // 人生の記録: ☆ダイス(道化師)で孤児院に置いた時の施しも (2026-12-05, 人生のVPと最終点を合わせる -- placeDiceだけ記録していた)。
+  const vpBeforeWildcardAction = /^AREA010/.test(resolvedAreaRow.ID) ? (player.resources.VP || 0) : null;
   const actionResult = resolveAreaAction(state, index, actionContext, resolvedAreaRow, abcBuildValue, monumentBuildValue);
+  if (vpBeforeWildcardAction !== null && actionResult.success) {
+    const vpGained = (player.resources.VP || 0) - vpBeforeWildcardAction;
+    if (vpGained > 0 && Array.isArray(player.lifeStoryLog)) player.lifeStoryLog.push({ round: state.round, type: 'DONATE', faceId: mapId, vp: vpGained });
+  }
 
   // 2026-09-06, per user request -- same removal as placeDice's own matching rollback above: an
   // otherwise-unpayable fee no longer refuses the placement itself, since executor.canEndTurn's USAGE_FEE
@@ -1804,6 +1814,8 @@ function grantLandlordBonusIfEarned(state, index, context, mapId, ownColorDiceAl
   executor.grantResourceAndEmitGet(state, index, context, 'K', 1);
   if (ownColorDiceAlreadyThere > 0) executor.grantResourceAndEmitGet(state, index, context, 'VP', ownColorDiceAlreadyThere);
   const player = state.players.find((p) => p.id === context.playerId);
+  // 人生の記録: 地主のVP(ラウンドごとに「領民に慕われ（nVP）」、2026-12-05)。
+  if (ownColorDiceAlreadyThere > 0 && Array.isArray(player.lifeStoryLog)) player.lifeStoryLog.push({ round: state.round, type: 'VPGAIN', faceId: player.jobCardId, vp: ownColorDiceAlreadyThere });
   executor.notifyActivation(state, context.playerId, player.jobCardId, player.jobCardId, 'PASSIVE');
 }
 

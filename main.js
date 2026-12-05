@@ -12628,7 +12628,7 @@ function lifeStoryBaseName(faceId) {
  * growing -- see this file's own top-of-section comment). Returns null for a combination with no agreed
  * phrase yet, so the caller skips the line instead of showing a blank one. */
 // 使うたびにVPが入るカードの、ラウンドごとのまとめの文 (2026-12-05, per user「A」: そのラウンドに得たVPの合計を1行で)。
-const LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL = { C301: '皇女の願いをかなえ', B301: 'パンとサーカスで民を楽しませ' };
+const LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL = { C301: '皇女の願いをかなえ', B301: 'パンとサーカスで民を楽しませ', JOB009: '領民に慕われ', FEE: '使用料を支払えず' };
 
 function lifeStoryPhrase(entry) {
   if (entry.type === 'VPGAIN') return null; // ラウンドごとにまとめて出す(renderLifeStoryOverlay)
@@ -12934,7 +12934,7 @@ function fillLifeStoryContent(state, player, rankedEntries) {
   // そのラウンドに皇女・パンとサーカスで得たVPの合計を、ラウンドの最後に1行ずつ (2026-12-05, per user「A」)。
   for (const round of [1, 2, 3, 4]) {
     for (const [physical, vp] of Object.entries(vpGainByRound[round])) {
-      if (vp > 0) byRound[round].push(`${LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL[physical]}${lifeStoryVpSuffix(vp)}`);
+      if (vp !== 0) byRound[round].push(`${LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL[physical]}${vp > 0 ? lifeStoryVpSuffix(vp) : `（${vp}VP）`}`);
     }
   }
   for (const round of [1, 2, 3, 4]) {
