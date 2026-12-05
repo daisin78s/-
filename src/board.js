@@ -1488,7 +1488,14 @@ function useBareTapAbility(state, index, context, physicalId) {
   // itself until the fee is actually payable.
   const row = getCardRow(index, inst.currentFaceId);
   const tapContext = { ...context, sourcePhysicalId: physicalId };
+  const tapPlayer = state.players.find((p) => p.id === context.playerId);
+  const vpBeforeTap = tapPlayer ? (tapPlayer.resources.VP || 0) : 0;
   const result = resolveProgramOrBuild(state, index, tapContext, row.TAP, Infinity, Infinity, inst.buildValueOverride);
+  // 人生の記録: タップで得たVP(皇女など)を、ラウンドごとにまとめて「皇女の願いをかなえ（3VP）」と出す (2026-12-05, per user「A」)。
+  if (result.success && !result.pendingBuild && tapPlayer && Array.isArray(tapPlayer.lifeStoryLog)) {
+    const gained = (tapPlayer.resources.VP || 0) - vpBeforeTap;
+    if (gained > 0) tapPlayer.lifeStoryLog.push({ round: state.round, type: 'VPGAIN', faceId: inst.currentFaceId, vp: gained });
+  }
   if (result.pendingBuild) {
     // Not tapped yet -- and no activation notified yet either (see executor.notifyActivation's own
     // doc) -- a bare TAP=BUILD(...) ability (e.g. B005A) only actually commits once a candidate is

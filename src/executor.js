@@ -2046,6 +2046,8 @@ function applyTurnEnd(state, index, playerId) {
     if (vpFromAnyPay > 0) {
       player.reportVpGained = player.reportVpGained || {};
       player.reportVpGained[row.ID] = (player.reportVpGained[row.ID] || 0) + vpFromAnyPay;
+      // 人生の記録: パンとサーカスで得たVPを、ラウンドごとにまとめて出す (2026-12-05, per user「A」)。
+      if (Array.isArray(player.lifeStoryLog)) player.lifeStoryLog.push({ round: state.round, type: 'VPGAIN', faceId: row.ID, vp: vpFromAnyPay });
     }
   }
   for (const cmd of deferredLimitCmds) {

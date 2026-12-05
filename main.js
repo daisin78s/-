@@ -12625,7 +12625,11 @@ function lifeStoryBaseName(faceId) {
 /** One lifeStoryLog entry -> its narrative phrase, per the user-authored verb table (2026-10-19, still
  * growing -- see this file's own top-of-section comment). Returns null for a combination with no agreed
  * phrase yet, so the caller skips the line instead of showing a blank one. */
+// 使うたびにVPが入るカードの、ラウンドごとのまとめの文 (2026-12-05, per user「A」: そのラウンドに得たVPの合計を1行で)。
+const LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL = { C301: '皇女の願いをかなえ', B301: 'パンとサーカスで民を楽しませ' };
+
 function lifeStoryPhrase(entry) {
+  if (entry.type === 'VPGAIN') return null; // ラウンドごとにまとめて出す(renderLifeStoryOverlay)
   if (entry.type === 'DONATE') return '民に食料を施し';
   const name = lifeStoryBaseName(entry.faceId);
   const sheet = entry.faceId[0];
@@ -12851,9 +12855,23 @@ function fillLifeStoryContent(state, player, rankedEntries) {
   const title = lifeStoryTitleForFinalVp(finalScore);
   if (title) body.appendChild(el('div', 'life-story-honorific', `称号：${title}`));
   const byRound = { 1: [], 2: [], 3: [], 4: [] };
+  const vpGainByRound = { 1: {}, 2: {}, 3: {}, 4: {} };
   for (const entry of player.lifeStoryLog) {
+    if (entry.type === 'VPGAIN') {
+      const physical = entry.faceId.replace(/[AB]$/, '');
+      if (vpGainByRound[entry.round] && LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL[physical]) {
+        vpGainByRound[entry.round][physical] = (vpGainByRound[entry.round][physical] || 0) + (entry.vp || 0);
+      }
+      continue;
+    }
     const phrase = lifeStoryPhrase(entry);
     if (phrase && byRound[entry.round]) byRound[entry.round].push(phrase + lifeStoryVpSuffix(lifeStoryEntryVp(state, player.id, entry)));
+  }
+  // そのラウンドに皇女・パンとサーカスで得たVPの合計を、ラウンドの最後に1行ずつ (2026-12-05, per user「A」)。
+  for (const round of [1, 2, 3, 4]) {
+    for (const [physical, vp] of Object.entries(vpGainByRound[round])) {
+      if (vp > 0) byRound[round].push(`${LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL[physical]}${lifeStoryVpSuffix(vp)}`);
+    }
   }
   for (const round of [1, 2, 3, 4]) {
     if (byRound[round].length === 0) continue;
