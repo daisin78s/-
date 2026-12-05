@@ -10059,7 +10059,9 @@ function renderPlayers(state, next) {
       // 手(配置/グループ配置/パス)なら光らせる。navSuggestedMove自体はupdateNavSuggestionIfNeededが
       // actingHumanPlayerIdの持ち主(=操作中の本人)に対してしか計算しないので、playerIdの一致確認は
       // 実質常に真だが、aiPreHighlightMove側の慣習に合わせて明示的にチェックしておく。
-      if (navSuggestedMove && navSuggestedMove.playerId === player.id
+      // スマホ版は資源置き場のダイスは光らせず、エリア画面の手元のダイス(renderMobileOwnDiceRow)を光らせる
+      // (2026-12-05 Ver.1.3393, per user「資源置き場のダイスは光らせない その代わりエリアのダイスを光らせる」)。
+      if (!isMobileLayout() && navSuggestedMove && navSuggestedMove.playerId === player.id
         && ((navSuggestedMove.dieId === die.id)
           || (navSuggestedMove.dieIds && navSuggestedMove.dieIds.includes(die.id)))) {
         dieNode.classList.add('nav-highlight--pending');
@@ -10233,6 +10235,13 @@ function renderMobileOwnDiceRow(state, next) {
     if (die.passed) dieNode.classList.add('die--passed');
     if (aiView && aiPreHighlightMove && aiPreHighlightMove.playerId === player.id && aiPreHighlightMove.dieId === die.id) {
       dieNode.classList.add('change-highlight--pending');
+    }
+    // ナビの手のダイスを光らせる(スマホ版はここだけ、renderPlayers側は光らせない)(2026-12-05 Ver.1.3393, per user
+    // バグ報告「スマホ版自分のダイスが光らない」→「資源置き場のダイスは光らせない その代わりエリアのダイスを光らせる」)。
+    if (!aiView && navSuggestedMove && navSuggestedMove.playerId === player.id
+      && ((navSuggestedMove.dieId === die.id)
+        || (navSuggestedMove.dieIds && navSuggestedMove.dieIds.includes(die.id)))) {
+      dieNode.classList.add('nav-highlight--pending');
     }
     if (player.id === canPlaceDiceFor && !turnActionTaken && !die.passed) {
       dieNode.classList.add('die--selectable');
