@@ -487,7 +487,8 @@ class MoveGenerator {
     // 料理人+小麦畑か農園の支配がそろった時から特化戦略 (2026-12-03, per user「料理人+エリアが成立した時にかわる」)。
     // 4Rは料理人の作戦の決まりを全部外す (2026-12-05, per user のナビのバグ報告「交渉術で農園取った方が点数高くないですか」→「はい」
     // -- 「小麦畑と農園の支配の両方は取らない」で、交渉術で農園の支配を取ってクエストで+2VPの手が消えていた。4Rは最後の点を数えて選ぶ)。
-    if (cookStrategyOn(this.policy) && (state.round || 1) <= 3 && cookStrategyActive(state, player)) moves = applyCookStrategy(state, player, moves);
+    // 3Rも外す (2026-12-05, per user「3Rも外して」)。決まりを使うのは1R・2Rだけ。
+    if (cookStrategyOn(this.policy) && (state.round || 1) <= 2 && cookStrategyActive(state, player)) moves = applyCookStrategy(state, player, moves);
     // 料理人でまだ小麦畑・農園の支配を持っていない1Rは、取れる手があれば必ず取る(置く手・タップで取る手のうち、取る手だけ残す)
     // (2026-12-03, per user「1R 1T 小麦畑か農園をとる」→「1Tに取れるときしか料理人にならないのに」-- 取れるのに金貸しを先に取った試合があった)。
     else if (cookStrategyOn(this.policy) && player.jobCardId === 'JOB011' && (state.round || 1) === 1) {
