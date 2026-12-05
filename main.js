@@ -12678,6 +12678,62 @@ function lifeStoryEntryVp(state, playerId, entry) {
   return vp;
 }
 
+/** 初期資源カード(R…)の印刷のVPの合計。 */
+function lifeStoryInitialResourceVp(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  let vp = 0;
+  for (const physicalId of player.ownedCardPhysicalIds) {
+    if (!/^R/.test(physicalId)) continue;
+    const card = state.cards[physicalId];
+    try {
+      const row = dataLoaderMod.getCardRow(INDEX, card ? card.currentFaceId : physicalId);
+      if (typeof row.VP === 'number') vp += row.VP;
+    } catch (e) { /* ignore */ }
+  }
+  return vp;
+}
+
+// 性格の文 (2026-12-05, per user「性格はいいね」→ 案の表「これでいい」+「裏切は 最後に裏切られ（-12VP）などはどう」)。
+// 最初にもらうVP(ONCEのADD(nVP))と、ゲーム中(心配・憤怒)・ゲーム終了時(強欲・几帳面・虚栄・嫉妬)の増減を合わせた実際の点。
+const LIFE_STORY_CON_PHRASE = {
+  CON001A: '強欲がたたり',
+  CON002A: '几帳面さが災いし',
+  CON003A: '見栄を張りきれず',
+  CON004A: '嫉妬に身を焦がし',
+  CON005A: '怒りに我を忘れ',
+  CON006A: '心配に眠れぬ夜を過ごし',
+  CON001B: '色欲に溺れつつも',
+  CON004B: '仲間を欺き',
+  CON005B: '怠惰に暮らしながらも',
+};
+const BETRAYAL_CON_FACE_ID = 'CON004B';
+
+function buildLifeStoryConLines(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || !player.conPhysicalId || !player.conFace) return [];
+  const conFaceId = `${player.conPhysicalId}${player.conFace}`;
+  const phrase = LIFE_STORY_CON_PHRASE[conFaceId];
+  const lines = [];
+  if (phrase) {
+    let row = null;
+    try { row = dataLoaderMod.getCardRow(INDEX, conFaceId); } catch (e) { row = null; }
+    const onceVp = row ? questRewardVpAmount(row.ONCE) : 0;
+    const vp = onceVp + conPenaltyForPlayer(state, playerId) + (player.liveConVpPenalty || 0);
+    if (vp !== 0) lines.push(`${phrase}${vp > 0 ? lifeStoryVpSuffix(vp) : `（${vp}VP）`}`);
+  }
+  // 裏切: もらえなかったクエストのVP(順位どおりならもらえた分)を「最後に裏切られ（-12VP）」と出す。
+  if (conFaceId === BETRAYAL_CON_FACE_ID) {
+    let lost = 0;
+    for (const questFaceId of Object.keys(state.quests || {})) {
+      const qrow = dataLoaderMod.getQstRow(INDEX, questFaceId);
+      const entry = qstMod.rankPlayersForQuest(state, INDEX, questFaceId).find((r) => r.playerId === playerId);
+      if (entry) lost += questRewardVpAmount(qrow[`REWARD${entry.rank}`]);
+    }
+    if (lost > 0) lines.push(`最後に裏切られ（-${lost}VP）`);
+  }
+  return lines;
+}
+
 function buildLifeStoryQstLines(state, playerId) {
   const lines = [];
   for (const questFaceId of Object.keys(state.quests)) {
@@ -12854,6 +12910,12 @@ function fillLifeStoryContent(state, player, rankedEntries) {
   // under the modal title, ahead of the round-by-round narrative.
   const title = lifeStoryTitleForFinalVp(finalScore);
   if (title) body.appendChild(el('div', 'life-story-honorific', `称号：${title}`));
+  // 生い立ち: 初期資源カードのVPの合計を1行で (2026-12-05, per user「複数取るとおかしくなる」→ 1行にまとめる案「これでいい」)。
+  const birthVp = lifeStoryInitialResourceVp(state, player.id);
+  if (birthVp > 0) {
+    body.appendChild(el('div', 'life-story-stage', '生い立ち'));
+    body.appendChild(elConJob('div', 'life-story-line', `恵まれた生まれで${lifeStoryVpSuffix(birthVp)}`));
+  }
   const byRound = { 1: [], 2: [], 3: [], 4: [] };
   const vpGainByRound = { 1: {}, 2: {}, 3: {}, 4: {} };
   for (const entry of player.lifeStoryLog) {
@@ -12882,6 +12944,11 @@ function fillLifeStoryContent(state, player, rankedEntries) {
   if (qstLines.length > 0) {
     body.appendChild(el('div', 'life-story-stage', 'そして、ローマの歴史に名を残した'));
     for (const line of qstLines) body.appendChild(elConJob('div', 'life-story-line', line));
+  }
+  const conLines = buildLifeStoryConLines(state, player.id);
+  if (conLines.length > 0) {
+    body.appendChild(el('div', 'life-story-stage', 'その性格は'));
+    for (const line of conLines) body.appendChild(elConJob('div', 'life-story-line', line));
   }
   // 称号ベースの締めの1文 (2026-10-19, per user request): QSTの後、最後に表示。
   const closingLine = title && LIFE_STORY_CLOSING_LINE_BY_TITLE[title]
