@@ -453,6 +453,7 @@ class MoveGenerator {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
+    moves.push(...this.#shortKConversionTaps(state, index, playerId, player, moves));
     // ローマ市街・図書館・市場(〇を全部換えるエリア、CHANGE(K,A|B|C,ALL))に置く手は、必ず先に使用料を全部取ってから置く1つの手にする
     // (move.preCollect {mapId, mapIds}、simulator.applyInPlaceが先に全部取る。画面ではmain.jsのnavStepで1か所ずつ取る1歩)。
     // 取らずに置く手は作らない。タップしてから置く手(☆など)も同じ。下の「先に換える数」の手もこの手から作るので、取った後で換える。
@@ -484,7 +485,9 @@ class MoveGenerator {
       moves = moves.filter((m) => !(DIE_PLACING_MOVE_TYPES.has(m.type) && m.type !== 'PASS_DIE' && m.mapId === TRAINING_GROUND_MAP_ID));
     }
     // 料理人+小麦畑か農園の支配がそろった時から特化戦略 (2026-12-03, per user「料理人+エリアが成立した時にかわる」)。
-    if (cookStrategyOn(this.policy) && cookStrategyActive(state, player)) moves = applyCookStrategy(state, player, moves);
+    // 4Rは料理人の作戦の決まりを全部外す (2026-12-05, per user のナビのバグ報告「交渉術で農園取った方が点数高くないですか」→「はい」
+    // -- 「小麦畑と農園の支配の両方は取らない」で、交渉術で農園の支配を取ってクエストで+2VPの手が消えていた。4Rは最後の点を数えて選ぶ)。
+    if (cookStrategyOn(this.policy) && (state.round || 1) <= 3 && cookStrategyActive(state, player)) moves = applyCookStrategy(state, player, moves);
     // 料理人でまだ小麦畑・農園の支配を持っていない1Rは、取れる手があれば必ず取る(置く手・タップで取る手のうち、取る手だけ残す)
     // (2026-12-03, per user「1R 1T 小麦畑か農園をとる」→「1Tに取れるときしか料理人にならないのに」-- 取れるのに金貸しを先に取った試合があった)。
     else if (cookStrategyOn(this.policy) && player.jobCardId === 'JOB011' && (state.round || 1) === 1) {
@@ -683,6 +686,50 @@ class MoveGenerator {
         }
       }
       out.push(best);
+    }
+    return out;
+  }
+
+  /** 〇が足りなくてまだ使えない「〇をZに換えるタップ」(料理人CHANGE(3K,2Z)など)を、足りない分をA・B・C・Zから〇に換えてから
+   * タップする手にする(move.preConvert) (2026-12-05, per user のナビのバグ報告「交渉術で農園取った方が点数高くないですか」→
+   * 「Z→K → 料理人…で下がらないので 43VP」→「はい」)。今までは〇が足りないとタップの手そのものが無く(下の#withPreConvertedTapsは
+   * 足りている時の手にしか付かない)、ダイスを置いた後の最後の手番で「Z→Kして料理人」が候補に出なかった。
+   * 色(A・B・Cの多い順)から足す形と、Zから足す形の2つを出す(どちらが良いかは点で比べる)。 */
+  #shortKConversionTaps(state, index, playerId, player, moves) {
+    const out = [];
+    const K = player.resources.K || 0;
+    for (const physicalId of player.ownedCardPhysicalIds) {
+      const card = state.cards[physicalId];
+      if (!card || card.tapped) continue;
+      if (moves.some((m) => m.type === 'BARE_TAP' && m.physicalId === physicalId)) continue;
+      let row;
+      try { row = getCardRow(index, card.currentFaceId); } catch (e) { continue; }
+      const t = /^CHANGE\((\d*)K,\d*Z(?:,(\d+))?\)$/.exec(String(row.TAP || '').trim());
+      if (!t) continue;
+      const need = (t[1] ? Number(t[1]) : 1) * (t[2] ? Number(t[2]) : 1);
+      const shortfall = need - K;
+      if (shortfall <= 0) continue;
+      const res = player.resources;
+      const colored = ['A', 'B', 'C'].filter((r) => (res[r] || 0) > 0).sort((a, b) => (res[b] || 0) - (res[a] || 0));
+      const plans = [];
+      const fromList = (list) => {
+        const plan = {};
+        let left = shortfall;
+        for (const r of list) {
+          const take = Math.min(left, res[r] || 0);
+          if (take > 0) { plan[r] = take; left -= take; }
+          if (left === 0) break;
+        }
+        return left === 0 ? plan : null;
+      };
+      for (const plan of [fromList([...colored, 'Z']), fromList(['Z', ...colored])]) {
+        if (plan && !plans.some((p) => JSON.stringify(p) === JSON.stringify(plan))) plans.push(plan);
+      }
+      for (const preConvert of plans) {
+        const move = { type: 'BARE_TAP', playerId, physicalId, preConvert };
+        const clone = cloneState(state);
+        if (applyInPlace(clone, index, move).success) out.push(move);
+      }
     }
     return out;
   }
