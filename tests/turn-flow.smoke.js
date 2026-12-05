@@ -494,11 +494,11 @@ function giveM403(s, playerId) {
   p1.resources.K = 3;
   p1.resources.A = 2;
   p1.resources.B = 1;
-  p1.resources.C = 10; // most plentiful of A/B/C -- planFeeConversion prefers this first
+  const cap = Number(/,(\d+)\)$/.exec(require('../src/data-loader').getCardRow(index, 'M403').PASSIVE)[1]); // 晩餐会のMAX(データから読む)
+  p1.resources.C = cap; // most plentiful of A/B/C -- planFeeConversion prefers this first (Cだけで足りる数にしておく)
   p1.resources.Z = 5;
   turnFlow.endRound(s, index);
-  { const cap = Number(/,(\d+)\)$/.exec(require('../src/data-loader').getCardRow(index, 'M403').PASSIVE)[1]);
-  check('M403 owner auto-converts up to K=晩餐会 MAX (read from data), preferring the most-plentiful ABC first (C)', [p1.resources.K, p1.resources.C], [cap, 10 - (cap - 3)]); }
+  check('M403 owner auto-converts up to K=晩餐会 MAX (read from data), preferring the most-plentiful ABC first (C)', [p1.resources.K, p1.resources.C], [cap, cap - (cap - 3)]);
   check('...leaving A/B/Z untouched once C alone covered the shortfall', [p1.resources.A, p1.resources.B, p1.resources.Z], [2, 1, 5]);
 }
 {
@@ -529,10 +529,11 @@ function giveM403(s, playerId) {
   s.round = 4;
   giveM403(s, 'P1');
   const p1 = s.players[0];
-  p1.resources.K = 12;
+  const capK = Number(/,(\d+)\)$/.exec(require('../src/data-loader').getCardRow(index, 'M403').PASSIVE)[1]) + 2; // 晩餐会のMAX(データから読む)より多い〇
+  p1.resources.K = capK;
   p1.resources.A = 5;
   turnFlow.endRound(s, index);
-  check('K already at/above 9 -- no conversion, A left untouched', [p1.resources.K, p1.resources.A], [12, 5]);
+  check('K already at/above the cap -- no conversion, A left untouched', [p1.resources.K, p1.resources.A], [capK, 5]);
 }
 {
   // A player who does NOT own M403 never gets auto-converted, even at round 4 GAME_END.
