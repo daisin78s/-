@@ -190,8 +190,11 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
     let jobValue = -Infinity;
     for (const face of ['A', 'B']) {
       const { clone, conFaceId } = simulateOnboardingChoice(state, index, playerId, jobId, face);
+      // その試合のクエストとジョブ・性格の相性も足す (2026-12-05, per user「クエストとJOBや性格との相性…できるようにしたい」、
+      // 例「モニュメント枚数だと宮廷人+ / モニュメント必要資源だと宮廷人-」)。評価値ALLのクエストの行から。
       const value = bestAchievableSynergyValue(clone, index, playerId, jobId, conFaceId, synergyTable2, moveGenerator, simulator)
-        - cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator);
+        - cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator)
+        + evalAll.questPairSum(synergyTable2, state, jobId) + evalAll.questPairSum(synergyTable2, state, conFaceId);
       if (value > jobValue) jobValue = value;
     }
     jobValue -= hereticLowDicePenalty(state, playerId, jobId);
@@ -218,7 +221,9 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   // 2026-11-21, per user「表と裏を選ぶ時に、その性格の平均順位の良さも点にして足す」)。
   const values = ['A', 'B'].map((face) => {
     const name = getCardRow(index, `${conPhysicalId}${face}`).NAME;
-    return conJobSynergy.synergyValue(synergyTable2, name, jobId) + evalAll.soloValue(synergyTable2, `${conPhysicalId}${face}`);
+    // その試合のクエストと性格の相性も足す (2026-12-05、pickJob と同じ)。
+    return conJobSynergy.synergyValue(synergyTable2, name, jobId) + evalAll.soloValue(synergyTable2, `${conPhysicalId}${face}`)
+      + evalAll.questPairSum(synergyTable2, state, `${conPhysicalId}${face}`);
   });
   if (values[0] === values[1]) return rng.next(rngState) < 0.5 ? 'A' : 'B';
   return values[0] > values[1] ? 'A' : 'B';

@@ -93,6 +93,9 @@ def points(a, b, ps=ps):
 
 
 def ai_points(a, b, ps=ps):
+    # クエストどうしのマスは書かない(その試合の全員が同じクエストを持つので、相性に意味が無い) (2026-12-05)
+    if a in ps.quest_units and b in ps.quest_units:
+        return None
     p = points(a, b, ps)
     if p is None:
         return None

@@ -51,7 +51,15 @@ const pathsOf = (perFace) => (perFace ? { stats: STATS_PATH_BY_LEVEL, xlsx: XLSX
 const XLSX_SCRIPT = path.join(PROJECT_ROOT, 'tools', 'card_pair_stats_to_xlsx.py');
 const DATA_PATH = path.join(PROJECT_ROOT, 'data', 'game.json');
 
-const UNIT_SHEETS = ['A', 'B', 'C', 'M', 'JOB', 'CON'];
+// クエスト(QST、面ごと)も1つの項目として数える (2026-12-05, per user「クエストとJOBや性格との相性は見ていない」→「それをできるように
+// したい」「カードも含める」、例「モニュメント枚数だと宮廷人+ / モニュメント必要資源だと宮廷人-」)。クエストはその試合の全員が
+// 持っている扱い(holdingUnits)。名前は「クエスト:」+アイコン欄(QSTのNAMEはIDと同じなので)。
+const UNIT_SHEETS = ['A', 'B', 'C', 'M', 'JOB', 'CON', 'QST'];
+const QST_FINGERPRINT_COLUMNS = ['GOAL', 'REWARD1', 'REWARD2', 'REWARD3'];
+function unitDisplayName(sheet, row) {
+  if (sheet === 'QST') return `クエスト:${row['アイコン'] || row.ID}`;
+  return row.NAME || row.ID;
+}
 // 追加色ダイスの項目 (src/ai/eval-all.js の COLOR_DICE_UNITS / COLOR_DICE_BASELINE と同じ)
 const COLOR_DICE_UNITS = ['D1', 'D2', 'D3'];
 const COLOR_DICE_BASELINE = 5;
@@ -60,7 +68,7 @@ const FINGERPRINT_COLUMNS = ['DICE', 'COST', 'EMBLEM_A', 'EMBLEM_B', 'EMBLEM_C',
 
 /** Face row id -> unit id (see this file's own doc on what a unit is; perFace: the LV別 table). */
 function unitIdOfFace(sheet, faceId, perFace) {
-  if (perFace || sheet === 'CON' || sheet === 'M' || sheet === 'JOB') return faceId;
+  if (perFace || sheet === 'CON' || sheet === 'M' || sheet === 'JOB' || sheet === 'QST') return faceId;
   return faceId.replace(/[AB]$/, '');
 }
 
@@ -72,10 +80,11 @@ function listUnits(raw, perFace) {
     for (const row of raw[sheet] || []) {
       const unitId = unitIdOfFace(sheet, row.ID, perFace);
       if (!byId[unitId]) {
-        byId[unitId] = { id: unitId, sheet, name: perFace ? (row.NAME || unitId) : (row.NAME || unitId).replace(/LV\d$/, ''), faces: [] };
+        const displayName = unitDisplayName(sheet, row);
+        byId[unitId] = { id: unitId, sheet, name: perFace ? displayName : displayName.replace(/LV\d$/, ''), faces: [] };
         units.push(byId[unitId]);
       }
-      byId[unitId].faces.push(FINGERPRINT_COLUMNS.map((c) => (row[c] === undefined ? '' : String(row[c]))).join('\u0001'));
+      byId[unitId].faces.push((sheet === 'QST' ? QST_FINGERPRINT_COLUMNS : FINGERPRINT_COLUMNS).map((c) => (row[c] === undefined ? '' : String(row[c]))).join('\u0001'));
     }
   }
   for (const u of units) u.fingerprint = u.faces.slice().sort().join('\u0002');
@@ -98,6 +107,8 @@ function holdingUnits(state, index, player, perFace) {
   // ゲーム終了時の追加色ダイス(5個より多い分)の数で D1/D2/D3(3個以上) のどれか1つ。
   const extra = player.dice.filter((d) => d.kind === 'COLOR').length - COLOR_DICE_BASELINE;
   if (extra > 0) result.add(COLOR_DICE_UNITS[Math.min(extra, COLOR_DICE_UNITS.length) - 1]);
+  // その試合のクエスト(全員同じ)。
+  for (const questFaceId of Object.keys(state.quests || {})) result.add(questFaceId);
   return [...result].sort();
 }
 

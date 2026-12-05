@@ -8,10 +8,12 @@ import re
 
 MIN_GAMES = 30
 BASELINE_MIN_GAMES = 100
-UNIT_SHEETS = ['A', 'B', 'C', 'M', 'JOB', 'CON']
-KIND_LABEL = {'A': 'A', 'B': 'B', 'C': 'C', 'M': 'モニュメント', 'JOB': 'ジョブ', 'CON': '性格'}
+# クエスト(QST、面ごと)も項目 (2026-12-05, per user「クエストとJOBや性格との相性…できるようにしたい」「カードも含める」)。
+# 名前は「クエスト:」+アイコン欄(tools/card_pair_stats.js の unitDisplayName と同じ)。
+UNIT_SHEETS = ['A', 'B', 'C', 'M', 'JOB', 'CON', 'QST']
+KIND_LABEL = {'A': 'A', 'B': 'B', 'C': 'C', 'M': 'モニュメント', 'JOB': 'ジョブ', 'CON': '性格', 'QST': 'クエスト'}
 # Pair-type grouping for 補正後の相性: A/B/C are all area cards, one group.
-GROUP_LABEL = {'A': 'エリア', 'B': 'エリア', 'C': 'エリア', 'M': 'モニュメント', 'JOB': 'ジョブ', 'CON': '性格'}
+GROUP_LABEL = {'A': 'エリア', 'B': 'エリア', 'C': 'エリア', 'M': 'モニュメント', 'JOB': 'ジョブ', 'CON': '性格', 'QST': 'クエスト'}
 # 追加色ダイスのD欄もデータから自動 (2026-11-24, per user「Dの欄すべて 自動で変わるようにして」「増えた数だけ数える」「すぐ自動に切り替える」):
 # ゲーム終了時の追加色ダイスの数 D1/D2/D3(3個以上) も1つの項目として相性を数える (tools/card_pair_stats.js の holdingUnits)。
 COLOR_DICE_UNITS = ['D1', 'D2', 'D3']
@@ -30,11 +32,11 @@ class PairSynergy:
         seen = set()
         for sheet in UNIT_SHEETS:
             for row in game.get(sheet, []):
-                uid = row['ID'] if self.per_face or sheet in ('M', 'JOB', 'CON') else re.sub(r'[AB]$', '', row['ID'])
+                uid = row['ID'] if self.per_face or sheet in ('M', 'JOB', 'CON', 'QST') else re.sub(r'[AB]$', '', row['ID'])
                 if uid in seen:
                     continue
                 seen.add(uid)
-                name = row.get('NAME') or uid
+                name = ('クエスト:' + (row.get('アイコン') or uid)) if sheet == 'QST' else (row.get('NAME') or uid)
                 self.units.append((uid, sheet, name if self.per_face else re.sub(r'LV\d$', '', name)))
         for uid in COLOR_DICE_UNITS:
             self.units.append((uid, COLOR_DICE_SHEET, uid))
@@ -43,7 +45,9 @@ class PairSynergy:
         self.solo = stats.get('solo', {})
         self.pair = stats.get('pair', {})
         # 全体の平均にはD1/D2/D3を入れない(入れるとカードどうしのマスの値まで少し動くため)
-        card_solo = [s for u, s in self.solo.items() if u not in COLOR_DICE_UNITS]
+        # クエストも入れない(全員が持つので平均がちょうど2.5になり、カードどうしの値が動くため)
+        self.quest_units = {uid for uid, sheet, _ in self.units if sheet == 'QST'}
+        card_solo = [s for u, s in self.solo.items() if u not in COLOR_DICE_UNITS and u not in self.quest_units]
         total_n = sum(s['n'] for s in card_solo)
         self.overall = (sum(s['rankSum'] for s in card_solo) / total_n) if total_n else 2.5
 

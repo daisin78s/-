@@ -24,7 +24,14 @@
  * value hand-typed into only one triangle still counts.
  */
 
-const UNIT_SHEETS = ['A', 'B', 'C', 'M', 'JOB', 'CON'];
+// クエスト(QST、面ごと)も1つの項目 (2026-12-05, per user「クエストとJOBや性格との相性…できるようにしたい」「カードも含める」)。
+// その試合のクエスト(state.quests)は全員が持っている扱い(heldEntries)。表の名前は「クエスト:」+アイコン欄
+// (tools/card_pair_stats.js の unitDisplayName と同じ)。
+const UNIT_SHEETS = ['A', 'B', 'C', 'M', 'JOB', 'CON', 'QST'];
+function unitDisplayName(sheet, row) {
+  if (sheet === 'QST') return `クエスト:${row['アイコン'] || row.ID}`;
+  return row.NAME || row.ID;
+}
 const COLOR_DICE_NAME = 'D';
 // 追加色ダイスのD欄もデータから自動 (2026-11-24, per user「Dの欄すべて 自動で変わるようにして」「増えた数だけ数える」「すぐ自動に切り替える」):
 // 1つの「D」をやめ、ゲーム終了時の追加色ダイス(ふつうの5個より多い分)の数で D1(1個)/D2(2個)/D3(3個以上) に分けて数える。
@@ -37,7 +44,7 @@ function colorDiceUnit(extraCount) {
 }
 
 function unitIdOfFace(sheet, faceId) {
-  if (sheet === 'CON' || sheet === 'M' || sheet === 'JOB') return faceId;
+  if (sheet === 'CON' || sheet === 'M' || sheet === 'JOB' || sheet === 'QST') return faceId;
   return faceId.replace(/[AB]$/, '');
 }
 
@@ -51,7 +58,7 @@ function buildEvalAllTable(raw) {
   for (const u of COLOR_DICE_UNITS) unitByName[u] = u;
   for (const sheet of UNIT_SHEETS) {
     for (const row of raw[sheet] || []) {
-      const name = stripLevel(row.NAME || row.ID);
+      const name = stripLevel(unitDisplayName(sheet, row));
       if (!unitByName[name]) unitByName[name] = unitIdOfFace(sheet, row.ID);
     }
   }
@@ -90,7 +97,7 @@ function buildLvTable(raw) {
   const lv2Faces = new Set();
   for (const sheet of UNIT_SHEETS) {
     for (const row of raw[sheet] || []) {
-      faceByName[row.NAME || row.ID] = row.ID;
+      faceByName[unitDisplayName(sheet, row)] = row.ID;
       if ((sheet === 'A' || sheet === 'B' || sheet === 'C') && row.LEVEL === 2) lv2Faces.add(row.ID);
     }
   }
@@ -149,6 +156,8 @@ function heldEntries(state, index, player) {
   if (player.jobCardId) add(player.jobCardId, player.jobCardId);
   const dice = colorDiceUnit((player.dice || []).filter((d) => d.kind === 'COLOR').length - COLOR_DICE_BASELINE);
   if (dice) add(dice, dice);
+  // その試合のクエスト(全員同じ)。クエストどうしのマスは表に無い(0)。
+  for (const questFaceId of Object.keys(state.quests || {})) add(questFaceId, questFaceId);
   return result;
 }
 
@@ -186,6 +195,13 @@ function heldPairSum(table, units) {
   return total;
 }
 
-module.exports = { buildEvalAllTable, soloValue, pairValue, pairValueByName, heldUnits, heldPairSum, heldPairSumWithLevels, COLOR_DICE_NAME, COLOR_DICE_UNITS, COLOR_DICE_BASELINE, colorDiceUnit };
+/** その試合のクエストと unit の組み合わせの点の合計 (JOB・性格を選ぶ時用、smart-onboarding.js)。 */
+function questPairSum(table, state, unit) {
+  let total = 0;
+  for (const questFaceId of Object.keys(state.quests || {})) total += pairValue(table, questFaceId, unit);
+  return total;
+}
+
+module.exports = { questPairSum, buildEvalAllTable, soloValue, pairValue, pairValueByName, heldUnits, heldPairSum, heldPairSumWithLevels, COLOR_DICE_NAME, COLOR_DICE_UNITS, COLOR_DICE_BASELINE, colorDiceUnit };
 
 })();
