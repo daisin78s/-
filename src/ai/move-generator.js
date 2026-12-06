@@ -572,6 +572,16 @@ class MoveGenerator {
     // 皇帝宮殿ならタップなしで取れるのに、元老院の手は「皇帝宮殿を優先」で外れていたので、タップしてから元老院で取る手が
     // 「タップしないと取れない」扱いになり、〇1+黄〇2を人脈2に換える損なタップを勧めていた)。
     const baseKeys = new Set(baseMoves.filter((m) => m.buildCandidateKey && m.mapId).map((m) => m.buildCandidateKey));
+    // 一覧に出ていても実際には払えずに取れない手がある(2026-12-06, per user のナビのバグ報告「中央広場の方がいいのでは」-- 中央広場の
+    // 置く手は出ていたが、料理人を使わないと資源が1つ足りなかった)。タップの後でだけ取れるかもしれないカードは、タップ前の置く手を
+    // 実際に打って確かめる(カードごとに1回、結果を覚えておく)。
+    const baseWorksByKey = new Map();
+    const baseKeyReallyWorks = (key) => {
+      if (baseWorksByKey.has(key)) return baseWorksByKey.get(key);
+      const works = baseMoves.some((m) => m.buildCandidateKey === key && m.mapId && applyInPlace(cloneState(state), index, m).success);
+      baseWorksByKey.set(key, works);
+      return works;
+    };
     const out = [];
     for (const tap of taps) {
       const card = state.cards[tap.physicalId];
@@ -586,7 +596,7 @@ class MoveGenerator {
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
         if (!m.buildCandidateKey || !m.mapId) continue;
         const key = `${m.mapId}|${m.buildCandidateKey}`;
-        if (baseKeys.has(m.buildCandidateKey) || seen.has(`${key}|${m.dieId}`)) continue;
+        if ((baseKeys.has(m.buildCandidateKey) && baseKeyReallyWorks(m.buildCandidateKey)) || seen.has(`${key}|${m.dieId}`)) continue;
         seen.add(`${key}|${m.dieId}`);
         out.push({ ...m, preTap: { physicalId: tap.physicalId } });
       }
