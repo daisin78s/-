@@ -1723,6 +1723,10 @@ function aiWorkerSelectMove(state, playerId, options) {
       if (pb !== pa) return pb < pa;
       if (earlier(b, a)) return true;
       if (earlier(a, b)) return false;
+      // このターンにVPの大きいカードを取る手順を先に(2026-12-06、ai-player.jsのturnBuildVp参照)
+      const bvb = aiPlayerMod.turnBuildVp(b.endgame.plan && b.endgame.plan.steps);
+      const bva = aiPlayerMod.turnBuildVp(a.endgame.plan && a.endgame.plan.steps);
+      if (bvb !== bva) return bvb > bva;
       // このターン終了後の資源の点(2026-12-03、ai-player.jsのendgameBetter参照)
       const tb = b.endgame.plan && b.endgame.plan.te;
       const ta = a.endgame.plan && a.endgame.plan.te;

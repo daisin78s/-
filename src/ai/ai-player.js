@@ -134,6 +134,7 @@ class AIPlayer {
    */
   constructor(index, moveGenerator, evaluator, simulator, options) {
     this.index = index;
+    if (index) buildVpIndex = index; // turnBuildVp がカードのVPを引くため
     this.moveGenerator = moveGenerator;
     this.evaluator = evaluator;
     this.simulator = simulator;
@@ -1595,6 +1596,12 @@ function endgameBetter(vA, planA, vB, planB, teA, teB) {
   if (pa !== pb) return pa < pb;
   if (buildsEarlier(planA, planB)) return true;
   if (buildsEarlier(planB, planA)) return false;
+  // 同じ点なら、このターンにVPの大きいカードを取る手順を先に (2026-12-06, per user のナビのバグ報告「帝都建設より灯台の方がいいの？」
+  // -- 灯台を先、帝都建設を次のターンにする手順と最後の点が同じだったので、資源の残る灯台が先になっていた。大きいカードを後に回すと
+  // 相手に取られた時の損が大きい)。
+  const bva = turnBuildVp(planA);
+  const bvb = turnBuildVp(planB);
+  if (bva !== bvb) return bva > bvb;
   if (teA && teB) {
     const ta = teA();
     const tb = teB();
@@ -1626,6 +1633,18 @@ function turnDiceCount(plan) {
 /** 手順のこのターンにカードを使う回数(タップ・タップしてから置く手) (2026-12-03, per user のナビのバグ報告「ダイス目変換無駄に
  * すすめてくる」-- 最後の点もターン終了後の資源も同じ時、基礎学問で☆にしてから置く手順が、残った資源の小数の差で選ばれることが
  * あった。同じなら使う回数の少ない手順を選ぶ)。 */
+let buildVpIndex = null;
+/** このターンに取る・LVアップするカードの印刷のVPの合計。 */
+function turnBuildVp(plan) {
+  let vp = 0;
+  for (const st of turnMovesOf(plan)) {
+    const key = st.m.buildCandidateKey;
+    if (!key || !buildVpIndex) continue;
+    try { const row = getCardRow(buildVpIndex, String(key).replace(/^U:/, '')); if (typeof row.VP === 'number') vp += row.VP; } catch (e) { /* ignore */ }
+  }
+  return vp;
+}
+
 /** このターンの、足りない〇を換えてから使うタップ(料理人のAKK→2Zなど、move.preConvert)の数。 */
 function turnPaddedConversionCount(plan) {
   let n = 0;
@@ -1765,6 +1784,6 @@ function removeDominatedPlacements(scored, state, playerId) {
   for (let i = scored.length - 1; i >= 0; i--) if (dominated.has(scored[i])) scored.splice(i, 1);
 }
 
-module.exports = { AIPlayer, turnTapCount, turnDiceCount, turnPaddedConversionCount };
+module.exports = { AIPlayer, turnTapCount, turnDiceCount, turnPaddedConversionCount, turnBuildVp };
 
 })();
