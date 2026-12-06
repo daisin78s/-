@@ -8592,6 +8592,18 @@ body.online-spectator #online-spectator-badge {
   cursor: pointer;
 }
 .onboard-stage__back-button[hidden] { display: none; }
+/* 性格を選ぶ時の「エリアを見る」の右に、その人のジョブと初期資源カードの写しを並べる (2026-12-06, main.jsのplaceOnboardStage参照)。 */
+.onboard-stage__bottom-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.onboard-stage__owned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none; /* 見るだけ(右の列が本物) */
+}
 
 /* 名前の後ろのAIのレベル(main.jsのappendPlayerRoleBadge) -- 人間/AI切り替えの選んでいる時のボタンと同じ見た目を小さく。 */
 .player-role-badge {

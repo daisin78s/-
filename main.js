@@ -21111,12 +21111,13 @@ function placeOnboardStage() {
   if (backBtn) backBtn.hidden = true;
   if (isMobileLayout() || tutorialModeActive || (typeof storyRun !== 'undefined' && storyRun)) return;
   const moving = [];
+  placeOnboardStage.conGroupOf = new Map(); // 性格の欄 -> その人のカードの欄(右の列の .card-group)
   if (jobPool.classList.contains('onboard-panel--active') && jobPool.children.length > 0) moving.push(jobPool);
   document.querySelectorAll('#player-cards .card-group').forEach((group) => {
     const con = group.querySelector('.card-group__onboard-con');
     const res = group.querySelector('.card-group__onboard-resources');
     const resActive = res && res.classList.contains('onboard-panel--active') && res.children.length > 0;
-    if (con && con.children.length > 0 && (con.classList.contains('onboard-panel--active') || resActive)) moving.push(con);
+    if (con && con.children.length > 0 && (con.classList.contains('onboard-panel--active') || resActive)) { moving.push(con); placeOnboardStage.conGroupOf.set(con, group); }
     if (resActive) moving.push(res);
   });
   if (moving.length === 0) { onboardStagePeek = false; return; }
@@ -21126,7 +21127,24 @@ function placeOnboardStage() {
   peekBtn.type = 'button';
   // 押した瞬間に(pointerdown): AIが選んでいる間などは描き直しが多く、clickだとボタンが作り直されて取りこぼす。
   peekBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); onboardStagePeek = true; render(STATE); });
-  stage.appendChild(peekBtn);
+  // 性格を選ぶ時は、その人のジョブと初期資源カードも「エリアを見る」の右に並べて見せる (2026-12-06, per user のスクリーンショット
+  // 「この性格を選ぶときは 初期資源カードとジョブは 赤いところに出るようにしてほしい」)。右の列のカードの写し(見るだけ)。
+  const activeCon = moving.find((node) => node.classList.contains('card-group__onboard-con') && node.classList.contains('onboard-panel--active'));
+  const conGroup = activeCon ? placeOnboardStage.conGroupOf.get(activeCon) : null;
+  const ownedCells = conGroup ? [
+    ...[...conGroup.querySelectorAll('.owned-card-cell[data-physical-id]')].filter((cell) => /^JOB/.test(cell.dataset.physicalId)),
+    ...conGroup.querySelectorAll('.card-group__onboard-resources:not(.onboard-panel--active) .owned-card-cell'), // 初期資源カード
+  ] : [];
+  if (ownedCells.length > 0) {
+    const row = el('div', 'onboard-stage__bottom-row');
+    row.appendChild(peekBtn);
+    const owned = el('div', 'onboard-stage__owned');
+    for (const cell of ownedCells) owned.appendChild(cell.cloneNode(true));
+    row.appendChild(owned);
+    stage.appendChild(row);
+  } else {
+    stage.appendChild(peekBtn);
+  }
   if (!backBtn) {
     backBtn = el('button', 'onboard-stage__back-button', '選ぶ画面に戻る');
     backBtn.type = 'button';
