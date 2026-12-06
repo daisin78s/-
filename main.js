@@ -19267,7 +19267,22 @@ function playStoryCharacterIntro() {
   }, normalSpeed ? 2200 : animMs(2200));
 }
 
+/** 盤面の置き場所の数を、今のエリアのデータに合わせる(足りない分だけ空の置き場所を足す) (2026-12-06, per user のバグ報告
+ * 「進行が止まりました」-- 小麦畑・農園LV2の置き場所を3→6にする前にLV2にしていたゲームを新しいデータで続けたら、盤面の
+ * 置き場所が3つのままで、AIが4つ目を調べてエラーで止まった)。減らす方向はしない(置いてあるダイスを消さないため)。 */
+function syncMapSlotsWithData(state) {
+  if (!state || !state.maps) return;
+  for (const map of Object.values(state.maps)) {
+    if (!map || !map.currentAreaId || !Array.isArray(map.slots)) continue;
+    let row;
+    try { row = dataLoaderMod.getAreaRow(INDEX, map.currentAreaId); } catch (e) { continue; }
+    const need = boardMod.getSlotRequirements(row).length;
+    while (map.slots.length < need) map.slots.push([]);
+  }
+}
+
 function render(state) {
+  syncMapSlotsWithData(state);
   applyStoryCharacterNames(state);
   const diceBefore = captureDieRects();
   renderCore(state);
