@@ -1447,7 +1447,17 @@ function resolveProgramOrBuild(state, index, context, dslText, dieValueForBuild,
 
 /** Resolves an AREA's ACTION field -- see resolveProgramOrBuild. */
 function resolveAreaAction(state, index, context, areaRow, dieValue, monumentBuildValue = dieValue) {
-  return resolveProgramOrBuild(state, index, context, areaRow.ACTION, dieValue, monumentBuildValue);
+  // 人生の記録: 訓練場で色ダイスが増えた時(1回ごとに1行「訓練場で鍛錬を積み」、2026-12-06, per user「人生で訓練場に行った時の
+  // ぶんしょうがほしい」→ 案「A」「1」)。
+  const isTraining = /^AREA007/.test(areaRow.ID);
+  const player = isTraining ? state.players.find((p) => p.id === context.playerId) : null;
+  const colorBefore = player ? player.dice.filter((d) => d.kind === 'COLOR').length : 0;
+  const result = resolveProgramOrBuild(state, index, context, areaRow.ACTION, dieValue, monumentBuildValue);
+  if (player && result && result.success && Array.isArray(player.lifeStoryLog)
+    && player.dice.filter((d) => d.kind === 'COLOR').length > colorBefore) {
+    player.lifeStoryLog.push({ round: state.round, type: 'TRAIN', faceId: areaRow.ID });
+  }
+  return result;
 }
 
 /** Completes a pendingBuild from resolveAreaAction()/resolveProgramOrBuild(): commits the chosen

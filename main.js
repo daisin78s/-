@@ -12691,6 +12691,7 @@ const LIFE_STORY_VPGAIN_PHRASE_BY_PHYSICAL = { C301: '皇女の願いをかな�
 function lifeStoryPhrase(entry) {
   if (entry.type === 'VPGAIN') return null; // ラウンドごとにまとめて出す(renderLifeStoryOverlay)
   if (entry.type === 'DONATE') return '民に食料を施し';
+  if (entry.type === 'TRAIN') return '訓練場で鍛錬を積み'; // 2026-12-06, per user「A」「1」
   const name = lifeStoryBaseName(entry.faceId);
   const sheet = entry.faceId[0];
   const physicalId = entry.faceId.replace(/[AB]$/, '');
@@ -12726,6 +12727,7 @@ function lifeStoryVpSuffix(vp) {
  * (晩餐会・宝物庫など、今もその面のカードだけ)を足す。施しはその時に得たVP(entry.vp、2026-12-05より前の記録には無い)。 */
 function lifeStoryEntryVp(state, playerId, entry) {
   if (entry.type === 'DONATE') return entry.vp || 0;
+  if (entry.type === 'TRAIN') return 0;
   let row;
   try { row = dataLoaderMod.getCardRow(INDEX, entry.faceId); } catch (e) { return 0; }
   let vp = typeof row.VP === 'number' ? row.VP : 0;
