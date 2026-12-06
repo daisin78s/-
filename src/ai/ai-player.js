@@ -1588,6 +1588,11 @@ function endgameBetter(vA, planA, vB, planB, teA, teB) {
   const a = Math.round(vA);
   const b = Math.round(vB);
   if (a !== b) return a > b;
+  // 最後の点が同じなら、足りない〇を換えてから使う料理人など(move.preConvert)の少ない手順 (2026-12-05, per user のナビのバグ報告
+  // 「料理人は損では」→「3K→2Zが出ないときの料理人は点数同じなら勧めない 例AKK→2Z」)。
+  const pa = turnPaddedConversionCount(planA);
+  const pb = turnPaddedConversionCount(planB);
+  if (pa !== pb) return pa < pb;
   if (buildsEarlier(planA, planB)) return true;
   if (buildsEarlier(planB, planA)) return false;
   if (teA && teB) {
@@ -1621,6 +1626,13 @@ function turnDiceCount(plan) {
 /** 手順のこのターンにカードを使う回数(タップ・タップしてから置く手) (2026-12-03, per user のナビのバグ報告「ダイス目変換無駄に
  * すすめてくる」-- 最後の点もターン終了後の資源も同じ時、基礎学問で☆にしてから置く手順が、残った資源の小数の差で選ばれることが
  * あった。同じなら使う回数の少ない手順を選ぶ)。 */
+/** このターンの、足りない〇を換えてから使うタップ(料理人のAKK→2Zなど、move.preConvert)の数。 */
+function turnPaddedConversionCount(plan) {
+  let n = 0;
+  for (const st of turnMovesOf(plan)) if (st.m.type === 'BARE_TAP' && st.m.preConvert) n++;
+  return n;
+}
+
 function turnTapCount(plan) {
   let n = 0;
   for (const st of turnMovesOf(plan)) if (st.m.type === 'BARE_TAP' || st.m.preTap) n++;
@@ -1753,6 +1765,6 @@ function removeDominatedPlacements(scored, state, playerId) {
   for (let i = scored.length - 1; i >= 0; i--) if (dominated.has(scored[i])) scored.splice(i, 1);
 }
 
-module.exports = { AIPlayer, turnTapCount, turnDiceCount };
+module.exports = { AIPlayer, turnTapCount, turnDiceCount, turnPaddedConversionCount };
 
 })();

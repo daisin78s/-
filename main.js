@@ -1717,6 +1717,10 @@ function aiWorkerSelectMove(state, playerId, options) {
       const vb = Math.round(b.endgame.v);
       const va = Math.round(a.endgame.v);
       if (vb !== va) return vb > va;
+      // 足りない〇を換えてから使う料理人などの少ない手順(2026-12-05、ai-player.jsのturnPaddedConversionCount参照)
+      const pb = aiPlayerMod.turnPaddedConversionCount(b.endgame.plan && b.endgame.plan.steps);
+      const pa = aiPlayerMod.turnPaddedConversionCount(a.endgame.plan && a.endgame.plan.steps);
+      if (pb !== pa) return pb < pa;
       if (earlier(b, a)) return true;
       if (earlier(a, b)) return false;
       // このターン終了後の資源の点(2026-12-03、ai-player.jsのendgameBetter参照)
