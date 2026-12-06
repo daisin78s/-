@@ -3653,13 +3653,61 @@ function renderProgressOverlay(state) {
  * recompute this from the raw snapshot alone (it depends on UI-only scratch state, not GameState).
  * Omitted (stays undefined) on any snapshot recorded before this fix -- renderReplayFrame's own override
  * simply never fires for those older entries, unchanged from their existing (uncorrected) behavior. */
+// リプレイから取り消した手を消す (2026-12-06, per user「リプレイ １手もどる などでキャンセルした個所はいらない」): 盤面ごとの
+// 目印(取り消しの控え undoCheckpoint を除いた盤面の文字列のハッシュ)を覚えておき、新しい盤面が同じラウンドの前の盤面と
+// 同じなら(=1手戻る・ターン開始時に戻る・置いたダイスのキャンセルで戻った)、その後ろのリプレイを捨てて、そこへ戻す。
+const replayHistoryKeys = new WeakMap(); // replayHistory(配列) -> 盤面の目印の配列
+function replaySnapshotKey(state) {
+  const text = JSON.stringify(state, (k, v) => (k === 'undoCheckpoint' || k === '__replayTurnPlayerId' ? undefined : v));
+  let h1 = 0x811c9dc5; let h2 = 0;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (h2 * 31 + c) | 0; }
+  return `${text.length}:${h1 >>> 0}:${h2 >>> 0}`;
+}
+function replayKeysFor(history) {
+  let keys = replayHistoryKeys.get(history);
+  if (!keys || keys.length !== history.length) {
+    keys = history.map((snap) => replaySnapshotKey(snap));
+    replayHistoryKeys.set(history, keys);
+  }
+  return keys;
+}
+/** 保存済みのリプレイからも、取り消した手(同じラウンドの前の盤面に戻った所まで)を除く。最後の盤面は変わらない。 */
+function pruneCancelledReplaySteps(history) {
+  const out = [];
+  const keys = [];
+  for (const snap of history) {
+    const key = replaySnapshotKey(snap);
+    let cut = false;
+    for (let k = out.length - 2; k >= 0; k--) {
+      if (out[k].round !== snap.round || out[k].phase !== snap.phase) break;
+      if (keys[k] === key) { out.length = k + 1; keys.length = k + 1; cut = true; break; }
+    }
+    if (cut || (keys.length && keys[keys.length - 1] === key)) continue;
+    out.push(snap);
+    keys.push(key);
+  }
+  return out;
+}
+
 function recordReplaySnapshotIfChanged(state, effectiveTurnPlayerId) {
   const json = JSON.stringify(state);
   if (json === lastReplaySnapshotJson) return;
   lastReplaySnapshotJson = json;
+  const keys = replayKeysFor(replayHistory);
+  const key = replaySnapshotKey(state);
+  for (let k = replayHistory.length - 2; k >= 0; k--) {
+    const snap = replayHistory[k];
+    if (snap.round !== state.round || snap.phase !== state.phase) break; // 同じラウンドの中だけ探す
+    if (keys[k] === key) {
+      replayHistory.length = k + 1;
+      keys.length = k + 1;
+      return;
+    }
+  }
   const clone = structuredClone(state);
   if (effectiveTurnPlayerId) clone.__replayTurnPlayerId = effectiveTurnPlayerId;
   replayHistory.push(clone);
+  keys.push(key);
 }
 
 /** Online play's own broadcast hook (2026-08-29) -- called from the exact same 2 places
@@ -3788,7 +3836,9 @@ let liveReplayBackup = null;
 /** @param {object[]} [historyOverride] - if given (a saved ranking entry's replay, see ranking.js),
  *   views that history instead of the live game's own replayHistory, restoring the live one on
  *   exitReplayMode (2026-08-16, for the ranking list's ▶ button). */
-function enterReplayMode(historyOverride) {
+function enterReplayMode(historyOverrideRaw) {
+  // 取り消した手は見せない (2026-12-06, per user「最終的に選択した結果だけが見たい」)。
+  const historyOverride = historyOverrideRaw ? pruneCancelledReplaySteps(historyOverrideRaw) : historyOverrideRaw;
   const history = historyOverride || replayHistory;
   if (history.length === 0) return;
   // トップ画面から開いたランキングのリプレイ: トップ画面を閉じてからリプレイ(2026-11-15)。
