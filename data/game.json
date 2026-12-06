@@ -1896,9 +1896,9 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(ANY,VP,2)",
+      "ACTION": "CHANGE(ANY,VP,3)",
       "fee": "",
-      "INST": "資源1個を1VPに変換する（MAX2）\n〇以外の資源でもよい。払える分は必ず変換する"
+      "INST": "資源1個を1VPに変換する（MAX3）\n〇以外の資源でもよい。払える分は必ず変換する"
     },
     {
       "ID": "AREA001B",
@@ -2013,9 +2013,9 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(ANY,VP,4)",
+      "ACTION": "CHANGE(ANY,VP,5)",
       "fee": "K",
-      "INST": "資源1個を1VPに変換する（MAX4）\n〇以外の資源でもよい。払える分は必ず変換する"
+      "INST": "資源1個を1VPに変換する（MAX5）\n〇以外の資源でもよい。払える分は必ず変換する"
     },
     {
       "ID": "AREA001C",
@@ -2130,9 +2130,9 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(ANY,VP,6)",
+      "ACTION": "CHANGE(ANY,VP,7)",
       "fee": "2K",
-      "INST": "資源1個を1VPに変換する（MAX6）\n〇以外の資源でもよい。払える分は必ず変換する"
+      "INST": "資源1個を1VPに変換する（MAX7）\n〇以外の資源でもよい。払える分は必ず変換する"
     }
   ],
   "SHOP": [
