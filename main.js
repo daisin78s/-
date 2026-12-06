@@ -21492,6 +21492,13 @@ function setupIosStandaloneViewportFix() {
       meta.setAttribute('content', original);
       if (document.body.classList.contains('body--overlay-open')) window.scrollTo(window.scrollX, window.scrollY);
       else nudgeScroll();
+      // 2回やっても直らない時は、手番が変わった時と同じように今のタブを開き直して表示位置を合わせ直す (2026-12-06, per user の
+      // スクリーンショット「ショップ画面でタブの並びが画面の途中に出た」「勝手には治らず」「次のターンに治った」-- 手番が変わると
+      // エリアへの切り替えと表示位置の合わせ直しが走り、それで直っていた)。
+      if (attempts >= 2 && isMobileLayout() && !document.body.classList.contains('body--overlay-open')
+        && typeof applyMobileActiveTab === 'function' && typeof mobileActiveTab === 'string') {
+        applyMobileActiveTab(mobileActiveTab);
+      }
       refreshing = false;
       setTimeout(refresh, 400);
     }, 60);
