@@ -749,6 +749,9 @@ class AIPlayer {
     if (placedAlready) {
       const endCand = deduped.find((c) => c.move.type === 'END_TURN') || scored.find((c) => c.move.type === 'END_TURN');
       if (endCand && !beam.includes(endCand)) beam.push(endCand);
+      // 持っている〇だけで使う料理人(〇3→人脈2)も必ず先読みする(10点の決まりに入れず、ターン終了と先読みの点でそのまま比べるため)。
+      const cookCand = scored.find((c) => this.#isPlainKToZTap(state, c.move));
+      if (cookCand && !beam.includes(cookCand)) beam.push(cookCand);
     }
     let endTurnDeepScore = null;
     let bestEntry = null;
@@ -805,6 +808,16 @@ class AIPlayer {
     return best;
   }
 
+  /** 持っている〇だけで使う、〇→人脈のタップ(料理人の〇3→人脈2など)で、使った後もそのままターン終了できるもの。 */
+  #isPlainKToZTap(state, move) {
+    if (!move || move.type !== 'BARE_TAP' || move.buildCandidateKey || move.preConvert || move.preTap) return false;
+    const card = state.cards && state.cards[move.physicalId];
+    if (!card) return false;
+    let tap = '';
+    try { tap = String(getCardRow(this.index, card.currentFaceId).TAP || '').trim(); } catch (e) { return false; }
+    return /^CHANGE\(\d*K,\d*Z/.test(tap) && !/;/.test(tap) && !this.#isConversionOnlyTap(state, move);
+  }
+
   /** カードを取らず、資源を換えるだけのタップ(TAPがCHANGEだけのカード、または〇を換えてから使う手)。 */
   #isConversionOnlyTap(state, move) {
     if (!move || move.type !== 'BARE_TAP' || move.buildCandidateKey) return false;
@@ -813,7 +826,27 @@ class AIPlayer {
     if (!card) return false;
     let tap = '';
     try { tap = String(getCardRow(this.index, card.currentFaceId).TAP || '').trim(); } catch (e) { return false; }
-    return /^CHANGE\(/.test(tap) && !/;/.test(tap);
+    if (!/^CHANGE\(/.test(tap) || /;/.test(tap)) return false;
+    // 持っている〇だけで使う料理人(〇3→人脈2)は、使った後もそのままターン終了できるなら10点の決まりに入れず、ターン終了と先読みの点で
+    // そのまま比べる (2026-12-06, per user「ただし 3K→2Zなら 同じでも進める」→「使わない方が点数うえならむりして使わなくてもいいのでは」)。使用料の〇が足りなくなって換え直す必要が出る時は、今まで通り10点の決まりに入れる。
+    if (/^CHANGE\(\d*K,\d*Z/.test(tap)) {
+      try {
+        const after = this.simulator.apply(state, this.index, move);
+        const afterState = after.resultState || after.state;
+        if (after.result.success && afterState && executor.canEndTurn(afterState, this.index, move.playerId).ok) {
+          // パンとサーカスなど、ターン終了で資源をVPに換えるカードがあっても大丈夫なように (per user「パンとサーカスあっても大丈夫なように」):
+          // 使った後にターン終了した時のVPが、使わずにターン終了した時より減らない時だけ。
+          const vpAfterEnd = (st) => {
+            const r = this.simulator.apply(st, this.index, { type: 'END_TURN', playerId: move.playerId });
+            const s2 = r.resultState || r.state;
+            const p2 = r.result.success && s2 && s2.players.find((p) => p.id === move.playerId);
+            return p2 ? (p2.resources.VP || 0) : -Infinity;
+          };
+          if (vpAfterEnd(afterState) >= vpAfterEnd(state)) return false;
+        }
+      } catch (e) { /* 判断できない時は10点の決まりに入れる */ }
+    }
+    return true;
   }
 
   /** mainActionTieBreak の入れ替え (2026-11-26, per user のナビのバグ報告「初手小麦畑の意味」→「順番の差 実際訓練場が埋る可能性はある」→「10点幅はやめて 同点なら さきに点数が上がる方」。10点幅は200試合中189試合で平均2.65位と弱かった)。一番良い道で次の手番に置く手(エリアB)と、今の手(エリアA)を入れ替えた道
