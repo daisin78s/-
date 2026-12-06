@@ -6099,7 +6099,9 @@ function appendTextWithSmallChar(container, text, smallChar) {
  * 小さく(appendTextWithSmallChar、.action-suffix-num-small)。buildBanquetFinalVpModifierIconと同じ、
  * 一枚のカード専用のexact-matchアイコン。 */
 function buildTreasuryFinalVpModifierIcon(actionText) {
-  if (actionText !== 'VP_MODIFIER_FINAL(RESOURCE(A,B,C,Z),7)') return null;
+  // 上限の数字は見ない (2026-12-06, per user「宝物庫の あいこんへん」: 上限を7→10にした時、ここが ',7)' と一致しなくなり
+  // 別のアイコンが出ていた -- 晩餐会と同じ直し)。上限はVPの位置に別に出す。
+  if (!/^VP_MODIFIER_FINAL\(RESOURCE\(A,B,C,Z\),\d+\)$/.test(actionText)) return null;
   // 2026-11-02, per user「宝物庫のアイコン 〇以外の資源 / １個につき1VP / （MAX7）」 -- 3行に(〇は食料アイコン)。
   const stack = el('div', 'action-icons-stack');
   const row1 = actionRow([bigFoodDot(), el('span', 'action-suffix action-suffix--large', '以外の資源')]);
