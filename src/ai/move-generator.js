@@ -453,7 +453,10 @@ class MoveGenerator {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
-    moves.push(...this.#shortKConversionTaps(state, index, playerId, player, moves));
+    // 1R〜3Rはダイスを置いた後には出さない (2026-12-06, per user のナビのバグ報告「ここで料理人は損では」→「小麦畑のレベルを上げた後に
+    // C→K*2をして料理人をしている件」-- 置いた後は取れるカードも無く、黄2・〇1を人脈2に換えるだけの損な手を勧めていた)。
+    // 4Rは最後の点で比べ、点が同じならこの手を選ばない(ai-player.jsのturnPaddedConversionCount)。
+    if (!context.hasPlacedDieThisTurn || (state.round || 1) >= 4) moves.push(...this.#shortKConversionTaps(state, index, playerId, player, moves));
     moves.push(...this.#dieTapOnBuildCardMoves(state, index, playerId, player));
     // ローマ市街・図書館・市場(〇を全部換えるエリア、CHANGE(K,A|B|C,ALL))に置く手は、必ず先に使用料を全部取ってから置く1つの手にする
     // (move.preCollect {mapId, mapIds}、simulator.applyInPlaceが先に全部取る。画面ではmain.jsのnavStepで1か所ずつ取る1歩)。
