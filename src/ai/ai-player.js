@@ -744,6 +744,13 @@ class AIPlayer {
       beam.push(c);
       diceGainAdded++;
     }
+    // ダイスを置いた後(1R〜3R)は、ターン終了の手も必ず先読みする(資源を換えるだけのタップと比べるため、下の CONVERSION_TAP_MARGIN 参照)。
+    const placedAlready = !!(context && context.hasPlacedDieThisTurn) && (state.round || 1) <= 3;
+    if (placedAlready) {
+      const endCand = deduped.find((c) => c.move.type === 'END_TURN') || scored.find((c) => c.move.type === 'END_TURN');
+      if (endCand && !beam.includes(endCand)) beam.push(endCand);
+    }
+    let endTurnDeepScore = null;
     let bestEntry = null;
     // 先読みも複数のWorkerで手分けする (2026-12-02、上の点の手分けと同じ。main.jsのaiWorkerSelectMove参照):
     // context.beamShard {index, count} なら、自分の受け持ちの候補だけ先読みして lastDeepResults {手のJSON: {deepScore, trace}} に残し、手は選ばない。
@@ -770,6 +777,7 @@ class AIPlayer {
       const deepScore = given ? given.deepScore : endsRound ? this.evaluator.score(state, playerId)
         : this.#rolloutScore(candidate.resultState, playerId, candidate.move, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound, trace, !!(context && context.hasPlacedDieThisTurn));
       if (shardDeep) { if (Number.isFinite(deepScore)) shardDeep[candidateKey] = { deepScore, trace }; continue; }
+      if (candidate.move.type === 'END_TURN') endTurnDeepScore = deepScore;
       // 同点なら: 研究のタップを先に(上の研究のコメント)。メインアクション同士ならその場の点が高い方 (mainActionTieBreak)。
       const tieWins = deepScore === bestDeepScore && bestEntry && (
         (isResearchTap(candidate.move) && !isResearchTap(best))
@@ -781,11 +789,31 @@ class AIPlayer {
       }
     }
     if (beamShard) { this.lastDeepResults = shardDeep; return null; }
+    // ダイスを置いた後(1R〜3R)の、資源を換えるだけのタップ(料理人・総督・商人など、カードを取らないタップ)は、ターン終了より
+    // はっきり良い時(CONVERSION_TAP_MARGIN点以上)だけ選ぶ (2026-12-06, per user のナビのバグ報告「ここでも料理人をすすめてくる」→
+    // 「時間を延ばす…それとも…はっきり良い時だけ選ぶ案」→「これで」-- 使用料の〇を料理人で使って黄を〇に換え直す、ターン終了より
+    // 3点低い手を、先読みのぶれで選んでいた)。
+    if (placedAlready && endTurnDeepScore !== null && this.#isConversionOnlyTap(state, best)
+      && bestDeepScore - endTurnDeepScore < CONVERSION_TAP_MARGIN) {
+      const endMove = scored.find((c) => c.move.type === 'END_TURN');
+      if (endMove) return endMove.move;
+    }
     if (this.mainActionTieBreak && bestEntry && bestEntry.trace && best.type === 'PLACE_DIE' && Date.now() <= deadline) {
       const swapped = this.#swappedOrderMove(state, playerId, context, best, bestEntry, bestDeepScore, lookaheadExtraTurns, maxRolloutMoves, deadline, plannedOwnTurnsThisRound);
       if (swapped) best = swapped;
     }
     return best;
+  }
+
+  /** カードを取らず、資源を換えるだけのタップ(TAPがCHANGEだけのカード、または〇を換えてから使う手)。 */
+  #isConversionOnlyTap(state, move) {
+    if (!move || move.type !== 'BARE_TAP' || move.buildCandidateKey) return false;
+    if (move.preConvert) return true;
+    const card = state.cards && state.cards[move.physicalId];
+    if (!card) return false;
+    let tap = '';
+    try { tap = String(getCardRow(this.index, card.currentFaceId).TAP || '').trim(); } catch (e) { return false; }
+    return /^CHANGE\(/.test(tap) && !/;/.test(tap);
   }
 
   /** mainActionTieBreak の入れ替え (2026-11-26, per user のナビのバグ報告「初手小麦畑の意味」→「順番の差 実際訓練場が埋る可能性はある」→「10点幅はやめて 同点なら さきに点数が上がる方」。10点幅は200試合中189試合で平均2.65位と弱かった)。一番良い道で次の手番に置く手(エリアB)と、今の手(エリアA)を入れ替えた道
@@ -1667,6 +1695,8 @@ function turnBuildVp(plan, contested = contestedKeys) {
 }
 
 /** このターンの、足りない〇を換えてから使うタップ(料理人のAKK→2Zなど、move.preConvert)の数。 */
+const CONVERSION_TAP_MARGIN = 10; // 上の「はっきり良い時だけ」の点の幅(評価値の点)
+
 function turnPaddedConversionCount(plan) {
   let n = 0;
   for (const st of turnMovesOf(plan)) if (st.m.type === 'BARE_TAP' && st.m.preConvert) n++;
