@@ -21228,7 +21228,12 @@ function fitMobileBoard() {
     });
   });
   const baseRowsH = baseH.reduce((a, b) => a + b, 0);
-  const zoom = Math.floor(Math.min(availW / needW, availH / baseRowsH) * 1000) / 1000;
+  let zoom = Math.floor(Math.min(availW / needW, availH / baseRowsH) * 1000) / 1000;
+  // 画面の大きさが同じ間は、前に決めた倍率をそのまま使う (2026-12-06, per user のスマホ版の動画「エリアの大きさが変わる」-- 1秒ごとに
+  // 測り直すたびに測った値が少し揺れて、エリアが伸び縮みしていた)。画面の縦横が変わった時(回した時など)だけ決め直す。
+  const fitKey = `${window.innerWidth}x${window.innerHeight}`;
+  if (fitMobileBoard.last && fitMobileBoard.last.key === fitKey) zoom = fitMobileBoard.last.zoom;
+  else fitMobileBoard.last = { key: fitKey, zoom };
   if (zoom > 0 && Math.abs(zoom - 1) > 0.01) rows.forEach((row) => { row.style.zoom = String(zoom); });
 }
 function setupMobileTabSystem() {
