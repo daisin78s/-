@@ -10377,6 +10377,22 @@ function renderMobileOwnDiceRow(state, next) {
     });
     turnEndEl.prepend(freeBtn);
   }
+  // ラウンドパスが光る時は、エリア画面にもラウンドパスのボタンを出す (2026-12-06, per user「スマホ版 ラウンドパスが光るとき
+  // エリア画面にラウンドパスが出てくるようにしてほしい」)。光る条件は renderRoundPassButton と同じ(ナビがラウンドパスを
+  // すすめている、または置ける場所が1つも無い)。押せない時(ダイスを置いた後など)は出さない。
+  if (!aiView && !tutorialModeActive && player.id === canPlaceDiceFor) {
+    const hasDiceLeft = player.dice.some((d) => d.placedMapId === null && !d.passed);
+    const placedThisTurn = turnActionTaken && lastTurnPlayerId === player.id;
+    const navPass = !!(navSuggestedMove && navSuggestedMove.type === 'PASS_DIE' && navSuggestedMove.playerId === player.id);
+    const noPlace = hasDiceLeft && countPlaceableMapsForPlayer(state, player.id) === 0;
+    if (hasDiceLeft && !placedThisTurn && (navPass || noPlace)) {
+      const passBtn = el('button', 'undo-button mobile-own-row__round-pass', 'ラウンドパス');
+      passBtn.type = 'button';
+      passBtn.classList.add(navPass ? 'nav-highlight' : 'change-highlight');
+      passBtn.addEventListener('click', () => { pendingRoundPassConfirm = { playerId: player.id }; render(STATE); });
+      turnEndEl.prepend(passBtn);
+    }
+  }
   container.appendChild(colorDiceEl);
   if (whiteDiceEl.childElementCount > 0) container.appendChild(whiteDiceEl);
   container.appendChild(resourcesEl);
