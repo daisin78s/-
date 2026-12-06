@@ -10661,6 +10661,9 @@ function showCardsForEffect(playerId, physicalIds) {
     window.scrollTo(0, 0);
     return;
   }
+  // リプレイ中はスクロールしない(エリアを見たまま) (2026-12-06, per user「リプレイを見るとき タブレットだと視点が上下しすぎて
+  // 見にくい 必要なのは主にエリア画面」-- タップ・アンタップの演出のたびに獲得カードの欄まで行って戻っていた)。
+  if (replayMode) return;
   nextFrames(1, () => {
     const cell = physicalIds.map((id) => document.querySelector(`#player-cards [data-physical-id="${id}"]`)).find(Boolean);
     if (cell) cell.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -10669,6 +10672,7 @@ function showCardsForEffect(playerId, physicalIds) {
 function returnToBoardAfterEffect() {
   if (round3WatchActive) return;
   if (isMobileLayout()) { applyMobileActiveTab('board'); return; }
+  if (replayMode) return; // リプレイ中はスクロールしない(showCardsForEffect参照)
   const board = document.getElementById('board');
   if (board) board.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
