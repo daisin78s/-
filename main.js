@@ -19768,6 +19768,7 @@ function renderCore(state) {
   fitMobileShopWidth();
   fitDesktopShopCards();
   renderBoard(state, next);
+  applyFarmExtensionDesktop();
   renderPlayers(state, next);
   placeDesktopControls(state, next);
   fitMobileBoard();
@@ -21207,6 +21208,44 @@ function fitMobileShopWidth() {
  * に合わせるので、はみ出さずに、どちらか一方がちょうど埋まる。 */
 // エリアの外枠の高さ(倍率を掛ける前のpx、上段・下段) -- ゲーム開始時(1R)の自然な高さ。エリアは毎回同じ10枚なので固定値で持つ。
 const MOBILE_BOARD_ROW_BASE_H = [110, 139];
+// 小麦畑LV2・農園LV2は置き場所が6つ(2段)になったので、その2段目の分だけ外枠を下にはみ出させ、真下の酒場・訓練場を
+// 同じだけ上からへこませる (2026-12-06, per user「小麦畑 農園変更しました スロットが増えます その分 エリアの外枠を下に
+// はみ出して下さい 酒場 訓練場は そのスロット分 へこませてください」)。上の段の高さは変えない。
+const FARM_EXTENSION_PAIRS = [['MAP001', 'MAP006'], ['MAP002', 'MAP007']]; // [はみ出すエリア, その真下のエリア]
+/** そのエリアの置き場所の2段目から下の高さ(1段なら0)。 */
+function farmExtensionPx(tile) {
+  const slots = tile && tile.querySelector('.map-tile__slots');
+  const first = slots && slots.querySelector('.slot');
+  if (!slots || !first) return 0;
+  const extra = slots.getBoundingClientRect().height - first.getBoundingClientRect().height;
+  return extra > 4 ? extra : 0;
+}
+function farmTilePair(board, mapId) { return board.querySelector(`.map-tile[data-map-id="${mapId}"]`); }
+function resetFarmExtension(board) {
+  for (const [a, b] of FARM_EXTENSION_PAIRS) {
+    for (const t of [farmTilePair(board, a), farmTilePair(board, b)]) {
+      if (!t) continue;
+      t.style.marginTop = ''; t.style.marginBottom = ''; t.style.position = ''; t.style.zIndex = '';
+    }
+  }
+}
+/** PC・タブレット: 小麦畑・農園のはみ出しと酒場・訓練場のへこみ(スマホはfitMobileBoardの中で、外枠の固定と一緒にする)。 */
+function applyFarmExtensionDesktop() {
+  const board = document.getElementById('board');
+  if (!board || isMobileLayout()) return;
+  resetFarmExtension(board);
+  for (const [a, b] of FARM_EXTENSION_PAIRS) {
+    const top = farmTilePair(board, a);
+    const below = farmTilePair(board, b);
+    const extra = farmExtensionPx(top);
+    if (!top || !below || !extra) continue;
+    top.style.marginBottom = `-${extra}px`;
+    top.style.position = 'relative';
+    top.style.zIndex = '2';
+    below.style.marginTop = `${extra}px`;
+  }
+}
+
 function fitMobileBoard() {
   const board = document.getElementById('board');
   if (!board) return;
@@ -21220,6 +21259,7 @@ function fitMobileBoard() {
       [...tile.children].forEach((c) => { c.style.zoom = ''; c.style.flexShrink = ''; });
     });
   });
+  if (isMobileLayout()) resetFarmExtension(board);
   if (!window.matchMedia('(max-width: 760px) and (orientation: landscape), (max-height: 500px) and (orientation: landscape)').matches) return;
   if (mobileActiveTab !== 'board' || rows.length === 0 || board.clientWidth === 0) return;
   const style = getComputedStyle(board);
@@ -21235,10 +21275,24 @@ function fitMobileBoard() {
   // 全部のエリアが一緒に縮んでいた。外枠の高さは1Rの高さ(MOBILE_BOARD_ROW_BASE_H)に固定し、倍率もそれで決める。
   // 中身がはみ出すエリアだけ、そのエリアの中身を縮めて枠に収める。
   const baseH = rows.map((row, i) => MOBILE_BOARD_ROW_BASE_H[i] || row.getBoundingClientRect().height);
+  // 小麦畑LV2・農園LV2のはみ出しと、真下の酒場・訓練場のへこみ(FARM_EXTENSION_PAIRS参照)。測るのは外枠を固定する前(自然な高さ)。
+  const heightDelta = new Map();
+  for (const [a, b] of FARM_EXTENSION_PAIRS) {
+    const top = farmTilePair(board, a);
+    const below = farmTilePair(board, b);
+    const extra = farmExtensionPx(top);
+    if (!top || !below || !extra) continue;
+    heightDelta.set(top, extra);
+    heightDelta.set(below, -extra);
+    top.style.marginBottom = `-${extra}px`;
+    top.style.position = 'relative';
+    top.style.zIndex = '2';
+    below.style.marginTop = `${extra}px`;
+  }
   rows.forEach((row, i) => {
     row.style.height = `${baseH[i]}px`;
     row.querySelectorAll(':scope .map-tile').forEach((tile) => {
-      tile.style.height = `${baseH[i]}px`;
+      tile.style.height = `${baseH[i] + (heightDelta.get(tile) || 0)}px`;
       tile.style.overflow = 'hidden';
       // 中の欄は押しつぶさない(枠が固定なので、縮めないと欄同士が重なる)。はみ出す分は中身ごと縮める。
       [...tile.children].forEach((c) => { c.style.flexShrink = '0'; });
