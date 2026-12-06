@@ -453,9 +453,10 @@ class MoveGenerator {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
     }
     moves = this.#withPreConvertedTaps(state, index, player, moves);
-    // (2026-12-06 Ver.1.3570で「1R〜3Rは置いた後に出さない」にしたが、Ver.1.3572の「置いた後の資源を換えるだけのタップは、
-    // ターン終了より10点以上良い時だけ選ぶ」(ai-player.jsのCONVERSION_TAP_MARGIN)でまとめて扱うので外した、per user「はずして」。)
-    moves.push(...this.#shortKConversionTaps(state, index, playerId, player, moves));
+    // 1R〜3Rはダイスを置いた後には出さない (2026-12-06, per user のナビのバグ報告「ここで料理人は損では」→「小麦畑のレベルを上げた後に
+    // C→K*2をして料理人をしている件」-- 一度外した(Ver.1.3573「はずして」)が、使う・使わないを42試合ずつ最後まで打たせて比べると
+    // 57.6点と57.2点で同じだったので、「おなじなら 進めない方向で」で戻した)。4Rは最後の点で比べる(turnPaddedConversionCount)。
+    if (!context.hasPlacedDieThisTurn || (state.round || 1) >= 4) moves.push(...this.#shortKConversionTaps(state, index, playerId, player, moves));
     moves.push(...this.#dieTapOnBuildCardMoves(state, index, playerId, player));
     // ローマ市街・図書館・市場(〇を全部換えるエリア、CHANGE(K,A|B|C,ALL))に置く手は、必ず先に使用料を全部取ってから置く1つの手にする
     // (move.preCollect {mapId, mapIds}、simulator.applyInPlaceが先に全部取る。画面ではmain.jsのnavStepで1か所ずつ取る1歩)。
