@@ -159,7 +159,7 @@ function giveCard(state, faceId, playerId) {
 {
   const state = freshState(2);
   giveCard(state, 'M001', 'P1');
-  check('Owned M001 contributes its own eval-table value PLUS its printed VP * VP-weight, not the raw VP count', evaluator.score(state, 'P1'), evalTable[2].M001 + (require('../src/data-loader').getCardRow(index, 'M001').VP) * evalTable[2].VP);
+  check('Owned M001 contributes its own eval-table value PLUS its printed VP * VP-weight, not the raw VP count', evaluator.score(state, 'P1'), (evalTable[2].M001 || 0) + (require('../src/data-loader').getCardRow(index, 'M001').VP) * evalTable[2].VP);
 }
 
 // ---------------------------------------------------------------------------
@@ -444,7 +444,7 @@ function stateWithM012InShop(round) {
   p2.resources.C = 14; // M012's full COST
   const withoutM012Risk = evaluator.score(freshState(1), 'P1'); // 0, no cards/resources/dice at all
   const withM012Risk = evaluator.score(state, 'P1');
-  check('An opponent who can already afford M012 right now subtracts its would-be value from the score', withM012Risk, withoutM012Risk - (evalTable[1].M012 + (require('../src/data-loader').getCardRow(index, 'M012').VP) * evalTable[1].VP));
+  check('An opponent who can already afford M012 right now subtracts its would-be value from the score', withM012Risk, withoutM012Risk - ((evalTable[1].M012 || 0) + (require('../src/data-loader').getCardRow(index, 'M012').VP) * evalTable[1].VP));
 }
 {
   const state = stateWithM012InShop(1);
@@ -554,7 +554,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   check(
     'Losing exclusivity (an opponent starts also qualifying) swings the score by bonus-lost + penalty-gained',
     Math.round(evaluator.score(stateWithP1Qualifying(false), 'P1') * 1e6) / 1e6,
-    Math.round((evaluator.score(stateWithP1Qualifying(true), 'P1') + (evalTable[3].M012 + (require('../src/data-loader').getCardRow(index, 'M012').VP) * evalTable[3].VP)) * 1e6) / 1e6,
+    Math.round((evaluator.score(stateWithP1Qualifying(true), 'P1') + ((evalTable[3].M012 || 0) + (require('../src/data-loader').getCardRow(index, 'M012').VP) * evalTable[3].VP)) * 1e6) / 1e6,
   );
 }
 {
