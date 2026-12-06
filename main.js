@@ -3827,7 +3827,13 @@ function handleStaleOnlinePush(current, rejectedJson) {
   let rejected = null;
   let latest = null;
   try { rejected = JSON.parse(rejectedJson); latest = JSON.parse(current.state); } catch (e) { return; }
-  reportOnlineSyncAnomaly({ reason: 'ONLINE_STALE_PUSH_REJECTED', playerId: localSeatId || null,
+  // ゲームが終わった直後は、どの端末も終わりの状態を送るので、先に書いた1台以外は必ずはねられる。両方ともゲーム終了で、
+  // 全員の点(VPと持っているカード)が同じなら、おかしな状態ではないので報告しない (2026-12-06, per user のバグ報告の確認 --
+  // ゲームの終わりに全員分の「受け付けられなかった」が自動で上がっていた)。新しい方の状態はそのまま反映する。
+  const sameFinal = rejected && latest && rejected.phase === 'GAME_END' && latest.phase === 'GAME_END'
+    && JSON.stringify((rejected.players || []).map((p) => [p.id, p.resources && p.resources.VP, p.ownedCardPhysicalIds]))
+      === JSON.stringify((latest.players || []).map((p) => [p.id, p.resources && p.resources.VP, p.ownedCardPhysicalIds]));
+  if (!sameFinal) reportOnlineSyncAnomaly({ reason: 'ONLINE_STALE_PUSH_REJECTED', playerId: localSeatId || null,
     detail: `この端末が送った状態(元の番号${onlineStateRev})より新しい状態(番号${current.stateRev})を、ほかの端末がすでに書いていたため受け付けられなかった` }, rejected, latest);
   noteOnlineStateRev(current.state, current.stateRev);
   noteOnlineSeenRev(current.stateRev);
