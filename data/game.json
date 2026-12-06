@@ -1003,12 +1003,12 @@
       "VP": 1,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "ADD(6K)",
+      "TAP": "ADD(7K)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると〇6個を得る\nラテン名アグリコラ"
+      "INST": "タップすると〇7個を得る"
     },
     {
       "ID": "C202B",
