@@ -656,13 +656,7 @@ class Evaluator {
     // not once per group: with a 3-member group, owning one while the OTHER two are still both unclaimed
     // is exactly as good regardless of the group's total size, so this doesn't scale down just because the
     // group happens to have more members.
-    for (const group of [FEE_OPPORTUNITY_GROUP_A, FEE_OPPORTUNITY_GROUP_B]) {
-      for (const member of group.members) {
-        if (!player.ownedCardPhysicalIds.includes(member.id)) continue;
-        const othersAllUnclaimed = group.members.every((other) => other === member || !state.maps[other.mapId] || state.maps[other.mapId].feeOwnerId === null);
-        if (othersAllUnclaimed) total += v(group.bonusId);
-      }
-    }
+    // 未支配ボーナス(小麦畑農園・城下町大聖堂ギルド)はALL*ALL(評価値ALL)ができて役目を終えたので外した (2026-12-06, per user「これらのもの消してください」「ALL*ALLを作った時点で役目を終えています」)。
 
     // Already-banked usage fee on an owned map (2026-10-11, per user question: "AIは例えば訓練場に使用料
     // が2Kたまっていて訓練場の支配がまだ誰も持っていないとき それを認識できますか" -> confirmed no, then
@@ -834,15 +828,7 @@ class Evaluator {
     // summed across every such monument, not just the best one, since a state with several
     // simultaneously-grabbable exclusive monuments really is that much more valuable than one with just
     // one.
-    if (round >= 3 && state.shops && state.shops.M) {
-      for (const faceId of Object.values(state.shops.M.slots)) {
-        if (!faceId) continue;
-        if (monumentAtRiskFromOpponents(state, this.index, playerId, faceId)) continue;
-        if (monumentSecurableByPlayer(state, this.index, playerId, faceId)) {
-          total += v('モニュメント確保ボーナス');
-        }
-      }
-    }
+    // モニュメント確保ボーナスはALL*ALL(評価値ALL)ができて役目を終えたので外した (2026-12-06, per user「これらのもの消してください」「ALL*ALLを作った時点で役目を終えています」)。
 
     // Owned-card synergy bonuses (2026-09-07, per user report: "このゲームはすでに獲得されているカードとの
     // 相性で獲得点数の最大効率も変わります" -- e.g. 聖女/王女(ONCE=UNTAP_CHOICE(SELF,3), fired once per
@@ -881,9 +867,7 @@ class Evaluator {
         const inst = state.cards[pid];
         if (inst && inst.tapped && DIE_CHANGE_FACE_IDS.has(inst.currentFaceId)) total -= DIE_CHANGE_USE_PENALTY;
       }
-      if (ownsFairyOrPrincess) {
-        total += tappedUntapSynergyCount * v('聖女王女ラウンドタップ相性');
-      }
+      // 聖女王女ラウンドタップ相性はALL*ALL(評価値ALL)ができて役目を終えたので外した (2026-12-06, per user「これらのもの消してください」「ALL*ALLを作った時点で役目を終えています」)。
       // 農園/小麦畑/農場主(A004/A005/C201, either tier) x 晩餐会(物理id M401->M403、2026-10-13の宝物庫追加
       // に伴うモニュメント再編で移動, COST=9K, final VP_MODIFIER per K held): a K-stockpiling economy
       // already in place makes 晩餐会 both easier to afford and more valuable once owned -- credited once
@@ -900,9 +884,7 @@ class Evaluator {
       const banquetHallInst = state.cards['M403'];
       const ownsBanquetHall = !!banquetHallInst && banquetHallInst.ownerId === playerId;
       // R3はしない(上で晩餐会のVPを今の〇の数で数える) (2026-11-25, per user のナビのバグ報告「ここで晩餐会はなぜ 食料もそんなにないし」→「相性の加点大きすぎかな」→ 案A「R3も今の〇の数で終わったら何VPかで数え、相性の加点はやめる」に「これで」)。
-      if (ownsFarmSynergy && ownsBanquetHall && round !== 3) {
-        total += v('晩餐会食料生産相性');
-      }
+      // 晩餐会食料生産相性はALL*ALL(評価値ALL)ができて役目を終えたので外した (2026-12-06, per user「これらのもの消してください」「ALL*ALLを作った時点で役目を終えています」)。
       // 元老院の支配(A301, either tier) x SENATE_SYNERGY_FACE_IDS (see that const's own doc): credited
       // once per qualifying card actually owned -- unlike the 聖女/王女 bonus above, ownership alone is
       // enough here (no tapped-state gating; 双星's dice grant/実業家's per-BUILD K/育成者's per-die-gain
@@ -911,13 +893,7 @@ class Evaluator {
         const inst = state.cards[pid];
         return inst && (inst.currentFaceId === 'A301A' || inst.currentFaceId === 'A301B');
       });
-      if (ownsSenate) {
-        const senateSynergyCount = player.ownedCardPhysicalIds.reduce((n, pid) => {
-          const inst = state.cards[pid];
-          return inst && SENATE_SYNERGY_FACE_IDS.has(inst.currentFaceId) ? n + 1 : n;
-        }, 0);
-        total += senateSynergyCount * v('元老院支配拡張相性');
-      }
+      // 元老院支配拡張相性はALL*ALL(評価値ALL)ができて役目を終えたので外した (2026-12-06, per user「これらのもの消してください」「ALL*ALLを作った時点で役目を終えています」)。
     }
 
     // Monument-acquisition incentive (2026-08-29, opt-in via policy.monumentIncentiveAware -- "AI LV4"

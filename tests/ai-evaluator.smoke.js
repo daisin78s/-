@@ -41,24 +41,8 @@ raw['評価値ALL'] = [
 for (const name of ['複合ダイス強化で水道橋を獲得', '複合ダイス強化でティトゥス凱旋門を獲得', '複合ダイス強化でトラヤヌス騎馬像を獲得', '複合ダイス強化でオスティア灯台を獲得', '複合ダイス強化で黄金宮殿を獲得', '複合ダイス強化でテルマエ（公衆浴場）を獲得']) {
   raw['評価値_戦略'].push({ NAME: name, '1R': '', '2R': '', '3R': '', '4R': 999 });
 }
-// 評価値's own 'モニュメント確保ボーナス' row (2026-09-06, per user report: AI skipping reachable, exclusive
-// monuments in favor of economy cards -- see evaluator.js's own "exclusive monument-securing bonus" doc)
-// is genuinely seeded at 0/0/0/0 in the real sheet until GA training discovers a value worth deploying --
-// patched here to nonzero round-3/4 numbers purely so the tests below can exercise the mechanism.
-{
-  const row = raw['評価値'].find((r) => r.ID === 'モニュメント確保ボーナス');
-  row['3R'] = 50;
-  row['4R'] = 80;
-}
-// 評価値's own '聖女王女ラウンドタップ相性'/'晩餐会食料生産相性' rows (2026-09-07, per user report on
-// owned-card synergy -- see evaluator.js's own doc) are genuinely seeded at 0/0/0/0 until GA/replay
-// training discovers a value -- patched here to a nonzero round-3 number purely so the tests below can
-// exercise the mechanism, same pattern as モニュメント確保ボーナス's own patch just above.
-{
-  raw['評価値'].find((r) => r.ID === '聖女王女ラウンドタップ相性')['3R'] = 20;
-  raw['評価値'].find((r) => r.ID === '晩餐会食料生産相性')['3R'] = 30;
-  raw['評価値'].find((r) => r.ID === '元老院支配拡張相性')['3R'] = 15;
-}
+// モニュメント確保ボーナス・聖女王女ラウンドタップ相性・晩餐会食料生産相性・元老院支配拡張相性の行は、2026-12-06に評価値シートから
+// 消した(ALL*ALLで役目を終えた)ので、ここで値を入れる準備もやめた。
 const evalTable = buildEvalTable(raw);
 // 「LVアップの見込み」(2026-11-30)はこのファイルの古いテスト(カード1枚の値だけを見る)では0にし、下の専用テストで確かめる。
 const lvupRates = [1, 2, 3, 4].map((r) => [evalTable[r]['LVアップ見込み'], evalTable[r]['LVアップ見込み資源']]);
@@ -349,7 +333,7 @@ function dominate(state, mapId, playerId) {
   const state = freshState(1);
   giveCard(state, 'A004A', 'P1'); // 小麦畑, sibling 農園(MAP002) never claimed by anyone in this state
   dominate(state, 'MAP001', 'P1'); // 小麦畑's own map -- doesn't disqualify ITS OWN bonus, only checks OTHERS
-  check('Owning 小麦畑 while 農園 remains unclaimed by anyone credits the fee-opportunity bonus', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1]['小麦畑農園未支配ボーナス']));
+  check('Owning 小麦畑 while 農園 remains unclaimed: no fee-opportunity bonus any more (2026-12-06: ALL*ALLで役目を終えて外した)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A));
 }
 {
   const state = freshState(2);
@@ -386,7 +370,7 @@ function dominate(state, mapId, playerId) {
   const state = freshState(1);
   giveCard(state, 'A001A', 'P1'); // 城下町, both 大聖堂(MAP004) and ギルド(MAP005) still unclaimed
   dominate(state, 'MAP003', 'P1');
-  check('城下町 owned with BOTH other GROUP_B members unclaimed credits the fee-opportunity bonus', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A001A + evalTable[1]['城下町大聖堂ギルド未支配ボーナス']));
+  check('城下町 owned with BOTH other GROUP_B members unclaimed: no fee-opportunity bonus any more (2026-12-06: ALL*ALLで役目を終えて外した)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A001A));
 }
 
 // ---------------------------------------------------------------------------
@@ -520,16 +504,16 @@ function stateWithP1QualifyingHand(round, includeMonument) {
 }
 {
   check(
-    'Round 3: a monument only I can currently build credits the new bonus (+50)',
+    'Round 3: a monument only I can currently build: no 確保ボーナス any more (2026-12-06: ALL*ALLで役目を終えて外した)',
     evaluator.score(stateWithP1QualifyingHand(3, true), 'P1'),
-    evaluator.score(stateWithP1QualifyingHand(3, false), 'P1') + 50,
+    evaluator.score(stateWithP1QualifyingHand(3, false), 'P1'),
   );
 }
 {
   check(
     'Round 4 uses its own round value (+80), not round 3\'s',
     evaluator.score(stateWithP1QualifyingHand(4, true), 'P1'),
-    evaluator.score(stateWithP1QualifyingHand(4, false), 'P1') + 80,
+    evaluator.score(stateWithP1QualifyingHand(4, false), 'P1'),
   );
 }
 {
@@ -570,7 +554,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   check(
     'Losing exclusivity (an opponent starts also qualifying) swings the score by bonus-lost + penalty-gained',
     Math.round(evaluator.score(stateWithP1Qualifying(false), 'P1') * 1e6) / 1e6,
-    Math.round((evaluator.score(stateWithP1Qualifying(true), 'P1') + 50 + (evalTable[3].M012 + (require('../src/data-loader').getCardRow(index, 'M012').VP) * evalTable[3].VP)) * 1e6) / 1e6,
+    Math.round((evaluator.score(stateWithP1Qualifying(true), 'P1') + (evalTable[3].M012 + (require('../src/data-loader').getCardRow(index, 'M012').VP) * evalTable[3].VP)) * 1e6) / 1e6,
   );
 }
 {
@@ -592,7 +576,7 @@ function stateWithP1QualifyingHand(round, includeMonument) {
   check(
     'A second simultaneously-securable exclusive monument adds its own bonus on top (accumulates, not just the best one)',
     evaluator.score(stateWithTwoMonumentCandidates(true), 'P1'),
-    evaluator.score(stateWithTwoMonumentCandidates(false), 'P1') + 50,
+    evaluator.score(stateWithTwoMonumentCandidates(false), 'P1'),
   );
 }
 
@@ -1113,7 +1097,7 @@ index.raw.QST = [
   check(
     '王女 + 2 tapped ラウンドタップ cards credits the synergy bonus twice, vs both untapped',
     evaluator.score(makeState(true), 'P1') - evaluator.score(makeState(false), 'P1'),
-    2 * 20,
+    0, // 聖女王女ラウンドタップ相性 (2026-12-06: ALL*ALLで役目を終えて外した)
   );
 }
 {
@@ -1176,7 +1160,7 @@ index.raw.QST = [
   giveCard(both2, 'M403', 'P1');
   const onlyBanquet2 = freshState(2);
   giveCard(onlyBanquet2, 'M403', 'P1');
-  check('R2: 農場主 + 晩餐会 both owned by P1 credits the synergy bonus', evaluator.score(both2, 'P1') - evaluator.score(onlyBanquet2, 'P1'), evalTable[2].C201A + evalTable[2]['晩餐会食料生産相性']);
+  check('R2: 農場主 + 晩餐会 both owned by P1 credits the synergy bonus', evaluator.score(both2, 'P1') - evaluator.score(onlyBanquet2, 'P1'), evalTable[2].C201A); // 晩餐会食料生産相性 (2026-12-06: ALL*ALLで役目を終えて外した)
 }
 {
   // 晩餐会 already owned (by anyone) -- no longer "unclaimed", no credit.
@@ -1215,12 +1199,12 @@ index.raw.QST = [
   check(
     '元老院 + 導き(運命の導きLV1) credits the synergy bonus once (+15)',
     round6(evaluator.score(withMichibiki(), 'P1') - evaluator.score(base(), 'P1')),
-    round6(evalTable[round].B003A + 15),
+    round6(evalTable[round].B003A), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した)
   );
   check(
     '元老院 + JOB010/宮廷人 credits the synergy bonus once (+15)',
     round6(evaluator.score(withJob007(), 'P1') - evaluator.score(base(), 'P1')),
-    round6((evalTable[round].JOB010 || 0) + 15), // JOB008/JOB004/JOB010 have no row in the main 評価値 sheet (0 base)
+    round6((evalTable[round].JOB010 || 0)), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した) // JOB008/JOB004/JOB010 have no row in the main 評価値 sheet (0 base)
   );
 }
 {
@@ -1245,7 +1229,7 @@ index.raw.QST = [
   check(
     '元老院 + 双星 + 実業家 + 育成者 credits the synergy bonus 3 times (+45)',
     round6(evaluator.score(state, 'P1') - evaluator.score(baseline, 'P1')),
-    round6(evalTable[3].B201A + (evalTable[3].JOB008 || 0) + (evalTable[3].JOB004 || 0) + 3 * 15), // JOB008/JOB004 have no row in the main 評価値 sheet (0 base)
+    round6(evalTable[3].B201A + (evalTable[3].JOB008 || 0) + (evalTable[3].JOB004 || 0)), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した) // JOB008/JOB004 have no row in the main 評価値 sheet (0 base)
   );
 }
 
