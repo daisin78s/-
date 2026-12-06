@@ -1699,6 +1699,9 @@ function aiWorkerSelectMove(state, playerId, options) {
     const ok = results.filter(Boolean);
     if (ok.length === 0) throw new Error('AI workers failed');
     const withEndgame = ok.filter((r) => r.endgame);
+    // 相手に取られる危なさのあるカード(ai-player.jsのcontestedBuildKeys、2026-12-06)
+    let contested = null;
+    try { contested = aiPlayerMod.contestedBuildKeys(state, INDEX, playerId); } catch (e) { contested = null; }
     // 点が同じなら、カードを早く取る手順の方(ai-player.jsのendgameFirstBuildStep、2026-11-25)。
     // 何ターン目に取るかで比べる(2026-12-03、ai-player.jsのbuildsEarlierと同じ)
     const firstBuild = (r) => {
@@ -1724,8 +1727,8 @@ function aiWorkerSelectMove(state, playerId, options) {
       if (earlier(b, a)) return true;
       if (earlier(a, b)) return false;
       // このターンにVPの大きいカードを取る手順を先に(2026-12-06、ai-player.jsのturnBuildVp参照)
-      const bvb = aiPlayerMod.turnBuildVp(b.endgame.plan && b.endgame.plan.steps);
-      const bva = aiPlayerMod.turnBuildVp(a.endgame.plan && a.endgame.plan.steps);
+      const bvb = aiPlayerMod.turnBuildVp(b.endgame.plan && b.endgame.plan.steps, contested);
+      const bva = aiPlayerMod.turnBuildVp(a.endgame.plan && a.endgame.plan.steps, contested);
       if (bvb !== bva) return bvb > bva;
       // このターン終了後の資源の点(2026-12-03、ai-player.jsのendgameBetter参照)
       const tb = b.endgame.plan && b.endgame.plan.te;

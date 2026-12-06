@@ -14,7 +14,7 @@ const { applyInPlace } = require('./simulator');
 const { bareTapKind } = require('./move-generator');
 const { getCardRow } = require('../data-loader');
 const { parse } = require('../dsl-parser');
-const { lowerProgram } = require('../command-builder');
+const { lowerProgram, lowerCostList } = require('../command-builder');
 const { resourceHoldingValue } = require('./eval-table');
 // ダイスの目を変える/☆にするだけのタップ(基礎学問・高等学問・幾何学)。#isPointlessDieTap参照。
 const DIE_ONLY_TAP_KINDS = new Set(['SET_DICE_ANY', 'SET_DIE_VALUE', 'CHANGE_DIE_VALUE', 'SET_WILDCARD']);
@@ -1250,6 +1250,7 @@ class AIPlayer {
   }
 
   #endgameSearch(state0, playerId, placed0, limitMs, shard = null) {
+    contestedKeys = contestedBuildKeys(state0, this.index, playerId);
     const mine = (i) => !shard || shard.count <= 1 || i % shard.count === shard.index; // 手分けの受け持ち
     const t0 = Date.now();
     const root = AIPlayer.#endgameRoot(state0, playerId);
@@ -1634,12 +1635,32 @@ function turnDiceCount(plan) {
  * すすめてくる」-- 最後の点もターン終了後の資源も同じ時、基礎学問で☆にしてから置く手順が、残った資源の小数の差で選ばれることが
  * あった。同じなら使う回数の少ない手順を選ぶ)。 */
 let buildVpIndex = null;
-/** このターンに取る・LVアップするカードの印刷のVPの合計。 */
-function turnBuildVp(plan) {
+let contestedKeys = null;
+/** 相手のだれかが今の資源で払えるショップのカード(代わり払いも含む、ダイスの目は見ない) (2026-12-06, per user「帝都建設がほかの
+ * プレイヤーに絶対にとられないならそれが正解」→ 案「それでいい」)。LVアップ(自分のカード)は入らない。 */
+function contestedBuildKeys(state, index, playerId) {
+  const keys = new Set();
+  for (const shop of Object.values(state.shops || {})) {
+    for (const faceId of Object.values(shop.slots || {})) {
+      if (!faceId || keys.has(faceId)) continue;
+      let costItems;
+      try { costItems = lowerCostList(getCardRow(index, faceId).COST); } catch (e) { continue; }
+      for (const p of state.players) {
+        if (p.id === playerId) continue;
+        let ok = false;
+        try { ok = executor.resolvePayment(state, index, p.id, costItems).ok; } catch (e) { ok = false; }
+        if (ok) { keys.add(faceId); break; }
+      }
+    }
+  }
+  return keys;
+}
+/** このターンに取るカードのうち、相手に取られる危なさがあるもの(contested)の印刷のVPの合計。 */
+function turnBuildVp(plan, contested = contestedKeys) {
   let vp = 0;
   for (const st of turnMovesOf(plan)) {
     const key = st.m.buildCandidateKey;
-    if (!key || !buildVpIndex) continue;
+    if (!key || !buildVpIndex || !contested || !contested.has(key)) continue;
     try { const row = getCardRow(buildVpIndex, String(key).replace(/^U:/, '')); if (typeof row.VP === 'number') vp += row.VP; } catch (e) { /* ignore */ }
   }
   return vp;
@@ -1784,6 +1805,6 @@ function removeDominatedPlacements(scored, state, playerId) {
   for (let i = scored.length - 1; i >= 0; i--) if (dominated.has(scored[i])) scored.splice(i, 1);
 }
 
-module.exports = { AIPlayer, turnTapCount, turnDiceCount, turnPaddedConversionCount, turnBuildVp };
+module.exports = { AIPlayer, turnTapCount, turnDiceCount, turnPaddedConversionCount, turnBuildVp, contestedBuildKeys };
 
 })();
