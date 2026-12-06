@@ -1319,14 +1319,20 @@ body.desktop-scaled #player-cards .player-role-control__option { padding: 3px 9p
   border-color: var(--nav-highlight);
   background: var(--nav-highlight-soft);
   box-shadow: 0 0 0 3px var(--nav-highlight), 0 0 12px 4px var(--nav-highlight);
-  animation: nav-highlight-pulse 1.1s ease-in-out infinite;
+  animation: nav-highlight-pulse 2.4s linear infinite;
 }
 
 /* 2026-11-23, per user のバグ報告「緑に光るのが目立たないため分かりにくい」: 太く・明るく・点滅を大きく(まず強めにして、
    iPadで見てもらって調整する)。 */
+/* 2026-12-06, per user「ナビの光るの 緑のプレイヤーのエリアだと見えにくい」→「レインボーの光はどう？」: 光の色を虹の色で
+   順番に変える(どのプレイヤーの色の上でも見えるように)。太さの脈打ち方は今までどおり。 */
 @keyframes nav-highlight-pulse {
-  0%, 100% { box-shadow: 0 0 0 3px var(--nav-highlight), 0 0 12px 4px var(--nav-highlight); }
-  50% { box-shadow: 0 0 0 5px var(--nav-highlight), 0 0 26px 10px var(--nav-highlight); }
+  0%, 100% { border-color: #ff3b30; box-shadow: 0 0 0 3px #ff3b30, 0 0 12px 4px #ff3b30; }
+  17% { border-color: #ff9500; box-shadow: 0 0 0 4px #ff9500, 0 0 18px 6px #ff9500; }
+  33% { border-color: #ffd60a; box-shadow: 0 0 0 5px #ffd60a, 0 0 26px 10px #ffd60a; }
+  50% { border-color: #34c759; box-shadow: 0 0 0 5px #34c759, 0 0 26px 10px #34c759; }
+  67% { border-color: #00c7ff; box-shadow: 0 0 0 5px #00c7ff, 0 0 26px 10px #00c7ff; }
+  83% { border-color: #af52de; box-shadow: 0 0 0 4px #af52de, 0 0 18px 6px #af52de; }
 }
 
 /* JOB003/道化 (2026-08-19): with a single ☆ die selected, the whole tile is clickable (the engine picks
@@ -1362,12 +1368,12 @@ body.desktop-scaled #player-cards .player-role-control__option { padding: 3px 9p
   border-color: var(--nav-highlight);
   background: var(--nav-highlight-soft);
   box-shadow: 0 0 0 3px var(--nav-highlight), 0 0 12px 4px var(--nav-highlight);
-  animation: nav-highlight-pulse 1.1s ease-in-out infinite;
+  animation: nav-highlight-pulse 2.4s linear infinite;
 }
 
 /* .change-highlight--pending(ダイス用、形は変えずアニメーションだけ付ける)と同じ考え方の緑版。 */
 .nav-highlight--pending {
-  animation: nav-highlight-pulse 1.1s ease-in-out infinite;
+  animation: nav-highlight-pulse 2.4s linear infinite;
 }
 
 /* チュートリアル中の「光る」をもっと目立たせる (2026-09-29, per user request: "光るアニメーションもう少し目立つように
