@@ -24,14 +24,22 @@
 const { getAreaRow } = require('../data-loader');
 const { getSlotRequirements } = require('../board');
 
-/** Lower sorts first (more preferred). 0 = an EX slot on the mover's own AREA; 1 = everything else
+// 3R・4Rは、元老院・孤児院・酒場ではEXを残して、ほかの置き場所から使う (2026-12-07, per user「AIがEXから優先的に使う件
+// 元老院 孤児院酒場は 3R4R EXを残して ほかからつかうように」)。EXは持ち主しか使えないので後に残せる。ほかのエリアは今まで通り。
+const KEEP_EX_AREA_NAME = /^(元老院|孤児院|酒場)/;
+
+/** Lower sorts first (more preferred). 0 = an EX slot on the mover's own AREA (R1-3), or a non-EX slot on
+ * the mover's own 元老院/孤児院/酒場 (R3-4); 2 = an EX slot on those (R3-4); 1 = everything else
  * (a non-EX slot, a slot on someone else's/unowned AREA, or a move with no slot at all). */
 function exSlotRank(state, index, playerId, move) {
   if (move.slotIndex === undefined || !move.mapId) return 1;
   const map = state.maps[move.mapId];
   if (!map || map.feeOwnerId !== playerId) return 1;
-  const requirements = getSlotRequirements(getAreaRow(index, map.currentAreaId));
-  return requirements[move.slotIndex] === 'EX' ? 0 : 1;
+  const row = getAreaRow(index, map.currentAreaId);
+  const isEx = getSlotRequirements(row)[move.slotIndex] === 'EX';
+  if ((state.round || 1) >= 3 && KEEP_EX_AREA_NAME.test(String((row && row.NAME) || ''))) return isEx ? 2 : 0;
+  if ((state.round || 1) >= 4) return 1;
+  return isEx ? 0 : 1;
 }
 
 /**
@@ -43,7 +51,6 @@ function exSlotRank(state, index, playerId, move) {
  *   user's own "4Rは例外で" -- round 4 already has its own generously deep lookahead, unaffected here).
  */
 function compareExSlotPreference(state, index, playerId) {
-  if (state.round >= 4) return () => 0;
   return function compareExSlotMoves(a, b) {
     return exSlotRank(state, index, playerId, a) - exSlotRank(state, index, playerId, b);
   };
