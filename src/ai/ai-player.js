@@ -782,7 +782,10 @@ class AIPlayer {
       if (shardDeep) { if (Number.isFinite(deepScore)) shardDeep[candidateKey] = { deepScore, trace }; continue; }
       if (candidate.move.type === 'END_TURN') endTurnDeepScore = deepScore;
       // 同点なら: 研究のタップを先に(上の研究のコメント)。メインアクション同士ならその場の点が高い方 (mainActionTieBreak)。
+      // アンタップの枠を埋めるために先にタップしてから取る形(move.untapFill)は、点が同じなら選ぶ (2026-12-07, per user
+      // 「どうせアンタップするので 商人を使っておいて損はない」)。
       const tieWins = deepScore === bestDeepScore && bestEntry && (
+        (candidate.move.untapFill && !best.untapFill && candidate.move.buildCandidateKey === best.buildCandidateKey) ||
         (isResearchTap(candidate.move) && !isResearchTap(best))
         || (this.mainActionTieBreak && isMainAction(candidate.move) && isMainAction(best) && !best.buildCandidateKey && candidate.score > bestEntry.candidate.score));
       if (deepScore > bestDeepScore || tieWins) {
@@ -1823,6 +1826,7 @@ function isAreaPlacementMove(move) {
 
 function moveIdeaKey(move) {
   if ((move.type === 'PLACE_DIE' || move.type === 'PLACE_WILDCARD_DIE' || move.type === 'PLACE_DICE_GROUP') && move.mapId) {
+    if (move.untapFill && move.preTap) return `build:${move.buildCandidateKey}:untapfill:${move.preTap.physicalId}`;
     return move.buildCandidateKey ? `build:${move.buildCandidateKey}` : `area:${move.mapId}`;
   }
   if (move.type === 'BARE_TAP' && move.physicalId) return `tap:${move.physicalId}:${move.buildCandidateIndex !== undefined ? move.buildCandidateIndex : ''}`;

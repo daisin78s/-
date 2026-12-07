@@ -432,6 +432,7 @@ class MoveGenerator {
     if (!context.hasPlacedDieThisTurn) {
       moves.push(...this.#tapThenPlaceMoves(state, index, playerId, player, bareTaps, moves));
       moves.push(...this.#conversionTapThenBuildMoves(state, index, playerId, player, bareTaps, moves));
+      moves.push(...this.#untapFillTapThenBuildMoves(state, index, playerId, player, moves));
       // 目を変えるだけのタップ(ダイスを選ぶタップ)は、置く手とセットの物だけにする (2026-11-26 Ver.1.1748, per user
       // 「「タップだけの手」を外しますか？」→「はずして」)。タップだけして置かない無駄うちを無くす。宮廷人の「目を変えない」
       // タップ(skipDieChange、BZだけ)と、カードを取るタップ(研究など)はそのまま。
@@ -615,6 +616,47 @@ class MoveGenerator {
       }
       this.#placeOutcomes = null;
     }
+    return out;
+  }
+
+  /** 取るとアンタップできるカード(皇女など、ONCEがUNTAP_CHOICE(SELF,N))を取る手で、アンタップの枠が余る(タップ済みのカードがN枚
+   * より少ない)時は、まだ使っていないタップのカードを先に使ってから取る形(move.preTap {physicalId})も足す (2026-12-07, per user の
+   * ナビのバグ報告「商人使わないのなぜ」→「どうせアンタップするので 商人を使っておいて損はない」→「おねがい」)。 */
+  #untapFillTapThenBuildMoves(state, index, playerId, player, baseMoves) {
+    const owned = player.ownedCardPhysicalIds.filter((id) => state.cards[id]);
+    const tappedCount = owned.filter((id) => state.cards[id].tapped).length;
+    const untapped = owned.filter((id) => !state.cards[id].tapped);
+    if (untapped.length === 0) return [];
+    const out = [];
+    const seen = new Set();
+    const tapWorks = new Map();
+    for (const m of baseMoves) {
+      if ((m.type !== 'PLACE_DIE' && m.type !== 'PLACE_WILDCARD_DIE' && m.type !== 'PLACE_DICE_GROUP') || !m.buildCandidateKey || m.preTap || m.preConvert) continue;
+      let once = '';
+      try { once = String(getCardRow(index, String(m.buildCandidateKey).replace(/^U:/, '')).ONCE || ''); } catch (e) { continue; }
+      const um = /UNTAP_CHOICE\(SELF,(\d+)\)/.exec(once);
+      if (!um || tappedCount >= +um[1]) continue;
+      const key = `${m.mapId}|${m.buildCandidateKey}|${m.dieId || (m.dieIds || []).join(',')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const id of untapped) {
+        if (!tapWorks.has(id)) {
+          let ok = false;
+          let tapText = '';
+          try { tapText = String(getCardRow(index, state.cards[id].currentFaceId).TAP || '').trim(); } catch (e) { tapText = ''; }
+          if (tapText) try {
+            const st = cloneState(state);
+            const r = applyInPlace(st, index, { type: 'BARE_TAP', playerId, physicalId: id });
+            ok = !!(r.success && !(st.pendingChoices || []).some((c) => c.playerId === playerId && c.kind !== 'SELECT_RESOURCE_CARDS' && !(state.pendingChoices || []).includes(c)));
+          } catch (e) { ok = false; }
+          tapWorks.set(id, ok);
+        }
+        if (!tapWorks.get(id)) continue;
+        const v = { ...m, preTap: { physicalId: id }, untapFill: true };
+        if (applyInPlace(cloneState(state), index, v).success) out.push(v);
+      }
+    }
+    this.#placeOutcomes = null;
     return out;
   }
 
