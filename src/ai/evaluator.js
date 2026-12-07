@@ -501,6 +501,11 @@ class Evaluator {
     const v = (id) => evalValue(this.evalTable, round, id);
 
     let total = 0;
+    // アンタップ状態の商人(C003A/C003B)に+10 (2026-12-07, per user「アンタップ状態の商人に評価値10くらいつけてみる？」→200試合で平均2.490位、今と同じ→「入れておいて」)。
+    for (const id of player.ownedCardPhysicalIds || []) {
+      const c = state.cards && state.cards[id];
+      if (c && !c.tapped && /^C003[AB]$/.test(c.currentFaceId)) total += 10;
+    }
 
     // RESOURCE_LIMIT-aware resource scoring (2026-08-10, per user request: "K MAX7の時 1K+7Kで8Kになる
     // のは 減らして7Kとして評価" -- a resource held past an owned card's RESOURCE_LIMIT cap (e.g. 暴食/
