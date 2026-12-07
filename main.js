@@ -21187,6 +21187,25 @@ function placeOnboardStage() {
   // 「この性格を選ぶときは 初期資源カードとジョブは 赤いところに出るようにしてほしい」)。右の列のカードの写し(見るだけ)。
   const activeCon = moving.find((node) => node.classList.contains('card-group__onboard-con') && node.classList.contains('onboard-panel--active'));
   const conGroup = activeCon ? placeOnboardStage.conGroupOf.get(activeCon) : null;
+  // ジョブを選ぶ時は、その人の初期資源カードを「エリアを見る」の右に並べて見せる (2026-12-07, per user のiPadのスクリーンショット
+  // 「性格」→「初期資源カードを 赤のところに表示するようにしてほしい」)。選ぶ人の欄 = 性格のカードが描かれている欄(renderConChoice は選ぶ人だけ)。
+  if (!conGroup && moving.includes(jobPool)) {
+    const chooserGroup = [...document.querySelectorAll('#player-cards .card-group')].find((group) => {
+      const con = group.querySelector('.card-group__onboard-con');
+      return con && con.querySelector('.owned-card-cell');
+    });
+    const resCells = chooserGroup ? [...chooserGroup.querySelectorAll('.card-group__onboard-resources:not(.onboard-panel--active) .owned-card-cell')] : [];
+    if (resCells.length > 0) {
+      const row = el('div', 'onboard-stage__bottom-row');
+      row.appendChild(peekBtn);
+      const owned = el('div', 'onboard-stage__owned');
+      for (const cell of resCells) owned.appendChild(cell.cloneNode(true));
+      row.appendChild(owned);
+      stage.appendChild(row);
+    } else {
+      stage.appendChild(peekBtn);
+    }
+  } else {
   const ownedCells = conGroup ? [
     ...[...conGroup.querySelectorAll('.owned-card-cell[data-physical-id]')].filter((cell) => /^JOB/.test(cell.dataset.physicalId)),
     ...conGroup.querySelectorAll('.card-group__onboard-resources:not(.onboard-panel--active) .owned-card-cell'), // 初期資源カード
@@ -21200,6 +21219,7 @@ function placeOnboardStage() {
     stage.appendChild(row);
   } else {
     stage.appendChild(peekBtn);
+  }
   }
   if (!backBtn) {
     backBtn = el('button', 'onboard-stage__back-button', '選ぶ画面に戻る');
