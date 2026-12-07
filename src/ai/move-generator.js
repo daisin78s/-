@@ -110,6 +110,16 @@ function bareTapKind(index, faceId) {
 
 /** 建築候補の識別キー: 新規獲得ならそのカードの面ID、LVアップなら"U:"+LVアップ後の面ID。皇帝宮殿/元老院の
  * どちらで取れる手かを比べるため(#applyCastleSenatePreference参照)。 */
+/** ダイスをまとめて置いて取るカードのDICE条件(">=13"なら13)。条件の無いカード・読めない時は0。 */
+function groupDiceThreshold(index, key) {
+  try {
+    const m = /^>=(\d+)$/.exec(String(getCardRow(index, String(key).replace(/^U:/, '')).DICE || '').trim());
+    return m ? +m[1] : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
 function buildCandidateKey(candidate) {
   if (!candidate) return null;
   return candidate.type === 'UPGRADE' ? `U:${candidate.toFaceId}` : candidate.faceId;
@@ -1107,7 +1117,11 @@ class MoveGenerator {
       if (result.actionResult && result.actionResult.pendingBuild) {
         const candidates = result.actionResult.pendingBuild.candidates;
         for (let buildCandidateIndex = 0; buildCandidateIndex < candidates.length; buildCandidateIndex++) {
-          moves.push({ type: 'PLACE_DICE_GROUP', playerId, dieIds, mapId, buildCandidateIndex, buildCandidateKey: buildCandidateKey(candidates[buildCandidateIndex]) });
+          const key = buildCandidateKey(candidates[buildCandidateIndex]);
+          // 1R〜3Rは、ダイス3個まとめて取るのは2個では届かないモニュメント(水道橋などDICEが13以上)だけ (2026-12-08, per user
+          // 「灯台をダイス３個でとるような手は 弱い」→「少なくても 3Rではそうして」→「1R2Rも」)。4Rは今まで通り。
+          if (dice.length === 3 && (state.round || 1) <= 3 && !(groupDiceThreshold(index, key) > 12)) continue;
+          moves.push({ type: 'PLACE_DICE_GROUP', playerId, dieIds, mapId, buildCandidateIndex, buildCandidateKey: key });
         }
         // 「置くだけで建てない」手は出さない(#placeDieMoves参照、2026-11-25)。
       } else {
