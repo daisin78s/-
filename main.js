@@ -1238,11 +1238,22 @@ function relocateShopsIntoWeeklyPicker() {
   const shops = document.getElementById('shops');
   const jobs = document.getElementById('weekly-seat-picker__jobs');
   if (shops.nextElementSibling !== jobs) jobs.parentElement.insertBefore(shops, jobs);
+  // スマホ版はクエスト(.qst-panel)をクエストタブへ移しているので、席を選ぶ画面の間だけPCと同じお店の右に戻す
+  // (2026-12-07, per user「ウィークリーチャレンジ 最初の画面に クエストがないのに気が付いた」)。
+  const qstPanel = document.querySelector('.qst-panel');
+  const combined = shops.querySelector('.shop-row__combined');
+  if (isMobileLayout() && qstPanel && combined && qstPanel.parentElement !== combined) combined.appendChild(qstPanel);
 }
 function relocateShopsBackToBoardArea() {
   const shops = document.getElementById('shops');
   const boardArea = document.getElementById('board-area');
   if (boardArea.firstElementChild !== shops) boardArea.insertBefore(shops, boardArea.firstElementChild);
+  // スマホ版: 席を選ぶ画面でお店の右に戻したクエストを、クエストタブ(順位の上)へ戻す。
+  const questTab = document.getElementById('mobile-quest-tab');
+  const qstPanel = document.querySelector('.qst-panel');
+  if (isMobileLayout() && questTab && qstPanel && qstPanel.parentElement !== questTab) {
+    questTab.insertBefore(qstPanel, document.getElementById('mobile-quest-standings'));
+  }
 }
 
 /** Renders the ウィークリーチャレンジ seat-picker screen (2026-09-07, per user spec; revised several times
