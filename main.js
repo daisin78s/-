@@ -1108,6 +1108,8 @@ function placeDesktopQuestPanel(scaled) {
   const header = document.querySelector('#player-cards .player-cards__header');
   const combined = document.querySelector('#shops .shop-row__combined');
   if (!panel || !header || !combined) return;
+  // ウィークリーチャレンジの席を選ぶ画面の間は、お店の右のまま(relocateShopsIntoWeeklyPicker参照)。
+  if (combined.closest('#weekly-seat-picker')) { if (panel.parentElement !== combined) combined.appendChild(panel); return; }
   if (scaled && panel.parentElement !== header) header.insertBefore(panel, header.firstChild);
   if (!scaled && panel.parentElement !== combined) combined.appendChild(panel);
 }
@@ -1238,11 +1240,12 @@ function relocateShopsIntoWeeklyPicker() {
   const shops = document.getElementById('shops');
   const jobs = document.getElementById('weekly-seat-picker__jobs');
   if (shops.nextElementSibling !== jobs) jobs.parentElement.insertBefore(shops, jobs);
-  // スマホ版はクエスト(.qst-panel)をクエストタブへ移しているので、席を選ぶ画面の間だけPCと同じお店の右に戻す
-  // (2026-12-07, per user「ウィークリーチャレンジ 最初の画面に クエストがないのに気が付いた」)。
+  // スマホ版はクエスト(.qst-panel)をクエストタブへ、狭いPCはプレイヤーの欄の上(placeDesktopQuestPanel)へ移しているので、
+  // 席を選ぶ画面の間だけ広いPCと同じお店の右に戻す (2026-12-07, per user「ウィークリーチャレンジ 最初の画面に クエストがない
+  // のに気が付いた」→「PC版も クエスト出てない」)。
   const qstPanel = document.querySelector('.qst-panel');
   const combined = shops.querySelector('.shop-row__combined');
-  if (isMobileLayout() && qstPanel && combined && qstPanel.parentElement !== combined) combined.appendChild(qstPanel);
+  if (qstPanel && combined && qstPanel.parentElement !== combined) combined.appendChild(qstPanel);
 }
 function relocateShopsBackToBoardArea() {
   const shops = document.getElementById('shops');
@@ -1254,6 +1257,8 @@ function relocateShopsBackToBoardArea() {
   if (isMobileLayout() && questTab && qstPanel && qstPanel.parentElement !== questTab) {
     questTab.insertBefore(qstPanel, document.getElementById('mobile-quest-standings'));
   }
+  // 狭いPC: プレイヤーの欄の上へ戻す。
+  if (!isMobileLayout()) placeDesktopQuestPanel(document.body.classList.contains('desktop-scaled'));
 }
 
 /** Renders the ウィークリーチャレンジ seat-picker screen (2026-09-07, per user spec; revised several times
