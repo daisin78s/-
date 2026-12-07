@@ -21187,14 +21187,18 @@ function placeOnboardStage() {
   // 「この性格を選ぶときは 初期資源カードとジョブは 赤いところに出るようにしてほしい」)。右の列のカードの写し(見るだけ)。
   const activeCon = moving.find((node) => node.classList.contains('card-group__onboard-con') && node.classList.contains('onboard-panel--active'));
   const conGroup = activeCon ? placeOnboardStage.conGroupOf.get(activeCon) : null;
-  // ジョブを選ぶ時は、その人の初期資源カードを「エリアを見る」の右に並べて見せる (2026-12-07, per user のiPadのスクリーンショット
+  // ジョブを選ぶ時は、その人の性格と初期資源カードを「エリアを見る」の右に並べて見せる (2026-12-07, per user のiPadのスクリーンショット
   // 「性格」→「初期資源カードを 赤のところに表示するようにしてほしい」)。選ぶ人の欄 = 性格のカードが描かれている欄(renderConChoice は選ぶ人だけ)。
   if (!conGroup && moving.includes(jobPool)) {
     const chooserGroup = [...document.querySelectorAll('#player-cards .card-group')].find((group) => {
       const con = group.querySelector('.card-group__onboard-con');
       return con && con.querySelector('.owned-card-cell');
     });
-    const resCells = chooserGroup ? [...chooserGroup.querySelectorAll('.card-group__onboard-resources:not(.onboard-panel--active) .owned-card-cell')] : [];
+    // 性格のカード(表と裏)も並べる (2026-12-07, per user「性格も」)。
+    const resCells = chooserGroup ? [
+      ...chooserGroup.querySelectorAll('.card-group__onboard-con > .owned-card-cell'),
+      ...chooserGroup.querySelectorAll('.card-group__onboard-resources:not(.onboard-panel--active) .owned-card-cell'),
+    ] : [];
     if (resCells.length > 0) {
       const row = el('div', 'onboard-stage__bottom-row');
       row.appendChild(peekBtn);
