@@ -6,7 +6,8 @@
  * これを1回呼ぶ。やること:
  *  1. tools/ga_anchor_challenge.js で、直近500世代の上位3体(試合数16以上)を今のアンカー(ゲームのLV3の評価値 =
  *     game.xlsxの評価値シート)とそれぞれ200試合(盤面50 x 4席)戦わせる。途中で止まっても、もう一度呼べば続きから。
- *  2. 「はっきり強い」候補 = 平均順位 + 2 x 標準誤差 < 2.5 (偶然でそう見える確率は約2%)。いなければ記録だけ。
+ *  2. 「はっきり強い」候補 = 平均順位 + 2 x 標準誤差 < 2.5 (偶然でそう見える確率は約2%)。そうでなくても平均が2.5位より
+ *     良ければ同じ数だけ打ち足し、合わせて 平均 + 標準誤差 < 2.5 なら入れる(2026-12-08)。いなければ記録だけ。
  *  3. いれば、その評価値をゲームに入れる: game.xlsxの評価値シートを書き換え(apply_evolved_genome.py)→
  *     xlsx_to_json.py → テスト → 版を1つ上げてコミット・プッシュ → 進化AIフォルダのgame.jsonも更新(次の世代
  *     からのアンカーが新しい評価値になる)。
@@ -82,30 +83,48 @@ function python(script, ...scriptArgs) {
 
 // --- 1. 挑戦戦 ---
 fs.mkdirSync(outDir, { recursive: true });
-log(`アンカー挑戦戦を始めます (世代${args.gen - args.interval + 1}以降の上位${args.candidates}体 x ${args.boards * 4}試合)`);
-const challenge = spawnSync('node', [
-  path.join(PROJECT_ROOT, 'tools', 'ga_anchor_challenge.js'), args.gaDir, outDir,
-  `--candidates=${args.candidates}`, `--boards=${args.boards}`, '--min-games=16',
-  `--from-gen=${args.gen - args.interval + 1}`, '--ai-level=LV3',
-], { cwd: PROJECT_ROOT, stdio: 'inherit' });
-if (challenge.status !== 0) {
-  log(`挑戦戦が途中で止まりました (終了コード ${challenge.status})。次に呼ばれた時に続きから行います。`);
-  process.exit(1);
+/** boards 盤面 x 4席まで打つ(打ち終わっている試合はとばす = 盤面を増やして呼べば続きを足せる)。 */
+function runChallenge(boards) {
+  log(`アンカー挑戦戦を始めます (世代${args.gen - args.interval + 1}以降の上位${args.candidates}体 x ${boards * 4}試合)`);
+  const challenge = spawnSync('node', [
+    path.join(PROJECT_ROOT, 'tools', 'ga_anchor_challenge.js'), args.gaDir, outDir,
+    `--candidates=${args.candidates}`, `--boards=${boards}`, '--min-games=16',
+    `--from-gen=${args.gen - args.interval + 1}`, '--ai-level=LV3',
+  ], { cwd: PROJECT_ROOT, stdio: 'inherit' });
+  if (challenge.status !== 0) {
+    log(`挑戦戦が途中で止まりました (終了コード ${challenge.status})。次に呼ばれた時に続きから行います。`);
+    process.exit(1);
+  }
+  const summary = JSON.parse(fs.readFileSync(path.join(outDir, 'summary.json'), 'utf8'));
+  const results = summary.results.map((r) => ({ ...r, upper: r.avgRank + 2 * r.stdErr, upper1: r.avgRank + r.stdErr }));
+  for (const r of results) log(`  ${r.name}: 平均${r.avgRank.toFixed(3)}位 ±${r.stdErr.toFixed(3)} (${r.games}試合, 勝率${(r.winRate * 100).toFixed(1)}%, 平均${r.avgScore.toFixed(1)}点 / アンカー${r.anchorAvgScore.toFixed(1)}点)`);
+  return results;
 }
 
 // --- 2. 判定 ---
-const summary = JSON.parse(fs.readFileSync(path.join(outDir, 'summary.json'), 'utf8'));
-const results = summary.results.map((r) => ({ ...r, upper: r.avgRank + 2 * r.stdErr }));
-for (const r of results) log(`  ${r.name}: 平均${r.avgRank.toFixed(3)}位 ±${r.stdErr.toFixed(3)} (${r.games}試合, 勝率${(r.winRate * 100).toFixed(1)}%, 平均${r.avgScore.toFixed(1)}点 / アンカー${r.anchorAvgScore.toFixed(1)}点)`);
-const winner = results
+// 1回目(boards x 4試合): 平均 + 2 x 標準誤差 < 2.5 ならすぐ入れる。
+// そうでなくても平均が2.5位より良い候補がいれば、もう同じ数だけ打ち、合わせた試合で 平均 + 標準誤差 < 2.5 なら入れる
+// (2026-12-08, per user: 関門が通らない -> 「2.5位より良ければ、もう400試合やって、合わせた800試合でも良ければ入れる」いいね
+//  + 800試合の線は「平均+標準誤差×1 < 2.5」)。
+let results = runChallenge(args.boards);
+let winner = results
   .filter((r) => r.games >= args.boards * 4 && r.upper < 2.5)
   .sort((a, b) => a.avgRank - b.avgRank)[0];
+if (winner) {
+  log(`${winner.name} がはっきり強い (平均${winner.avgRank.toFixed(3)}位、2x標準誤差を足しても${winner.upper.toFixed(3)}位 < 2.5)。ゲームのAIに入れます。`);
+} else if (results.some((r) => r.games >= args.boards * 4 && r.avgRank < 2.5)) {
+  log(`2.5位より良い候補がいるので、もう${args.boards * 4}試合打って確かめます。`);
+  results = runChallenge(args.boards * 2);
+  winner = results
+    .filter((r) => r.games >= args.boards * 8 && r.upper1 < 2.5)
+    .sort((a, b) => a.avgRank - b.avgRank)[0];
+  if (winner) log(`${winner.name} が${winner.games}試合でも強い (平均${winner.avgRank.toFixed(3)}位、標準誤差を足しても${winner.upper1.toFixed(3)}位 < 2.5)。ゲームのAIに入れます。`);
+}
 if (!winner) {
   log('はっきり強い候補はいませんでした。アンカーはそのままです。');
   finish({ promoted: false, results });
   process.exit(0);
 }
-log(`${winner.name} がはっきり強い (平均${winner.avgRank.toFixed(3)}位、2x標準誤差を足しても${winner.upper.toFixed(3)}位 < 2.5)。ゲームのAIに入れます。`);
 
 // --- 3. ゲームに入れる ---
 const relFiles = ['data/game.json', 'data/game.data.js', 'index.html'];
