@@ -13513,11 +13513,47 @@ function readValidAchievementBackupPassword(promptText) {
  * achievements store (not just the total) under this device's configured identity. A no-op until the
  * player has actually set one up via handleAchievementBackupSetupClick. Best-effort (offline etc. is
  * silently ignored, same as every other OnlineSync write in this file). */
-function syncAchievementBackupIfConfigured(store) {
-  const identity = loadAchievementBackupIdentity();
-  if (!identity || !window.OnlineSync) return;
-  window.OnlineSync.saveAchievementBackup(identity.name, identity.passwordHash, store).catch(() => { /* best-effort */ });
+// 2026-12-09, per user「実績は高いほうを採用でいいのでは」→「おねがい」: バックアップをこの端末の記録でまるごと上書きするのを
+// やめ、項目ごとに良い方の記録(isNewAchievementRecord、「位」は小さい方)を残して、この端末とバックアップの両方に書く。
+// スマホとPCなど、同じ名前+復元コードの端末の記録がまとまる。復元コードが合わないバックアップは読まず、書かない。
+// 読めない(オフライン等)時も書かない(合わせずに上書きすると、ほかの端末の記録を消してしまうため。次の保存・起動時に合わせる)。
+function mergeAchievementStores(local, remote) {
+  const remoteCopy = Object.assign({}, remote || {});
+  if (remoteCopy[CON_LAYOUT_MARK_KEY] !== CON_LAYOUT_VERSION) migrateConAchievementsToNewLayout(remoteCopy);
+  const merged = Object.assign({}, local);
+  let changedLocal = false;
+  for (const [key, value] of Object.entries(remoteCopy)) {
+    if (key === CON_LAYOUT_MARK_KEY || typeof value !== 'number') continue;
+    if (isNewAchievementRecord(key, value, merged[key])) { merged[key] = value; changedLocal = true; }
+  }
+  const changedRemote = Object.entries(merged).some(([key, value]) => key !== CON_LAYOUT_MARK_KEY && typeof value === 'number' && remoteCopy[key] !== value);
+  return { merged, changedLocal, changedRemote };
 }
+
+/** @returns {Promise<object|null>} 合わせた記録(この端末の記録が増えた時だけ)、それ以外は null。 */
+async function syncAchievementBackupIfConfigured(store) {
+  const identity = loadAchievementBackupIdentity();
+  if (!identity || !window.OnlineSync) return null;
+  try {
+    const remote = await window.OnlineSync.loadAchievementBackup(identity.name);
+    if (remote && remote.passwordHash !== identity.passwordHash) return null;
+    const { merged, changedLocal, changedRemote } = mergeAchievementStores(store || loadAchievements(), remote && remote.achievements);
+    if (changedLocal) saveAchievements(merged);
+    if (!remote || changedRemote) await window.OnlineSync.saveAchievementBackup(identity.name, identity.passwordHash, merged);
+    return changedLocal ? merged : null;
+  } catch (e) { return null; /* best-effort */ }
+}
+
+// ゲームを開いた時にも合わせる(ほかの端末で増えた記録をこの端末にも入れる)。
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(async () => {
+    const before = loadAchievements();
+    const merged = await syncAchievementBackupIfConfigured(before);
+    if (!merged) return;
+    try { refreshLockedMenuFeatureIds(); } catch (e) { /* ignore */ }
+    try { syncAchievementTotalIfIncreased(merged); } catch (e) { /* ignore */ }
+  }, 700);
+});
 
 /** Sets up (first use) or restores (re-entering an existing name+password, e.g. after this device's data
  * was lost) this device's achievement backup identity. An existing name with a MATCHING password pulls

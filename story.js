@@ -3048,6 +3048,7 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword: autoPasswordNote
     const value = el('div', 'story-name-entry__password-value', password);
     shown.appendChild(value);
     shown.appendChild(el('div', '', 'です。機種変更などでデータを引き継ぐ時に使うので、メモしておいてください（実績の画面でもいつでも見られます）。'));
+    shown.appendChild(el('div', '', '同じプレイヤーネームと復元コードで、スマホとPCで同じデータを使えます。')); // 2026-12-09, per user
     shown.appendChild(el('div', '', '復元コードはいつでも作り直せます。'));
     const changeRow = el('div', 'story-name-entry__change');
     const change = el('button', 'story-name-entry__button story-name-entry__button--sub', '作り直す');
