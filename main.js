@@ -7732,6 +7732,7 @@ function computeShopAcquirableMoveCache() {
     .filter((m) => m.buildCandidateIndex !== undefined && m.buildCandidateIndex !== null)
     .filter((m) => !storyVisibleMapIds || !m.mapId || storyVisibleMapIds.includes(m.mapId));
   const bestByFaceId = new Map();
+  const shopAcquireDieCompare = window.__modules['die-priority'].compareDicePriority(STATE, STATE.round || 1);
   for (const move of candidateMoves) {
     const { state: resultState, result } = aiSimulator.apply(STATE, INDEX, move);
     if (!result.success || !result.candidate) continue;
@@ -7752,9 +7753,13 @@ function computeShopAcquirableMoveCache() {
     // カードをタップしてから置く手(基礎学問で☆にする等、move.preTap)は、タップしないで取れる手が無い時だけ (2026-12-03, per user
     // のバグ報告「軍団長をカードから直接獲得すると星ダイスを使わされる」-- 普通に置いて取れるのに、点が少し高い☆の置き方を選んでいた)。
     const usesTap = !!move.preTap;
+    // 点が同じなら、AIと同じダイスの選び方(src/ai/die-priority.js: 場に残っている数の多い目から、1R2Rは大きい目から)で選び、
+    // それでも同じ時だけ目の合計が小さい手 (2026-12-08, per user のバグ報告「天文学をショートカットでとるとダイス2を使う3では」→「AIとおなじに」)。
+    const dieCmp = existing && score === existing.score ? shopAcquireDieCompare(move, existing.move) : 0;
     const better = !existing || (usesChangedDie !== existing.usesChangedDie ? usesChangedDie
       : usesTap !== existing.usesTap ? !usesTap
-      : score !== existing.score ? score > existing.score : diceSum < existing.diceSum);
+      : score !== existing.score ? score > existing.score
+      : dieCmp !== 0 ? dieCmp < 0 : diceSum < existing.diceSum);
     // physicalId: LVアップするカード(獲得済みカードの拡大画面の「LVアップする」、ownedCardUpgradePickAction)。
     if (better) bestByFaceId.set(builtFaceId, { playerId, move, score, usesChangedDie, usesTap, diceSum, isUpgrade: result.candidate.type === 'UPGRADE', physicalId: result.candidate.type === 'UPGRADE' ? result.candidate.physicalId : null });
   }
