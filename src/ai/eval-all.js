@@ -112,7 +112,23 @@ function buildLvTable(raw) {
       if (!(byFace[b] && typeof byFace[b][a] === 'number')) (byFace[b] || (byFace[b] = {}))[a] = value;
     }
   }
-  return { byFace, lv2Faces };
+  // LV1のカードの組み合わせに、LV2の面の数も取り込む(使い方はheldPairSumWithLevels参照) (2026-12-08, per user「LV２と相性いいなら LV1も獲得しに
+  // 行くようにした方がいいのでは」「すべてのカードで」「マイナスも付ける」、評価値ALLに数があるマスはそのまま(皇女×傲慢の-17は
+  // 「性格でLV2にあげれなくなる」を表している))。片方だけLV2の組み合わせを先に使い、両方LV2のものは無い時だけ。
+  const toLv1 = (f) => (lv2Faces.has(f) ? f.slice(0, -1) + 'A' : f);
+  const lv1Fill = {};
+  for (const pass of [1, 2]) {
+    for (const [fa, row] of Object.entries(byFace)) {
+      for (const [fb, value] of Object.entries(row)) {
+        const n = (lv2Faces.has(fa) ? 1 : 0) + (lv2Faces.has(fb) ? 1 : 0);
+        if (n !== pass) continue;
+        const la = toLv1(fa), lb = toLv1(fb);
+        if (!(lv1Fill[la] && typeof lv1Fill[la][lb] === 'number')) (lv1Fill[la] || (lv1Fill[la] = {}))[lb] = value;
+        if (!(lv1Fill[lb] && typeof lv1Fill[lb][la] === 'number')) (lv1Fill[lb] || (lv1Fill[lb] = {}))[la] = value;
+      }
+    }
+  }
+  return { byFace, lv2Faces, lv1Fill };
 }
 
 /** 対角のマス(単体の強さ)。無ければ 0。 */
@@ -175,6 +191,9 @@ function heldPairSumWithLevels(table, state, index, player) {
       if (lv && base > FIXED_CELL_MAX && (lv.lv2Faces.has(a.face) || lv.lv2Faces.has(b.face))) {
         const cell = lv.byFace[a.face] && lv.byFace[a.face][b.face];
         total += typeof cell === 'number' ? cell : base;
+      } else if (lv && lv.lv1Fill && base > FIXED_CELL_MAX && lv.lv1Fill[a.face] && typeof lv.lv1Fill[a.face][b.face] === 'number' && !(base * lv.lv1Fill[a.face][b.face] < 0)) {
+        // LV1はLV1の表とLV2の平均(表が空なら0としてLV2の半分)。向きが逆(皇女×傲慢など)なら表のまま (2026-12-08, per user「イにして半分なら」「つまりLV２の半分」)。
+        total += (base + lv.lv1Fill[a.face][b.face]) / 2;
       } else {
         total += base;
       }
