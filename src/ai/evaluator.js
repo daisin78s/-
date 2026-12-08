@@ -309,10 +309,16 @@ class Evaluator {
     return clone && executor.canEndTurn(clone, this.index, playerId).ok ? clone : null;
   }
 
-  /** 強欲(CON001A)と宝物庫(M401)を両方持っている時、宝物庫のVPの上限(PASSIVEのVP_MODIFIER_FINALのMAX、今は7)。それ以外は0。 */
+  /** 強欲(CON001A)と宝物庫(M401)を両方持っている時、宝物庫のVPの上限(PASSIVEのVP_MODIFIER_FINALのMAX、今は10)。それ以外は0。
+   * 権力者(JOB005)が宝物庫(M401)と晩餐会(M403)を両方持っている時も同じ上限 (2026-12-09, per user「権力者を持っているときだけ
+   * 宝物庫と晩餐会両方あると 10VPの評価値を足すのは」→ 晩餐会のためにためた〇が宝物庫にも数えられる)。強欲と両方当てはまっても
+   * 宝物庫は最大10VPなので1回だけ。 */
   #greedTreasuryVp(state, player) {
     const faces = player.ownedCardPhysicalIds.map((id) => state.cards[id] && state.cards[id].currentFaceId);
-    if (!faces.includes('CON001A') || !faces.includes('M401')) return 0;
+    if (!faces.includes('M401')) return 0;
+    const greed = faces.includes('CON001A');
+    const powerBrokerBanquet = faces.includes('M403') && executor.hasPowerBrokerAbility(state, this.index, player.id);
+    if (!greed && !powerBrokerBanquet) return 0;
     if (this.#treasuryCap === undefined) {
       this.#treasuryCap = 0;
       try {
@@ -738,7 +744,7 @@ class Evaluator {
     // -- それまでは本当にゲームが終わる瞬間まで0で、R4の途中でKを全部Bに替える(晩餐会の9VPを捨てる)手が平気で選ばれた。
     // R4の持ち資源はほぼそのまま終了時の資源になる。R3までは今までどおり数えない(ためこみすぎてカードを取らなくなるため)。
     if (state.phase !== 'GAME_END' && state.round >= 4) total += executor.collectFinalOnlyVpModifiers(state, this.index, playerId, true) * v('VP');
-    // 強欲(CON001A)を持っている時は、R1〜R3でも宝物庫(M401)を最大のVP(7VP)として数える (2026-11-25, per user のバグ報告
+    // 強欲(CON001A)を持っている時(と、権力者が晩餐会も持っている時、2026-12-09)は、R1〜R3でも宝物庫(M401)を最大のVPとして数える (2026-11-25, per user のバグ報告
     // 「強欲を持っているので宝物庫を取りたい」→「強欲は 宝物庫なしでも 最後に 資源7個ためるので 宝物庫は 強欲にとって 7VPだと
     // 思っています」)。R4は上のとおり実際の資源で数える(R4は強欲のマイナスも数えるので7個残す)。
     if (round < 4 && state.phase !== 'GAME_END') total += this.#greedTreasuryVp(state, player) * v('VP');
