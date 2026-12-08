@@ -7090,7 +7090,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     // board.hereticBorrowedAreaRow's own doc).
     tall = true;
     const noteEl = el('div', 'card-note');
-    noteEl.appendChild(document.createTextNode('ダイス配置時\n')); // 2026-12-02: 色ダイス限定をやめた (per user「「ダイス配置時」に変える」)
+    noteEl.appendChild(document.createTextNode('色ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)
     noteEl.appendChild(actionTrigger());
     const iconRow = el('span', 'job-note-icon-row');
     iconRow.appendChild(document.createTextNode('LV0'));

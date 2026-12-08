@@ -405,6 +405,7 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // the call site, not inside that function).
   // 2026-12-02, per user のエクセル「目1か2以外のダイスを置いたとき」「白ダイスOK」「７以上の目OK」「☆ダイスOK」: 色ダイスだけ・目3〜6
   // だけの決まりをやめ、目が1か2でなければ白ダイスでも発動 (hereticDieQualifies)。
+  // 2026-12-09, per user のエクセル「色ダイスを置いたとき」: 色ダイスなら目に関係なく発動、白ダイスは発動しない。
   const hereticRow = hereticDieQualifies(die) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
 
@@ -1019,7 +1020,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // group only needs at least one color die in it, not every die. && d.value >= 3 (2026-10-18, see
   // placeDice's own matching comment) -- same "at least one qualifying die" shape, now also requiring
   // that color die to show 3-6.
-  // 2026-12-02: 色ダイスに限らず、目が1か2でないダイスが1個でもあれば (hereticDieQualifies、placeDice参照)。
+  // 2026-12-09: 色ダイスが1個でもあれば (hereticDieQualifies、placeDice参照)。
   const hereticRow = dice.some(hereticDieQualifies) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
   // 怠惰 (2026-11-02) -- see isLazyTrainingGroundBlocked's own doc.
@@ -1212,7 +1213,8 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   const areaRow = getAreaRow(index, map.currentAreaId);
   const requirements = getSlotRequirements(areaRow);
   // 異端者 (2026-12-02, per user「☆ダイスOK」): ☆ダイスでも、支配者のいないエリアならLV1の効果 (placeDiceのhereticRow参照)。
-  const hereticRow = hereticBorrowedAreaRow(state, index, context, map);
+  // 2026-12-09: 色ダイスの☆だけ (hereticDieQualifies)。
+  const hereticRow = hereticDieQualifies(die) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
 
   const eligibleIndexes = [];
@@ -1853,8 +1855,10 @@ function grantLandlordBonusIfEarned(state, index, context, mapId, ownColorDiceAl
 /** 異端者が発動するダイスか (2026-12-02, per user「目1か2以外のダイス」「白ダイスOK」「７以上の目OK」「☆ダイスOK」): 目が1か2で
  * なければ、色・白どちらでも。☆ダイス(placeWildcardDie)は目に関係なく発動する(そちらでは呼ばない)。
  * 2026-12-03に一度「どの目でも発動」にしたが、同じ日に元に戻した (per user「異端者の 12は例外 戻せますか」→「おねがい」)。 */
+// 2026-12-09, per user (game.xlsxの異端者の文を「色ダイスを置いたとき」に変更): 色ダイスなら目に関係なく(1・2も)発動、白ダイスは発動しない。
+// ☆ダイスも色ダイスの時だけ (per user「色ダイスの☆だけ発動」)。
 function hereticDieQualifies(die) {
-  return die.value !== 1 && die.value !== 2;
+  return die.kind === 'COLOR';
 }
 
 function hereticBorrowedAreaRow(state, index, context, map) {
