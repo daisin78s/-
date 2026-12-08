@@ -657,7 +657,10 @@ class MoveGenerator {
           if (tapText) try {
             const st = cloneState(state);
             const r = applyInPlace(st, index, { type: 'BARE_TAP', playerId, physicalId: id });
-            ok = !!(r.success && !(st.pendingChoices || []).some((c) => c.playerId === playerId && c.kind !== 'SELECT_RESOURCE_CARDS' && !(state.pendingChoices || []).includes(c)));
+            // 本当にタップされたかも見る (2026-12-09, バグ報告 996ae2a6: 土木技術LV2のような BUILD のタップは、取るカードを
+            // 選ばない BARE_TAP だと success と pendingBuild を返すだけでタップされず盤面も変わらない。それを通していたので、
+            // 画面でその手を打っても何も変わらず、同じ手を80回くり返して止まっていた)。
+            ok = !!(r.success && st.cards[id] && st.cards[id].tapped && !(st.pendingChoices || []).some((c) => c.playerId === playerId && c.kind !== 'SELECT_RESOURCE_CARDS' && !(state.pendingChoices || []).includes(c)));
           } catch (e) { ok = false; }
           tapWorks.set(id, ok);
         }
