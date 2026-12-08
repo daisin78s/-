@@ -422,7 +422,8 @@ function powerBrokerGameEndTopUpTarget(state, index, playerId) {
   return target;
 }
 
-/** Converts a 権力者 owner's leftover K into A at GAME_END, up to powerBrokerGameEndTopUpTarget's own
+/** 2026-12-08: もう呼ばれていない(権力者の〇は宝物庫・強欲でもそのまま数える、evalMetricのRESOURCE参照)。
+ * Converts a 権力者 owner's leftover K into A at GAME_END, up to powerBrokerGameEndTopUpTarget's own
  * dynamic target (2026-10-20, per user request) -- a plain, silent resource shift with no GET(A) event
  * emitted, same convention as turn-flow.js's own 晩餐会 end-of-game conversion right next to this one's
  * call site (the game is over, nothing left to react to it). Never exceeds the target, and never touches
@@ -860,7 +861,11 @@ function evalMetric(state, index, playerId, metric) {
     // listed resource, same union convention as CARD_COUNT(A,B,C) above.
     case 'RESOURCE': {
       const player = getPlayer(state, playerId);
-      return metric.args.reduce((sum, resource) => sum + (player.resources[resource] || 0), 0);
+      const total = metric.args.reduce((sum, resource) => sum + (player.resources[resource] || 0), 0);
+      // 権力者: 〇は「食料」でもあり「権力」でもある (2026-12-08, per user)。赤〇を数える所(宝物庫・強欲)では
+      // 〇も数える(晩餐会の〇はそのまま数えるので、〇10なら晩餐会10点+宝物庫10点)。〇も一緒に数える指定なら二重に数えない。
+      if (metric.args.includes('A') && !metric.args.includes('K') && hasPowerBrokerAbility(state, index, playerId)) return total + (player.resources.K || 0);
+      return total;
     }
     // PER(resource,n) -- floor(held resource / n), e.g. PER(K,1) for "every 1K held" (2026-09-01, added
     // for M401/晩餐会's VP_MODIFIER_FINAL(PER(K,1),10) -- see that command's own doc). Generalizes past

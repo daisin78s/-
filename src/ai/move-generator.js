@@ -1373,7 +1373,7 @@ class MoveGenerator {
   /** 色欲+権力者のAIは、本物のAを全部Kに変える(フリーアクションA→K)(2026-11-02, ユーザー指示「AIは自動で」
    * 「人間は手動で」)。権力者のAの支払いは 〇→Z〇→赤〇 (色欲あり, executor.resolvePayment) なので、Kが無いと
    * 本物のAを持っていてもZが先に減る。Kは赤〇の支払いにもKの支払いにも最初に使われるのでAをKにしても払える物は
-   * 変わらず、ゲーム終了時の強欲/宝物庫は applyPowerBrokerGameEndTopUp がKをAに戻して補う。1回に1個ずつ
+   * 変わらず、ゲーム終了時の強欲/宝物庫は権力者の〇も数える(2026-12-08、executor.evalMetric)。1回に1個ずつ
    * (ほかの forced move と同じ1手ずつの形)、Aが0になるまで続く。 */
   forcedLustPowerBrokerAKMove(state, index, playerId) {
     const player = state.players.find((p) => p.id === playerId);

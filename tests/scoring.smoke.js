@@ -74,6 +74,22 @@ function giveCard(state, faceCardId, ownerId) {
   check('At the real GAME_END: 8K -> 8VP added (exactly at the cap)', scoring.computeFinalScore(state, index, 'P1'), 8);
 }
 
+// 権力者: 〇は「食料」でもあり「権力」でもある (2026-12-08) -- 〇10 + 晩餐会 + 宝物庫 = 10+10、強欲も〇を数える。
+for (const powerBroker of [true, false]) {
+  const state = createEmptyGameState('scoring-smoke-power-broker');
+  state.players.push(createPlayer('P1', 'Alice'));
+  state.turnOrder = ['P1'];
+  giveCard(state, 'M401', 'P1'); // 宝物庫 VP_MODIFIER_FINAL(RESOURCE(A,B,C,Z),10)
+  giveCard(state, 'M403', 'P1'); // 晩餐会 VP_MODIFIER_FINAL(PER(K,1),15)
+  giveCard(state, 'CON001A', 'P1'); // 強欲 VP_PENALTY_IF_BELOW(RESOURCE(A,B,C,Z),7)
+  if (powerBroker) state.players[0].jobCardId = 'JOB005';
+  state.players[0].resources.K = 10;
+  state.phase = 'GAME_END';
+  const cardVp = (Number(getCardRow(index, 'M401').VP) || 0) + (Number(getCardRow(index, 'M403').VP) || 0);
+  check(powerBroker ? '権力者: 〇10 counts for 晩餐会 AND 宝物庫, 強欲 satisfied' : 'non-権力者: 〇10 counts only for 晩餐会, 強欲 short 7',
+    scoring.computeFinalScore(state, index, 'P1'), powerBroker ? cardVp + 10 + 10 : cardVp + 10 - 7);
+}
+
 // ---------------------------------------------------------------------------
 // rankPlayers: highest score wins; ties broken by turnOrder position
 // ---------------------------------------------------------------------------

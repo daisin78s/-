@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "30cafdc455bcf799",
- "generatedAt": "2026-12-03T14:28:50.796Z",
+ "gameDataVersion": "c15abe8496bd77a6",
+ "generatedAt": "2026-12-08T14:49:32.894Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 148,
  "cards": {
@@ -8,114 +8,114 @@
    "sheet": "M",
    "name": "オベリスク",
    "DICE": ">=12",
-   "VP": 4
+   "VP": 5
   },
   "M002": {
    "sheet": "M",
    "name": "灯台",
    "DICE": ">=11",
    "COST": "B",
-   "VP": 4
+   "VP": 5
   },
   "M003": {
    "sheet": "M",
    "name": "騎馬像",
    "DICE": ">=10",
    "COST": "3A,B",
-   "VP": 5
+   "VP": 6
   },
   "M004": {
    "sheet": "M",
    "name": "凱旋門",
    "DICE": ">=9",
    "COST": "2A,2B,2C",
-   "VP": 6
+   "VP": 7
   },
   "M005": {
    "sheet": "M",
    "name": "黄金宮殿",
    "DICE": ">=8",
    "COST": "5A,2C",
-   "VP": 6
+   "VP": 7
   },
   "M006": {
    "sheet": "M",
    "name": "テルマエ",
    "DICE": ">=7",
    "COST": "2B,C",
-   "VP": 4
+   "VP": 5
   },
   "M007": {
    "sheet": "M",
    "name": "中央広場",
    "DICE": ">=6",
    "COST": "3A,3B,3C",
-   "VP": 6
+   "VP": 7
   },
   "M008": {
    "sheet": "M",
    "name": "議事堂",
    "DICE": ">=5",
    "COST": "5A,5B",
-   "VP": 6
+   "VP": 7
   },
   "M009": {
    "sheet": "M",
    "name": "コロッセオ",
    "DICE": ">=4",
    "COST": "4A,4C",
-   "VP": 5
+   "VP": 6
   },
   "M010": {
    "sheet": "M",
    "name": "城壁",
    "DICE": ">=3",
    "COST": "8A",
-   "VP": 5
+   "VP": 6
   },
   "M011": {
    "sheet": "M",
    "name": "パンテオン",
    "DICE": ">=2",
    "COST": "11B",
-   "VP": 6
+   "VP": 7
   },
   "M012": {
    "sheet": "M",
    "name": "街道",
    "DICE": ">=1",
    "COST": "14C",
-   "VP": 7
+   "VP": 8
   },
   "M401": {
    "sheet": "M",
    "name": "宝物庫",
    "DICE": ">=9",
    "COST": "A",
-   "PASSIVE": "VP_MODIFIER_FINAL(RESOURCE(A,B,C,Z),7)",
-   "inst": "ゲーム終了時持っている〇以外の資源１個につき1VP （MAX7VP)"
+   "PASSIVE": "VP_MODIFIER_FINAL(RESOURCE(A,B,C,Z),10)",
+   "inst": "ゲーム終了時持っている〇以外の資源１個につき1VP （MAX10VP)"
   },
   "M402": {
    "sheet": "M",
    "name": "水道橋",
    "DICE": ">=13",
    "COST": "1A,1B,1C",
-   "VP": 7
+   "VP": 10
   },
   "M403": {
    "sheet": "M",
    "name": "晩餐会",
    "DICE": ">=2",
-   "COST": "12K",
-   "PASSIVE": "VP_MODIFIER_FINAL(PER(K,1),10)",
-   "inst": "ゲーム終了時持っている〇につき1VP\n（MAX10VP)"
+   "COST": "10K",
+   "PASSIVE": "VP_MODIFIER_FINAL(PER(K,1),15)",
+   "inst": "ゲーム終了時持っている〇につき1VP\n（MAX15VP)"
   },
   "M404": {
    "sheet": "M",
    "name": "帝都建設",
    "DICE": ">=7",
    "COST": "5A,5B,5C",
-   "VP": 11
+   "VP": 15
   },
   "A001A": {
    "sheet": "A",
@@ -460,8 +460,8 @@
    "VP": 0,
    "LEVEL": 1,
    "AUTO": "M",
-   "TAP": "CHANGE(K,A,7)",
-   "inst": "タップすると〇７個を赤〇７個に変換する\n〇が７個に満たないときはあるだけ変換する"
+   "TAP": "CHANGE(K,A,10)",
+   "inst": "タップすると〇10個を赤〇10個に変換する\n〇が10個に満たないときはあるだけ変換する"
   },
   "C002A": {
    "sheet": "C",
@@ -470,8 +470,8 @@
    "VP": 0,
    "LEVEL": 1,
    "AUTO": "M",
-   "TAP": "CHANGE(K,B,7)",
-   "inst": "タップすると〇７個を青〇７個に変換する\n〇が７個に満たないときはあるだけ変換する"
+   "TAP": "CHANGE(K,B,10)",
+   "inst": "タップすると〇10個を青〇10個に変換する\n〇が10個に満たないときはあるだけ変換する"
   },
   "C003A": {
    "sheet": "C",
@@ -480,8 +480,8 @@
    "VP": 0,
    "LEVEL": 1,
    "AUTO": "M",
-   "TAP": "CHANGE(K,C,7)",
-   "inst": "タップすると〇７個を黄〇７個に変換する\n〇が７個に満たないときはあるだけ変換する"
+   "TAP": "CHANGE(K,C,10)",
+   "inst": "タップすると〇10個を黄〇10個に変換する\n〇が10個に満たないときはあるだけ変換する"
   },
   "C004A": {
    "sheet": "C",
@@ -551,8 +551,8 @@
    "VP": 1,
    "LEVEL": 2,
    "AUTO": "M",
-   "TAP": "CHANGE(K,Z,7)",
-   "inst": "タップすると〇７個をZ〇７個に変換する\n〇が７個に満たないときはあるだけ変換する"
+   "TAP": "CHANGE(K,Z,10)",
+   "inst": "タップすると〇10個をZ〇10個に変換する\n〇が10個に満たないときはあるだけ変換する"
   },
   "C002B": {
    "sheet": "C",
@@ -561,8 +561,8 @@
    "VP": 1,
    "LEVEL": 2,
    "AUTO": "M",
-   "TAP": "CHANGE(K,Z,7)",
-   "inst": "タップすると〇７個をZ〇７個に変換する\n〇が７個に満たないときはあるだけ変換する"
+   "TAP": "CHANGE(K,Z,10)",
+   "inst": "タップすると〇10個をZ〇10個に変換する\n〇が10個に満たないときはあるだけ変換する"
   },
   "C003B": {
    "sheet": "C",
@@ -571,8 +571,8 @@
    "VP": 1,
    "LEVEL": 2,
    "AUTO": "M",
-   "TAP": "CHANGE(K,Z,7)",
-   "inst": "タップすると〇７個をZ〇７個に変換する\n〇が７個に満たないときはあるだけ変換する"
+   "TAP": "CHANGE(K,Z,10)",
+   "inst": "タップすると〇10個をZ〇10個に変換する\n〇が10個に満たないときはあるだけ変換する"
   },
   "C004B": {
    "sheet": "C",
@@ -611,8 +611,8 @@
    "VP": 1,
    "LEVEL": 2,
    "AUTO": "A",
-   "TAP": "ADD(6K)",
-   "inst": "タップすると〇6個を得る\nラテン名アグリコラ"
+   "TAP": "ADD(7K)",
+   "inst": "タップすると〇7個を得る"
   },
   "C202B": {
    "sheet": "C",
@@ -699,7 +699,7 @@
   "CON004B": {
    "sheet": "CON",
    "name": "裏切",
-   "ONCE": "ADD(5VP,2C,wD)",
+   "ONCE": "ADD(7VP,2C,wD)",
    "inst": "クエストからVPを得ることができない"
   },
   "CON005B": {
@@ -749,7 +749,7 @@
    "sheet": "JOB",
    "name": "権力者",
    "AUTO": "A",
-   "inst": "支払い時、赤〇の支払いを〇で代用できる（〇から優先的に使われる）\nゲーム終了時〇→赤〇を自由に行ってもいい\n\nQ.「色欲」を持っているときZ〇より〇が優先的に支払われますか？\nA.はい、〇から優先的に使われます"
+   "inst": "〇は「食料」でもあり「権力」でもある\n\nQ.「色欲」を持っているときZ〇より〇が優先的に支払われますか？\nA.はい、〇から優先的に使われます\nQ.「強欲」「晩餐会」「宝物庫」を持っている状態で〇10でゲームを終えたときそれぞれ何点で計算しますか？\nA.〇は食料としても権力としてもカウントできるため「晩餐会」「宝物庫」ともに１０点で計２０点になります。「強欲」のマイナスはありません"
   },
   "JOB006": {
    "sheet": "JOB",
@@ -777,9 +777,9 @@
    "sheet": "JOB",
    "name": "宮廷人",
    "AUTO": "A",
-   "TAP": "ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+5);BLOCK_BUILD(A,THIS_TURN);BLOCK_BUILD(B,THIS_TURN);BLOCK_BUILD(C,THIS_TURN)",
+   "TAP": "ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(A,THIS_TURN);BLOCK_BUILD(B,THIS_TURN);BLOCK_BUILD(C,THIS_TURN)",
    "TURNEND": "UNTAP()",
-   "inst": "タップすると１資源軽減を得る\nこのターン自分のダイス目１個を+5する\nこのターン通常カードと強化カードを建築できない\n毎ターンアンタップする"
+   "inst": "タップすると１資源軽減を得る\nこのターン自分のダイス目１個を+4する\nこのターン通常カードと強化カードを建築できない\n毎ターンアンタップする"
   },
   "JOB011": {
    "sheet": "JOB",
@@ -811,69 +811,69 @@
   },
   "R004": {
    "sheet": "RESOURCE",
-   "name": "2VP,Z",
+   "name": "2VP,K,Z",
    "VP": 2,
    "ONCE": "ADD(K,Z)"
   },
   "R005": {
    "sheet": "RESOURCE",
-   "name": "2VP,Z",
+   "name": "2VP,K,Z",
    "VP": 2,
    "ONCE": "ADD(K,Z)"
   },
   "R006": {
    "sheet": "RESOURCE",
-   "name": "2VP,Z",
+   "name": "2VP,K,Z",
    "VP": 2,
    "ONCE": "ADD(K,Z)"
   },
   "R007": {
    "sheet": "RESOURCE",
-   "name": "A,B",
-   "ONCE": "ADD(A,B)"
+   "name": "1VP,3K",
+   "VP": 1,
+   "ONCE": "ADD(3K)"
   },
   "R008": {
    "sheet": "RESOURCE",
-   "name": "A,C",
-   "ONCE": "ADD(A,C)"
+   "name": "1VP,3K",
+   "VP": 1,
+   "ONCE": "ADD(3K)"
   },
   "R009": {
    "sheet": "RESOURCE",
-   "name": "B,C",
-   "ONCE": "ADD(B,C)"
+   "name": "1VP,3K",
+   "VP": 1,
+   "ONCE": "ADD(3K)"
   },
   "R010": {
-   "sheet": "RESOURCE",
-   "name": "1VP,3K",
-   "VP": 1,
-   "ONCE": "ADD(3K)"
-  },
-  "R011": {
-   "sheet": "RESOURCE",
-   "name": "1VP,3K",
-   "VP": 1,
-   "ONCE": "ADD(3K)"
-  },
-  "R012": {
-   "sheet": "RESOURCE",
-   "name": "1VP,3K",
-   "VP": 1,
-   "ONCE": "ADD(3K)"
-  },
-  "R013": {
    "sheet": "RESOURCE",
    "name": "2A",
    "ONCE": "ADD(2A)"
   },
-  "R014": {
+  "R011": {
    "sheet": "RESOURCE",
    "name": "2B",
    "ONCE": "ADD(2B)"
   },
-  "R015": {
+  "R012": {
    "sheet": "RESOURCE",
    "name": "2C",
    "ONCE": "ADD(2C)"
+  },
+  "R013": {
+   "sheet": "RESOURCE",
+   "name": "A,B",
+   "ONCE": "ADD(A,B)"
+  },
+  "R014": {
+   "sheet": "RESOURCE",
+   "name": "A,C",
+   "ONCE": "ADD(A,C)"
+  },
+  "R015": {
+   "sheet": "RESOURCE",
+   "name": "B,C",
+   "ONCE": "ADD(B,C)"
   },
   "R016": {
    "sheet": "RESOURCE",
@@ -894,8 +894,8 @@
    "sheet": "QST",
    "name": "Q001A",
    "GOAL": "CARD_COUNT",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが獲得したカードの枚数の合計\n「性格」「ジョブ」は含めない"
   },
@@ -903,8 +903,8 @@
    "sheet": "QST",
    "name": "Q002A",
    "GOAL": "CARD_COUNT(M)",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "モニュメントの枚数の合計"
   },
@@ -912,8 +912,8 @@
    "sheet": "QST",
    "name": "Q003A",
    "GOAL": "LEVEL_COUNT(2)",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが獲得したカードのLV2の数の合計"
   },
@@ -921,8 +921,8 @@
    "sheet": "QST",
    "name": "Q004A",
    "GOAL": "AREA_COUNT",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが所有しているエリアの数の合計"
   },
@@ -930,8 +930,8 @@
    "sheet": "QST",
    "name": "Q001B",
    "GOAL": "EXTRA_D_COUNT",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが獲得した追加色ダイス数の合計"
   },
@@ -939,8 +939,8 @@
    "sheet": "QST",
    "name": "Q002B",
    "GOAL": "COST_TOTAL(M)",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが獲得した「モニュメント」と「強化モニュメント」に書かれている必要資源の合計\n〇も含める\n獲得時に軽減しても考慮しない"
   },
@@ -948,8 +948,8 @@
    "sheet": "QST",
    "name": "Q003B",
    "GOAL": "NORMAL_CARD_COUNT",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが獲得した通常カードの枚数の合計\nLV2も１枚として数える\n「強化カード」「モニュメント」「強化モニュメント」「性格」「ジョブ」は含めない"
   },
@@ -957,8 +957,8 @@
    "sheet": "QST",
    "name": "Q004B",
    "GOAL": "AREA_COUNT(2)",
-   "REWARD1": "ADD(4VP)",
-   "REWARD2": "ADD(2VP)",
+   "REWARD1": "ADD(6VP)",
+   "REWARD2": "ADD(3VP)",
    "REWARD3": "ADD(VP)",
    "inst": "あなたが所有しているLV2エリアの数の合計"
   },
@@ -1072,8 +1072,8 @@
    "SLOT4": "NONE",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
-   "ACTION": "CHANGE(ANY,VP,2)",
-   "inst": "資源1個を1VPに変換する（MAX2）\n〇以外の資源でもよい。払える分は必ず変換する"
+   "ACTION": "CHANGE(ANY,VP,3)",
+   "inst": "資源1個を1VPに変換する（MAX3）\n〇以外の資源でもよい。払える分は必ず変換する"
   },
   "AREA001B": {
    "sheet": "AREA",
@@ -1183,18 +1183,18 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "K",
-   "ACTION": "CHANGE(ANY,VP,4)",
-   "inst": "資源1個を1VPに変換する（MAX4）\n〇以外の資源でもよい。払える分は必ず変換する"
+   "ACTION": "CHANGE(ANY,VP,5)",
+   "inst": "資源1個を1VPに変換する（MAX5）\n〇以外の資源でもよい。払える分は必ず変換する"
   },
   "AREA001C": {
    "sheet": "AREA",
    "name": "小麦畑LV2",
    "SLOT1": "ANY",
-   "SLOT2": "EX",
+   "SLOT2": "ANY",
    "SLOT3": "EX",
-   "SLOT4": "NONE",
-   "SLOT5": "NONE",
-   "SLOT6": "NONE",
+   "SLOT4": "EX",
+   "SLOT5": "EX",
+   "SLOT6": "EX",
    "fee": "2K",
    "ACTION": "ADD(7K)"
   },
@@ -1202,11 +1202,11 @@
    "sheet": "AREA",
    "name": "農園LV2",
    "SLOT1": "ANY",
-   "SLOT2": "EX",
+   "SLOT2": "ANY",
    "SLOT3": "EX",
-   "SLOT4": "NONE",
-   "SLOT5": "NONE",
-   "SLOT6": "NONE",
+   "SLOT4": "EX",
+   "SLOT5": "EX",
+   "SLOT6": "EX",
    "fee": "3K",
    "ACTION": "ADD(9K)"
   },
@@ -1294,8 +1294,8 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2K",
-   "ACTION": "CHANGE(ANY,VP,6)",
-   "inst": "資源1個を1VPに変換する（MAX6）\n〇以外の資源でもよい。払える分は必ず変換する"
+   "ACTION": "CHANGE(ANY,VP,7)",
+   "inst": "資源1個を1VPに変換する（MAX7）\n〇以外の資源でもよい。払える分は必ず変換する"
   }
  },
  "issues": []
