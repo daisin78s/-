@@ -2955,7 +2955,7 @@ async function storyRegisterNameAndPassword(name, password) {
   let existing;
   try { existing = await window.OnlineSync.loadAchievementBackup(name); } catch (e) { return { offline: true }; }
   if (existing) {
-    if (existing.passwordHash !== passwordHash) return { error: 'その名前は別のパスワードで登録されています。別の名前にするか、パスワードを確かめてください' };
+    if (existing.passwordHash !== passwordHash) return { error: 'その名前は別の復元コードで登録されています。別の名前にするか、復元コードを確かめてください' };
     saveAchievements(existing.achievements || {});
     saveAchievementBackupIdentity(name, passwordHash);
     rememberRankingName(name);
@@ -2979,7 +2979,7 @@ function storyAskPlayerName(onDone) {
   run.dom.root.appendChild(box);
 }
 
-/** 自動で作るパスワード(数字6桁、第2章の名前の登録)。 */
+/** 自動で作る復元コード(数字6桁)。2026-12-09から、名前の登録はすべてこれ(自分で決めるパスワードはやめた)。 */
 function storyRandomPassword() {
   const n = new Uint32Array(1);
   (window.crypto || window.msCrypto).getRandomValues(n);
@@ -3007,7 +3007,12 @@ function openPlayerNameEntryOverlay({ title, onDone, onLater }) {
  * ストーリー第2章の名前の登録だけ): 名前だけ入れてもらい、パスワードは数字6桁を自動で作って登録し、登録した時に
  * 見せる(実績の画面でもいつでも見られる、main.jsのsaveAchievementBackupPlainPassword)。その名前がもう登録されて
  * いる時だけ(前に別の端末で登録した本人など)、パスワードの入力欄を出す。名前を書き換えたら、また自動に戻す。 */
-function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
+/* 復元コード (2026-12-09, per user「復元コードで」「数字6桁」「そのまま使える」、バグ報告 6b493496/6948ddcf
+ * 「パスワードは漏れる…漏れてもいいパスワードしか書くなと」への対応): 「パスワード」を「復元コード」と呼び、新しく登録する
+ * 時はどの画面でもゲームが数字6桁を自動で作る(ほかで使っている番号を使わせない)。自分で決める入力欄・変更はやめ、
+ * 「作り直す」で新しいコードを自動で作る。前に自分で決めたパスワード(数字4〜9桁)は、そのまま復元コードとして使える。 */
+function buildPlayerNameEntryBox({ title, onDone, autoPassword: autoPasswordNote }) {
+  const autoPassword = true;
   const box = el('div', 'story-name-entry');
   if (title) box.appendChild(el('div', 'story-name-entry__title', title));
   const row = el('div', 'story-name-entry__row');
@@ -3019,11 +3024,11 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
   const known = typeof loadRememberedRankingName === 'function' ? loadRememberedRankingName() : null;
   if (known) input.value = known; // 名前だけある端末: その名前でパスワードを足す
   const pw = document.createElement('input');
-  pw.type = 'password';
+  pw.type = 'text';
   pw.className = 'story-name-entry__input story-name-entry__input--pw';
   pw.inputMode = 'numeric';
   pw.maxLength = 9;
-  pw.placeholder = 'パスワード(数字4〜9桁)';
+  pw.placeholder = '復元コード';
   const ok = el('button', 'story-name-entry__button', '決定');
   ok.type = 'button';
   const message = el('div', 'story-name-entry__message');
@@ -3033,32 +3038,24 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
   let askPassword = !autoPassword; // false: パスワードは自動で作る(入力欄を出さない)
   const showPasswordField = (show) => { askPassword = show; pw.style.display = show ? '' : 'none'; };
   showPasswordField(askPassword);
-  // 自動のパスワードで登録できた: パスワードを見せて、「OK」で先へ。
-  // 「パスワードはいつでも変更できます」+ その場で変更 (2026-11-22, per user「パスワードはいつでも変更できますと書いて
-  // その場で変更もできるように」): 数字4〜9桁を入れて「変更」。同じ名前のまま、バックアップのパスワードを書き換える。
+  // 自動の復元コードで登録できた: コードを見せて、「OK」で先へ。
+  // 「いつでも変更できます」+ その場で変更 (2026-11-22) は、2026-12-09から「作り直す」(新しいコードを自動で作る)。
   const revealPassword = (name, password) => {
     row.replaceChildren();
     message.textContent = '';
     const shown = el('div', 'story-name-entry__password');
-    shown.appendChild(el('div', '', '登録しました。あなたのパスワードは'));
+    shown.appendChild(el('div', '', '登録しました。あなたの復元コードは'));
     const value = el('div', 'story-name-entry__password-value', password);
     shown.appendChild(value);
     shown.appendChild(el('div', '', 'です。機種変更などでデータを引き継ぐ時に使うので、メモしておいてください（実績の画面でもいつでも見られます）。'));
-    shown.appendChild(el('div', '', 'パスワードはいつでも変更できます。'));
+    shown.appendChild(el('div', '', '復元コードはいつでも作り直せます。'));
     const changeRow = el('div', 'story-name-entry__change');
-    const newPw = document.createElement('input');
-    newPw.type = 'text';
-    newPw.className = 'story-name-entry__input story-name-entry__input--pw';
-    newPw.inputMode = 'numeric';
-    newPw.maxLength = 9;
-    newPw.placeholder = '新しいパスワード';
-    const change = el('button', 'story-name-entry__button story-name-entry__button--sub', '変更');
+    const change = el('button', 'story-name-entry__button story-name-entry__button--sub', '作り直す');
     change.type = 'button';
     let changing = false;
     const doChange = async () => {
       if (changing) return;
-      const next = newPw.value.trim();
-      if (!ACHIEVEMENT_BACKUP_PASSWORD_PATTERN.test(next)) { message.textContent = 'パスワードは数字4〜9桁で入れてください'; newPw.focus(); shake(); return; }
+      const next = storyRandomPassword();
       changing = true;
       change.disabled = true;
       message.textContent = '変更しています…';
@@ -3067,22 +3064,20 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
       if (!failed) { try { await window.OnlineSync.saveAchievementBackup(name, hash, loadAchievements()); } catch (e) { failed = true; } }
       changing = false;
       change.disabled = false;
-      if (failed) { message.textContent = '通信できないため変更できません。通信できる所で、もう一度「変更」を押してください'; shake(); return; }
+      if (failed) { message.textContent = '通信できないため作り直せません。通信できる所で、もう一度「作り直す」を押してください'; shake(); return; }
       saveAchievementBackupIdentity(name, hash);
       if (typeof saveAchievementBackupPlainPassword === 'function') saveAchievementBackupPlainPassword(name, next, hash);
       value.textContent = next;
-      newPw.value = '';
-      message.textContent = 'パスワードを変更しました';
+      message.textContent = '復元コードを作り直しました';
     };
     change.addEventListener('click', (e) => { e.stopPropagation(); doChange(); });
-    newPw.addEventListener('keydown', (e) => { if (e.key === 'Enter') doChange(); });
-    changeRow.append(newPw, change);
+    changeRow.append(change);
     const okShown = el('button', 'story-name-entry__button', 'OK');
     okShown.type = 'button';
     okShown.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
     row.append(shown, changeRow, okShown);
     row.classList.add('story-name-entry__row--password');
-    note.style.display = 'none'; // 登録した後は注意書きを隠す(スマホの横画面で、パスワードの欄が画面に収まるように)
+    note.style.display = 'none'; // 登録した後は注意書きを隠す(スマホの横画面で、復元コードの欄が画面に収まるように)
   };
   const decide = async () => {
     if (busy) return;
@@ -3108,7 +3103,7 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
       }
       if (existing || (autoResult && autoResult.error)) {
         showPasswordField(true);
-        message.textContent = 'この名前はもう登録されています。前に登録したパスワードを入れてください（ほかの人の名前なら、別の名前にしてください）';
+        message.textContent = 'この名前はもう登録されています。前に登録した復元コード(パスワード)を入れてください（ほかの人の名前なら、別の名前にしてください）';
         pw.focus();
         return;
       }
@@ -3117,7 +3112,7 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
       return;
     }
     const password = pw.value.trim();
-    if (!ACHIEVEMENT_BACKUP_PASSWORD_PATTERN.test(password)) { message.textContent = 'パスワードは数字4〜9桁で入れてください'; pw.focus(); shake(); return; }
+    if (!ACHIEVEMENT_BACKUP_PASSWORD_PATTERN.test(password)) { message.textContent = '復元コードは数字で入れてください'; pw.focus(); shake(); return; }
     busy = true;
     ok.disabled = true;
     message.textContent = '登録しています…';
@@ -3126,7 +3121,7 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
     ok.disabled = false;
     if (result.error) { message.textContent = result.error; shake(); return; }
     if (result.offline) {
-      // 通信できない: 登録できないので進まない(入れた名前とパスワードは欄に残す)。
+      // 通信できない: 登録できないので進まない(入れた名前と復元コードは欄に残す)。
       message.textContent = '通信できないため登録できません。通信できる所で、もう一度「決定」を押してください';
       shake();
       return;
@@ -3136,7 +3131,7 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
   };
   ok.addEventListener('click', (e) => { e.stopPropagation(); decide(); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { if (askPassword) pw.focus(); else decide(); } });
-  // 名前を書き換えたら、パスワードはまた自動に(autoPassword)。
+  // 名前を書き換えたら、復元コードはまた自動に(autoPassword)。
   if (autoPassword) input.addEventListener('input', () => { if (askPassword) { showPasswordField(false); message.textContent = ''; } });
   pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') decide(); });
   box.addEventListener('click', (e) => e.stopPropagation());
@@ -3144,16 +3139,16 @@ function buildPlayerNameEntryBox({ title, onDone, autoPassword }) {
   // 注意書き (2026-11-15, per user)。
   const note = el('div', 'story-name-entry__note');
   note.appendChild(el('div', '', 'プレイヤーネームは他のプレイヤーに表示されます。けして本名を入れないでください。'));
-  if (autoPassword) {
+  if (autoPasswordNote) {
     // 2026-11-23, per user: 登録をお願いする理由を書いた文に変更(行ごとに改行)。
     for (const line of [
       'データはブラウザに記憶されます。キャッシュクリア等でデータがなくなってしまうと、これまでの記録が消えてしまいます。',
-      'そのため、プレイヤーネームとパスワードの登録をお願いします。',
-      'プレイヤーネームとパスワードがあれば復旧できます。パスワードは自動で作ります。',
-      'パスワードはいつでも実績解除から確認、変更可能です。',
+      'そのため、プレイヤーネームと復元コードの登録をお願いします。',
+      'プレイヤーネームと復元コードがあれば復旧できます。復元コードは自動で作ります。',
+      '復元コードはいつでも実績解除から確認、作り直しできます。',
     ]) note.appendChild(el('div', '', line));
   } else {
-    note.appendChild(el('div', '', 'データはブラウザに記憶されます。キャッシュクリア等でデータがなくなるため、パスワードも一緒に登録してください。データがなくなっても、プレイヤーネームとパスワードがあれば復旧できます。'));
+    note.appendChild(el('div', '', 'データはブラウザに記憶されます。キャッシュクリア等でデータがなくなるため、復元コードも一緒に登録します(自動で作ります)。データがなくなっても、プレイヤーネームと復元コードがあれば復旧できます。'));
   }
   box.append(row, message, note);
   setTimeout(() => (known && askPassword ? pw : input).focus(), 50);

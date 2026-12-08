@@ -13502,7 +13502,7 @@ function readValidAchievementBackupPassword(promptText) {
   const entered = window.prompt(promptText);
   if (entered === null) return null;
   if (!ACHIEVEMENT_BACKUP_PASSWORD_PATTERN.test(entered)) {
-    window.alert('パスワードは数字4〜9桁で入力してください。');
+    window.alert('復元コードは数字で入力してください。');
     return null;
   }
   return entered;
@@ -13530,13 +13530,15 @@ async function handleAchievementBackupSetupClick() {
   const name = (window.prompt('バックアップ用の名前を入力してください。') || '').trim();
   if (!name) return;
   if (name.indexOf('/') !== -1) { window.alert('名前に「/」は使用できません。'); return; }
-  const password = readValidAchievementBackupPassword('パスワード(数字4〜9桁)を入力してください。');
-  if (password === null) return;
-  const passwordHash = await sha256Hex(password);
+  // 復元コード (2026-12-09, per user「復元コードで」、story.jsのbuildPlayerNameEntryBox参照): もうある名前なら復元コード(前に
+  // 自分で決めたパスワードも可)を聞いて復元。新しい名前なら数字6桁を自動で作って登録し、見せる(自分では決めない)。
   let existing;
   try { existing = await window.OnlineSync.loadAchievementBackup(name); } catch (e) { window.alert('通信に失敗しました。'); return; }
   if (existing) {
-    if (existing.passwordHash !== passwordHash) { window.alert('その名前は別のパスワードで登録されています。'); return; }
+    const password = readValidAchievementBackupPassword('この名前はもう登録されています。復元コード(前に登録したパスワード)を入力してください。');
+    if (password === null) return;
+    const passwordHash = await sha256Hex(password);
+    if (existing.passwordHash !== passwordHash) { window.alert('その名前は別の復元コードで登録されています。'); return; }
     saveAchievements(existing.achievements || {});
     saveAchievementBackupIdentity(name, passwordHash);
     rememberRankingName(name);
@@ -13547,14 +13549,17 @@ async function handleAchievementBackupSetupClick() {
     window.alert(`復元しました(実績ポイント合計${achievementTotalPoints(existing.achievements || {})}点)`);
     return;
   }
+  const code = storyRandomPassword();
+  const passwordHash = await sha256Hex(code);
   const store = loadAchievements();
   try { await window.OnlineSync.saveAchievementBackup(name, passwordHash, store); } catch (e) { window.alert('保存に失敗しました。'); return; }
   saveAchievementBackupIdentity(name, passwordHash);
+  saveAchievementBackupPlainPassword(name, code, passwordHash);
   rememberRankingName(name);
   renderAchievementOverlay();
   if (typeof avatarSyncWeeklyWithBackup === 'function') avatarSyncWeeklyWithBackup().then(() => avatarRefreshUnlock()); // アバターの解禁を引き継ぐ(avatar.js)
   if (typeof storySyncWithBackup === 'function') storySyncWithBackup(); // ストーリーの進み具合を引き継ぐ(story.js)
-  window.alert('設定しました。以降、実績ポイントが増えるたびに自動でバックアップされます。');
+  window.alert(`設定しました。あなたの復元コードは ${code} です(この画面でいつでも見られます)。以降、実績ポイントが増えるたびに自動でバックアップされます。`);
 }
 
 /** Renames this device's backup identity and/or changes its password, keeping the SAME backed-up points
@@ -13566,35 +13571,35 @@ async function handleAchievementBackupChangeClick() {
   if (!window.OnlineSync) { window.alert('オフラインのため利用できません。'); return; }
   const identity = loadAchievementBackupIdentity();
   if (!identity) return; // button is hidden in this state (see renderAchievementOverlay), but guard anyway
-  const currentPassword = readValidAchievementBackupPassword('現在のパスワードを入力してください。');
+  const currentPassword = readValidAchievementBackupPassword('今の復元コードを入力してください。');
   if (currentPassword === null) return;
-  if ((await sha256Hex(currentPassword)) !== identity.passwordHash) { window.alert('パスワードが違います。'); return; }
+  if ((await sha256Hex(currentPassword)) !== identity.passwordHash) { window.alert('復元コードが違います。'); return; }
   const newName = (window.prompt('新しい名前を入力してください(変えない場合はそのままOK)。', identity.name) || '').trim();
   if (!newName) return;
   if (newName.indexOf('/') !== -1) { window.alert('名前に「/」は使用できません。'); return; }
-  const newPasswordInput = window.prompt('新しいパスワード(数字4〜9桁、変えない場合は空のままでOK)。');
-  if (newPasswordInput === null) return;
-  let newPasswordHash = identity.passwordHash;
-  if (newPasswordInput !== '') {
-    if (!ACHIEVEMENT_BACKUP_PASSWORD_PATTERN.test(newPasswordInput)) { window.alert('パスワードは数字4〜9桁で入力してください。'); return; }
-    newPasswordHash = await sha256Hex(newPasswordInput);
-  }
+  // 復元コードは自分で決めず、作り直すかどうかだけ聞く (2026-12-09, per user「復元コードで」)。
+  const regenerate = window.confirm('復元コードを作り直しますか？\n(OK: 新しいコードを自動で作る / キャンセル: 今のコードのまま)');
+  const newCode = regenerate ? storyRandomPassword() : null;
+  const newPasswordHash = newCode ? await sha256Hex(newCode) : identity.passwordHash;
+  const shownBefore = loadShownAchievementBackupPassword(identity); // 今のコードが自動で作った物なら、名前を変えても見せ続ける
   const nameChanged = newName !== identity.name;
   if (nameChanged) {
     let existing;
     try { existing = await window.OnlineSync.loadAchievementBackup(newName); } catch (e) { window.alert('通信に失敗しました。'); return; }
-    if (existing && existing.passwordHash !== newPasswordHash) { window.alert('その名前は別のパスワードで登録されています。'); return; }
+    if (existing && existing.passwordHash !== newPasswordHash) { window.alert('その名前は別の復元コードで登録されています。'); return; }
   }
   try {
     await window.OnlineSync.saveAchievementBackup(newName, newPasswordHash, loadAchievements());
     if (nameChanged) await window.OnlineSync.deleteAchievementBackup(identity.name);
   } catch (e) { window.alert('変更に失敗しました。'); return; }
   saveAchievementBackupIdentity(newName, newPasswordHash);
+  if (newCode) saveAchievementBackupPlainPassword(newName, newCode, newPasswordHash);
+  else if (shownBefore) saveAchievementBackupPlainPassword(newName, shownBefore, newPasswordHash);
   if (nameChanged) rememberRankingName(newName);
   if (typeof avatarSyncWeeklyWithBackup === 'function') avatarSyncWeeklyWithBackup().then(() => avatarRefreshUnlock()); // アバターの解禁を引き継ぐ(avatar.js)
   if (typeof storySyncWithBackup === 'function') storySyncWithBackup(); // ストーリーの進み具合を引き継ぐ(story.js)
   renderAchievementOverlay();
-  window.alert('変更しました。');
+  window.alert(newCode ? `変更しました。新しい復元コードは ${newCode} です。` : '変更しました。');
 }
 
 function achievementLabel(key) {
@@ -13860,9 +13865,9 @@ function renderAchievementOverlay() {
   const identity = loadAchievementBackupIdentity();
   const shownPassword = loadShownAchievementBackupPassword(identity);
   document.getElementById('achievement-backup-status').textContent = identity
-    ? `バックアップ設定: ${identity.name}${shownPassword ? `（パスワード: ${shownPassword}）` : ''}`
+    ? `バックアップ設定: ${identity.name}${shownPassword ? `（復元コード: ${shownPassword}）` : ''}`
     : 'バックアップ未設定(端末のデータが消えると実績ポイントも消えます)';
-  document.getElementById('achievement-backup-setup-button').textContent = identity ? '別の名前で設定/復元' : '名前とパスワードを設定/復元';
+  document.getElementById('achievement-backup-setup-button').textContent = identity ? '別の名前で設定/復元' : '名前と復元コードを設定/復元';
   document.getElementById('achievement-backup-change-button').hidden = !identity;
   const rememberedName = loadRememberedRankingName();
   const resetNameButton = document.getElementById('ranking-name-reset-button');
@@ -14076,7 +14081,7 @@ function maybePromptPasswordAtStart() {
   if (document.querySelector('.player-name-entry-overlay')) return;
   passwordPromptShownThisLoad = true;
   openPlayerNameEntryOverlay({
-    title: 'パスワードを登録してください',
+    title: '復元コードを登録してください',
     onDone: () => { if (typeof renderAchievementOverlay === 'function') { try { renderAchievementOverlay(); } catch (e) { /* 画面が無ければ何もしない */ } } },
     onLater: () => {},
   });
@@ -21928,7 +21933,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const name = loadRememberedRankingName();
     if (!name) return;
     if (!window.confirm(`この端末の名前「${name}」を消します（ランキングの名前の欄・ストーリーの名前登録に使う名前）。
-実績のバックアップ設定（名前とパスワード）はそのまま残ります。`)) return;
+実績のバックアップ設定（名前と復元コード）はそのまま残ります。`)) return;
     try { localStorage.removeItem(RANKING_PLAYER_NAME_KEY); } catch (e) { /* ignore */ }
     renderAchievementOverlay();
   });
