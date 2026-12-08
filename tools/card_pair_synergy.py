@@ -51,6 +51,19 @@ class PairSynergy:
         total_n = sum(s['n'] for s in card_solo)
         self.overall = (sum(s['rankSum'] for s in card_solo) / total_n) if total_n else 2.5
 
+        # クエストとの相性は「クエストを数えた試合(12/5以降)でのその項目の平均順位」との差で測る (2026-12-08, per user「なおして」):
+        # 全期間の平均順位と比べると、「最近の成績と昔の成績の差」がどのクエストにも同じ向きに入っていた(色欲・道化師・
+        # パンとサーカスが全クエストと-30〜-50など)。ここで、各項目の「クエストと一緒だった試合」の平均を作っておく。
+        self.quest_recent = {}
+        for key, p in self.pair.items():
+            a, _, b = key.partition('|')
+            if (a in self.quest_units) == (b in self.quest_units):
+                continue
+            other = b if a in self.quest_units else a
+            r = self.quest_recent.setdefault(other, [0.0, 0])
+            r[0] += p['rankSum']
+            r[1] += p['n']
+
         baseline_sum = {}
         self.baseline_n = {}
         for a, b in self.unit_pairs():
@@ -81,6 +94,13 @@ class PairSynergy:
     def synergy(self, a, b):
         """(予想の平均順位) - (実際の平均順位); None until the pair has MIN_GAMES games."""
         p = self.pair_cell(a, b)
+        if (a in self.quest_units) != (b in self.quest_units):
+            # クエストとの組み合わせ: (クエストと一緒だった試合でのその項目の平均順位) - (このクエストの時の平均順位)
+            other = b if a in self.quest_units else a
+            r = self.quest_recent.get(other)
+            if not p or p['n'] < MIN_GAMES or not r or not r[1]:
+                return None
+            return round(r[0] / r[1] - p['rankSum'] / p['n'], 3)
         sa, sb = self.solo_avg(a), self.solo_avg(b)
         if not p or p['n'] < MIN_GAMES or sa is None or sb is None:
             return None
