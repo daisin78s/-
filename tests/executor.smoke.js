@@ -827,6 +827,39 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   check('...K first, then Z, then real A', player.resources, { K: 0, A: 1, B: 0, C: 0, Z: 0, VP: 0, BZ: 0 });
 }
 {
+  // 2026-12-09「権力者はAを払うとき BやCでも払える」: 〇→赤〇→青〇/黄〇(多い方)→Z〇。
+  const state = freshState();
+  const player = getPlayerRef(state, 'P1');
+  player.jobCardId = 'JOB005';
+  player.resources.K = 1;
+  player.resources.A = 1;
+  player.resources.B = 1;
+  player.resources.C = 2;
+  player.resources.Z = 3;
+  const result = executor.payCostList(state, index, 'P1', [{ resource: 'A', count: 5 }]);
+  check('権力者: B/C also pay A', result.success, true);
+  check('...K, A, then C (more), then B, then Z', player.resources, { K: 0, A: 0, B: 0, C: 0, Z: 3, VP: 0, BZ: 0 });
+}
+{
+  // 訓練場のA,B,C: 〇0・青〇2・黄〇2でも、青〇・黄〇の支払いを先に済ませてから赤〇を青〇で払える。
+  const state = freshState();
+  const player = getPlayerRef(state, 'P1');
+  player.jobCardId = 'JOB005';
+  player.resources.B = 2;
+  player.resources.C = 2;
+  const result = executor.payCostList(state, index, 'P1', [{ resource: 'A', count: 1 }, { resource: 'B', count: 1 }, { resource: 'C', count: 1 }]);
+  check('権力者: A,B,C payable from B2 C2', result.success, true);
+  check('...one B and one C left over after B/C', (player.resources.B || 0) + (player.resources.C || 0), 1);
+}
+{
+  // 権力者でなければ青〇・黄〇で赤〇は払えない(今まで通り)。
+  const state = freshState();
+  const player = getPlayerRef(state, 'P1');
+  player.resources.B = 3;
+  const result = executor.payCostList(state, index, 'P1', [{ resource: 'A', count: 1 }]);
+  check('non-権力者: B cannot pay A', result.success, false);
+}
+{
   const state = freshState();
   const player = getPlayerRef(state, 'P1');
   player.jobCardId = 'JOB005';

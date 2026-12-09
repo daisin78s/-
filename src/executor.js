@@ -490,7 +490,12 @@ function resolvePayment(state, index, playerId, items) {
     else zPool -= n;
   };
   const resolved = [];
-  for (const item of items) {
+  // 権力者は赤〇を青〇・黄〇でも払えるので、赤〇の支払いは青〇・黄〇・Z〇の支払いの後にする(赤〇の分に青〇を使って、青〇の支払いが
+  // 足りなくならないように)。〇の支払いとの前後は今まで通り。
+  const payOrder = powerBroker
+    ? [...items.filter((it) => it.resource !== 'A'), ...items.filter((it) => it.resource === 'A')]
+    : items;
+  for (const item of payOrder) {
     if (item.resource === 'K') {
       const kUsed = Math.min(kPool, item.count);
       kPool -= kUsed;
@@ -519,25 +524,26 @@ function resolvePayment(state, index, playerId, items) {
     // 2026-11-02 (ユーザー指示「赤〇の支払いを〇で代用できる」+ Q&A「〇から優先的に支払う」): 〇 → 赤〇 → Z〇。
     // 〇が尽きた後の残りは「〇以外の資源の支払い」なので、色欲(preferZ)なら 〇 → Z〇 → 赤〇 (ユーザー確認済み
     // 「文面通りならこうなるよね」)。赤〇は〇の不足分にも使える上位の資源なので、〇を先に使って赤〇を残す。
+    // 2026-12-09 (ユーザー指示「権力者はAを払うとき BやCでも払える AIも人間も」+ 回答: 順番は「〇→赤〇→青〇/黄〇(多い方)→Z〇」、
+    // 赤〇の支払い全部): 青〇・黄〇も使える。色欲(preferZ)なら今まで通り〇の次がZ〇で、その後に赤〇→青〇/黄〇。
+    // 青〇・黄〇そのものの支払い(訓練場のA,B,Cなど)を先に済ませてから赤〇を払う(下のpayOrderで並べ替え)。
     if (item.resource === 'A' && powerBroker) {
       const kUsed = Math.min(kPool, item.count);
       kPool -= kUsed;
       let rest = item.count - kUsed;
-      let aUsed = 0;
-      let zUsed = 0;
-      if (preferZ) {
-        zUsed = Math.min(zPool, rest);
-        aUsed = rest - zUsed;
-      } else {
-        aUsed = Math.min(aPool, rest);
-        zUsed = rest - aUsed;
-      }
-      if (aUsed > aPool || zUsed > zPool) return { ok: false, resource: item.resource };
-      aPool -= aUsed;
-      zPool -= zUsed;
       if (kUsed > 0) resolved.push({ resource: 'K', count: kUsed });
-      if (aUsed > 0) resolved.push({ resource: 'A', count: aUsed });
-      if (zUsed > 0) resolved.push({ resource: 'Z', count: zUsed });
+      const bc = ['B', 'C'].sort((a, b) => colorPool[b]() - colorPool[a]());
+      const order = preferZ ? ['Z', 'A', ...bc] : ['A', ...bc, 'Z'];
+      for (const r of order) {
+        if (rest <= 0) break;
+        const used = Math.min(colorPool[r](), rest);
+        if (used > 0) {
+          spendColor(r, used);
+          rest -= used;
+          resolved.push({ resource: r, count: used });
+        }
+      }
+      if (rest > 0) return { ok: false, resource: item.resource };
       continue;
     }
     if (COLOR_RESOURCES.has(item.resource)) {
@@ -1969,8 +1975,11 @@ function applyTurnEnd(state, index, playerId) {
     let shortfall = amount;
     // 〇以外の使用料 (2026-11-09, per user: 「使用料 変更しました」+ 回答): その資源 -> 人脈(Z) -> (赤〇の使用料で
     // 権力者なら)〇 の順に払い、それでも足りない1つにつき-1VP。〇の使用料は今まで通り〇から(足りなければ-1VP)。
+    // 権力者の赤〇の使用料は、〇の後に青〇・黄〇(多い方から)でも払える (2026-12-09, per user「権力者はAを払うとき BやCでも払える」
+    // + 回答「赤〇の支払い全部」)。
     const payFrom = resource === 'K' ? ['K']
-      : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, playerId) ? ['K'] : [])];
+      : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, playerId)
+        ? ['K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))] : [])];
     for (const r of payFrom) {
       const paid = Math.min(shortfall, player.resources[r] || 0);
       player.resources[r] -= paid;

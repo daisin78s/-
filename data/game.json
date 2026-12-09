@@ -223,6 +223,20 @@
       "START_ORDER": "",
       "AUTO": "",
       "INST": ""
+    },
+    {
+      "ID": "M405",
+      "NAME": "巨神像",
+      "DICE": ">=3",
+      "COST": "18A/18B/18C",
+      "VP": 10,
+      "ONCE": "",
+      "TAP": "",
+      "PASSIVE": "",
+      "TURNEND": "",
+      "START_ORDER": "",
+      "AUTO": "",
+      "INST": ""
     }
   ],
   "A": [
@@ -2039,7 +2053,7 @@
       "SLOT4": "EX",
       "SLOT5": "EX",
       "SLOT6": "EX",
-      "ACTION": "ADD(9K)",
+      "ACTION": "ADD(10K)",
       "fee": "3K",
       "INST": ""
     },

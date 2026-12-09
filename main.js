@@ -9100,7 +9100,12 @@ function nonKFeeShortfall(state, player) {
   const fee = player.pendingFee;
   if (!fee || (fee.resource || 'K') === 'K') return 0;
   const rest = Math.max(0, fee.amount - (player.resources[fee.resource] || 0) - (player.resources.Z || 0));
-  return rest - feeShortfallPaidWithK(state, player);
+  const afterK = rest - feeShortfallPaidWithK(state, player);
+  // 権力者の赤〇の使用料は〇の後に青〇・黄〇でも払える (2026-12-09、executor.applyTurnEndと同じ)。
+  if (afterK > 0 && fee.resource === 'A' && executorMod.hasPowerBrokerAbility(state, INDEX, player.id)) {
+    return Math.max(0, afterK - (player.resources.B || 0) - (player.resources.C || 0));
+  }
+  return afterK;
 }
 
 /** Whether ending playerId's turn right now needs an automatic usage-fee ABC->Z conversion first, and if

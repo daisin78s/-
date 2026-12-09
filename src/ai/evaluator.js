@@ -532,8 +532,16 @@ class Evaluator {
         pendingHolding[res] = (pendingHolding[res] || 0) + mapState.accumulatedFee;
       }
     }
+    // 権力者は赤〇(A)を〇と同じ点で数える (2026-12-09, per user のバグ報告「市場ではなく図書館取りたい」→「権力者を持っているので
+    // Aを増やす意味がない 市場やローマ市街よりも 図書館が強い」→「Aを〇と同じ点で数える」): 権力者は〇でAを払えて、AはいつでもA→Kに
+    // できるので、Aは〇と同じ。持っているAは〇に足して〇の段の表で数え、Aの段の表では数えない。暴食などの上限の判定は本物の〇だけで。
+    const powerBrokerAasK = executor.hasPowerBrokerAbility(state, this.index, playerId);
+    if (powerBrokerAasK) {
+      pendingHolding.K = (pendingHolding.K || 0) + (player.resources.A || 0) + (pendingHolding.A || 0);
+      pendingHolding.A = 0;
+    }
     for (const resource of ['K', 'A', 'B', 'C', 'Z', 'BZ']) {
-      const have = player.resources[resource] || 0;
+      const have = powerBrokerAasK && resource === 'A' ? 0 : (player.resources[resource] || 0);
       const limit = resourceLimits[resource];
       const effective = (limit !== undefined && have > limit ? have - 1 : have) + (pendingHolding[resource] || 0);
       // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える(eval-table.jsのresourceHoldingValue、2026-11-30)。BZは今まで通り。

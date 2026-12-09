@@ -693,7 +693,7 @@ function giveJob002(state, playerId) {
   // 2026-10-15) start in state.extraMonumentPool, not in any of the 3 shops' own slots/drawPiles.
   const state = freshStateWithShops();
   const isExtraMonument = (faceId) => faceId && Number(faceId.replace(/\D/g, '')) >= 400;
-  check('extraMonumentPool starts with all 4 (M405 removed 2026-11-02)', [...state.extraMonumentPool].sort(), ['M401', 'M402', 'M403', 'M404']);
+  check('extraMonumentPool starts with all 5 (M405 巨神像 re-added 2026-12-09)', [...state.extraMonumentPool].sort(), ['M401', 'M402', 'M403', 'M404', 'M405']);
   for (const shopKey of ['M', 'NORMAL', 'SPECIAL']) {
     check(`${shopKey} shop slots hold no M401-404`, Object.values(state.shops[shopKey].slots).some(isExtraMonument), false);
     check(`${shopKey} shop drawPile holds no M401-404`, state.shops[shopKey].drawPile.some(isExtraMonument), false);
@@ -704,7 +704,7 @@ function giveJob002(state, playerId) {
   // its own drawPile, so nothing happens.
   const state = freshStateWithShops();
   board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('No-op while every shop still has its own drawPile cards left', state.extraMonumentPool.length, 4);
+  check('No-op while every shop still has its own drawPile cards left', state.extraMonumentPool.length, 5);
 }
 {
   // Buy out SHOP201-203 entirely (both waves) so its own drawPile hits 0 -- the first restock that then
@@ -727,20 +727,20 @@ function giveJob002(state, playerId) {
   check('SPECIAL fully drained: drawPile empty', state.shops.SPECIAL.drawPile.length, 0);
   check('...and every slot null (nothing left to draw M/NORMAL are untouched by the loop above)', Object.values(state.shops.SPECIAL.slots).every((v) => v === null), true);
   board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('Pool now holds 3 (SPECIAL drew exactly 1 this call)', state.extraMonumentPool.length, 3);
+  check('Pool now holds 4 (SPECIAL drew exactly 1 this call)', state.extraMonumentPool.length, 4);
   check('Exactly 1 of M401-404 sits in SPECIAL so far', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 1);
   check('M shop received none (only SPECIAL emptied)', Object.values(state.shops.M.slots).some(isExtraMonument), false);
   check('NORMAL shop received none either', Object.values(state.shops.NORMAL.slots).some(isExtraMonument), false);
   // SPECIAL still has 2 empty slots and the pool isn't empty -- the SAME shop draws again.
   board.revealExtraMonumentsIfAnyShopEmptied(state);
   check('A 2nd call gives SPECIAL a 2nd extra monument (no per-shop cap)', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 2);
-  check('Pool now holds 2', state.extraMonumentPool.length, 2);
+  check('Pool now holds 3', state.extraMonumentPool.length, 3);
   // ...and a 3rd call fills SPECIAL's last empty slot -- SPECIAL only has 3 slots, so this caps out here
   // even though the pool still has 2 left over (unlike before the 宝物庫/M405 additions, when pool size
   // exactly matched SPECIAL's slot count).
   board.revealExtraMonumentsIfAnyShopEmptied(state);
   check('A 3rd call fills SPECIAL\'s last slot', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 3);
-  check('Pool still holds 1 (SPECIAL is full, extra monuments have nowhere to go yet)', state.extraMonumentPool.length, 1);
+  check('Pool still holds 2 (SPECIAL is full, extra monuments have nowhere to go yet)', state.extraMonumentPool.length, 2);
   check('...SPECIAL holds 3 distinct extra monuments, each exactly once', new Set(Object.values(state.shops.SPECIAL.slots)).size, 3);
   // A 4th call is a genuine no-op -- SPECIAL is full (M/NORMAL untouched in this test), so there's no
   // empty slot left anywhere for the pool's remaining 1 to land in.
@@ -764,7 +764,7 @@ function giveJob002(state, playerId) {
   drainShop('M');
   drainShop('NORMAL');
   board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('Pool now holds 2 (M and NORMAL each drew 1 this call)', state.extraMonumentPool.length, 2);
+  check('Pool now holds 3 (M and NORMAL each drew 1 this call)', state.extraMonumentPool.length, 3);
   const mExtra = Object.values(state.shops.M.slots).filter(isExtraMonument);
   const normalExtra = Object.values(state.shops.NORMAL.slots).filter(isExtraMonument);
   check('M shop got exactly 1', mExtra.length, 1);

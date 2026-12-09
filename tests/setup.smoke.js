@@ -59,7 +59,7 @@ check('...its drawPile holds the other 6 (3 wave-1 + 3 wave-2, waiting behind wa
 // M401-405 (2026-08-29 rework, extended from M401-403 to M401-404 by the 2026-10-13 宝物庫 addition,
 // then to M401-405 by the 2026-10-15 M405/巨大石像 addition): held back in extraMonumentPool, not in
 // any shop's own pool -- see setup.prepareShops' own doc and board.revealExtraMonumentsIfAnyShopEmptied.
-check('extraMonumentPool starts with all 4 (M401-404; M405 removed 2026-11-02)', [...state.extraMonumentPool].sort(), ['M401', 'M402', 'M403', 'M404']);
+check('extraMonumentPool starts with all 5 (M401-405; M405 巨神像 re-added 2026-12-09)', [...state.extraMonumentPool].sort(), ['M401', 'M402', 'M403', 'M404', 'M405']);
 
 const allShopFaceIds = [
   ...Object.values(state.shops.M.slots),
