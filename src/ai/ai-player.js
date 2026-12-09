@@ -748,7 +748,7 @@ class AIPlayer {
     // (2026-12-10, per user のナビのバグ報告「黄金宮殿取りに行かないの」-- ローマ市街で〇9を赤〇9にすれば土木技術LV2で黄金宮殿
     // (5A,2C)が取れるのに、ローマ市街に置く手はその場の点が上位3つに入らず、読まれなかった)。エリアごとに1つ、点の良い順に最大2つ。
     // カードを取るタップのカードを起きた状態で持っている時だけ調べる。
-    if (mainPending) {
+    if (mainPending && Array.isArray(state.players) && state.cards) {
       const me = state.players.find((p) => p.id === playerId);
       const hasBuildTap = me && me.ownedCardPhysicalIds.some((id) => {
         const c = state.cards[id];
