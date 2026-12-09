@@ -586,6 +586,7 @@ class MoveGenerator {
     // 皇帝宮殿ならタップなしで取れるのに、元老院の手は「皇帝宮殿を優先」で外れていたので、タップしてから元老院で取る手が
     // 「タップしないと取れない」扱いになり、〇1+黄〇2を人脈2に換える損なタップを勧めていた)。
     const baseKeys = new Set(baseMoves.filter((m) => m.buildCandidateKey && m.mapId).map((m) => m.buildCandidateKey));
+    const basePlaceKeys = new Set(baseMoves.filter((m) => (m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE') && m.mapId && !m.preTap).map((m) => `${m.mapId}|${m.dieId}`));
     // 一覧に出ていても実際には払えずに取れない手がある(2026-12-06, per user のナビのバグ報告「中央広場の方がいいのでは」-- 中央広場の
     // 置く手は出ていたが、料理人を使わないと資源が1つ足りなかった)。タップの後でだけ取れるかもしれないカードは、タップ前の置く手を
     // 実際に打って確かめる(カードごとに1回、結果を覚えておく)。
@@ -608,7 +609,17 @@ class MoveGenerator {
       const tappedPlayer = tapped.players.find((p) => p.id === playerId);
       const seen = new Set();
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
-        if (!m.buildCandidateKey || !m.mapId) continue;
+        if (!m.mapId) continue;
+        // カードを取らない置き方でも、タップしてから初めて置けるエリア(訓練場のA,B,Cなど)は足す (2026-12-10, per user のナビの
+        // バグ報告「しょくりょうはじゅうぶんあるのでこむぎばたけにいくいみがない」-- 料理人で〇3→Z2にすれば今訓練場に置けるのに、
+        // その手が無く、小麦畑で〇を足して次の手番に訓練場へ行く道を選んでいた)。タップ前にそのダイスで同じエリアに置けるなら足さない。
+        if (!m.buildCandidateKey) {
+          const placeKey = `${m.mapId}|${m.dieId}`;
+          if (basePlaceKeys.has(placeKey) || seen.has(`P|${placeKey}`)) continue;
+          seen.add(`P|${placeKey}`);
+          out.push({ ...m, preTap: { physicalId: tap.physicalId } });
+          continue;
+        }
         const key = `${m.mapId}|${m.buildCandidateKey}`;
         if ((baseKeys.has(m.buildCandidateKey) && baseKeyReallyWorks(m.buildCandidateKey)) || seen.has(`${key}|${m.dieId}`)) continue;
         seen.add(`${key}|${m.dieId}`);
