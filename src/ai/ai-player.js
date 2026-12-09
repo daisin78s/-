@@ -1759,16 +1759,30 @@ function equivalentStateKey(state) {
   });
 }
 
+// 宝物庫(M401)も、先読みの自分の次の手番にはもう無いものとして読む (2026-12-09, per user のナビのバグ報告「ここは宝物庫と晩餐会
+// 両方取るべき」→「AIは宝物庫は次のターンなくなる前提で考えるようにして」-- 晩餐会と巨神像を先に取り、宝物庫は後で取れると読んでいた)。
+// どのショップに出ていても。
+const GONE_NEXT_TURN_FACE_IDS = new Set(['M401']);
+
 function withoutSpecialShopCards(state) {
-  const special = state && state.shops && state.shops.SPECIAL;
-  if (!special || !special.slots) return state;
-  const slots = { ...special.slots };
-  let changed = false;
-  for (const key of Object.keys(slots)) {
-    if (slots[key] && /^[ABC]\d/.test(String(slots[key])) && board.specialShopMinRound(String(slots[key])) <= (state.round || 1)) { slots[key] = null; changed = true; }
+  if (!state || !state.shops) return state;
+  let shops = null;
+  for (const [shopKey, shop] of Object.entries(state.shops)) {
+    if (!shop || !shop.slots) continue;
+    let slots = null;
+    for (const key of Object.keys(shop.slots)) {
+      const id = shop.slots[key];
+      if (!id) continue;
+      const face = state.cards && state.cards[id] ? state.cards[id].currentFaceId : id;
+      const goneSpecial = shopKey === 'SPECIAL' && /^[ABC]\d/.test(String(id)) && board.specialShopMinRound(String(id)) <= (state.round || 1);
+      if (goneSpecial || GONE_NEXT_TURN_FACE_IDS.has(face) || GONE_NEXT_TURN_FACE_IDS.has(String(id))) {
+        if (!slots) slots = { ...shop.slots };
+        slots[key] = null;
+      }
+    }
+    if (slots) { if (!shops) shops = { ...state.shops }; shops[shopKey] = { ...shop, slots }; }
   }
-  if (!changed) return state;
-  return { ...state, shops: { ...state.shops, SPECIAL: { ...special, slots } } };
+  return shops ? { ...state, shops } : state;
 }
 
 /** 読み切りの手順のうち、このターンの手(最初のEND_TURNまで、END_TURNも含む)。 */

@@ -242,6 +242,7 @@ function monumentSecurableByPlayer(state, index, playerId, monumentFaceId) {
   return !!player && qualifiesForMonumentCost(player, threshold, row.COST);
 }
 
+const POWER_BROKER_TREASURY_EXTRA_VP = 5; // 権力者の宝物庫+晩餐会 (#greedTreasuryVp参照)
 const BANQUET_FACE_IDS = new Set(['M403']); // 晩餐会 (score()のR3参照)
 const BEFORE_R4_IGNORED_VP_PENALTY_FACES = new Set(['CON001A']); // 強欲 (score()のR1〜R3参照)
 const COLOR_COST_RESOURCES = new Set(['A', 'B', 'C']); // 人脈(Z)で代わりに払える資源 (executor.jsのCOLOR_RESOURCESと同じ、#levelUpPotential参照)
@@ -327,6 +328,9 @@ class Evaluator {
         }
       } catch (e) { /* 読めなければ0 */ }
     }
+    // 権力者が宝物庫と晩餐会を両方持っている時は+5多く数える(上限10なら15) (2026-12-09, per user のナビのバグ報告「ここは宝物庫と
+    // 晩餐会両方取るべき」→ 案B「宝物庫を上乗せする(+15くらい)」に「B」-- 晩餐会+巨神像の手(ダイスが1個多く残る)に25点負けていた)。
+    if (powerBrokerBanquet) return this.#treasuryCap + POWER_BROKER_TREASURY_EXTRA_VP;
     return this.#treasuryCap;
   }
   #treasuryCap = undefined;

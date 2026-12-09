@@ -692,6 +692,8 @@ class MoveGenerator {
     // 置く手を勧めていた。皇女LV2のアンタップで基礎学問も起こせるので点が同じになり、先読みの差で選ばれていた)。
     const placeKey = (m) => `${m.mapId}|${m.slotIndex === undefined ? '' : m.slotIndex}|${m.buildCandidateKey || ''}`;
     const baseKeys = new Set(baseMoves.filter((m) => (m.type === 'PLACE_DIE' || m.type === 'PLACE_WILDCARD_DIE') && m.mapId && !m.preTap).map(placeKey));
+    const groupKey = (m) => `G|${m.mapId}|${m.buildCandidateKey || ''}`;
+    const baseGroupKeys = new Set(baseMoves.filter((m) => m.type === 'PLACE_DICE_GROUP' && !m.preTap).map(groupKey));
     const out = [];
     const made = new Set();
     for (const spare of tryDice) {
@@ -709,6 +711,16 @@ class MoveGenerator {
         if ((m.type !== 'PLACE_DIE' && m.type !== 'PLACE_WILDCARD_DIE') || m.dieId !== spare) continue;
         if (baseKeys.has(placeKey(m)) || made.has(placeKey(m))) continue;
         fromThisDie.add(placeKey(m));
+        out.push({ ...m, preTap });
+      }
+      // ダイスの組(皇帝宮殿・元老院の2個/3個)も、目を変えてから置く手を足す (2026-12-09, per user のナビのバグ報告「ここは宝物庫と
+      // 晩餐会両方取るべき」-- 高等学問で5を6にして3と組めば9で宝物庫が取れるのに、目を変えてから置く手は1個のダイスだけだった)。
+      // 目を変えたダイスを含む組で、目を変えずに作れる組では取れないカードだけ。
+      for (const m of this.#placeDiceGroupMoves(tapped, index, playerId, tappedPlayer)) {
+        if (!m.dieIds.includes(spare)) continue;
+        const k = groupKey(m);
+        if (baseGroupKeys.has(k) || made.has(k)) continue;
+        fromThisDie.add(k);
         out.push({ ...m, preTap });
       }
       this.#placeOutcomes = null;
