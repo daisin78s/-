@@ -9386,6 +9386,23 @@ function advanceTurnIfPossible(state, playerId) {
  * fork). Works for UPGRADE too (2026-08-06, per user feedback) -- costFaceId pays fromFaceId's COST for an
  * UPGRADE (the original tier's, per board.resolveUpgrade), faceId's own for a BUILD_NEW. */
 function bzOutcomesForCandidate(candidate, playerId) {
+  return withoutDominatedBzOutcomes(bzOutcomesForCandidateAll(candidate, playerId), playerId);
+}
+/** 下位互換の払い方は出さない (2026-12-09, per user「資源を払うとき 上位互換下位互換があったら 下位互換の払い方は出てこないように」
+ * -- 払った後に残る資源で比べる、executor.paymentRemainderDominates)。赤〇・青〇・黄〇のどれを残すかのように比べられない物は全部出す。 */
+function withoutDominatedBzOutcomes(outcomes, playerId) {
+  if (outcomes.length < 2) return outcomes;
+  const player = STATE.players.find((p) => p.id === playerId);
+  const powerBroker = executorMod.hasPowerBrokerAbility(STATE, INDEX, playerId);
+  const remainderOf = (o) => {
+    const rest = { ...player.resources };
+    for (const item of o.resolvedItems) rest[item.resource] = (rest[item.resource] || 0) - item.count;
+    return rest;
+  };
+  const rests = outcomes.map(remainderOf);
+  return outcomes.filter((o, i) => !rests.some((r, j) => j !== i && executorMod.paymentRemainderDominates(r, rests[i], powerBroker)));
+}
+function bzOutcomesForCandidateAll(candidate, playerId) {
   const costFaceId = candidate.type === 'UPGRADE' ? candidate.fromFaceId : candidate.faceId;
   const row = dataLoaderMod.getCardRow(INDEX, costFaceId);
   const player = STATE.players.find((p) => p.id === playerId);

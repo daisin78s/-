@@ -639,6 +639,38 @@ function applyBzDiscount(items, bzDiscount) {
  *   One entry per distinct affordable outcome. Empty array means unaffordable (no valid distribution
  *   the player can actually pay for) -- same meaning as candidateAffordable's old false.
  */
+/**
+ * 払った後に残る資源 x が y の「上位互換」か (2026-12-09, per user「資源を払うとき 上位互換下位互換があったら 下位互換の払い方は
+ * 出てこないように」+ 回答「色の資源は〇より上」「B＜Zなども」「ABCどれを残す みたいなのは 残り数に関係なく 出るように」)。
+ * 資源の段: 〇 < 赤〇・青〇・黄〇 < Z〇(人脈はどの色の代わりにもなり、色はいつでも〇に換えられる)。権力者は 〇・赤〇 < 青〇・黄〇 < Z〇
+ * (赤〇は〇で払え、青〇・黄〇は赤〇にも使える)。同じ段の別の資源どうし(赤〇と青〇など)は比べない。
+ * yの1個1個を、xの同じ資源か上の段の資源に1対1で割り当てられれば上位互換(VP・BZなどほかの資源はx≧y)。全部同じならfalse。
+ */
+function paymentRemainderDominates(x, y, powerBroker) {
+  const tiers = powerBroker ? [['Z'], ['B', 'C'], ['K', 'A']] : [['Z'], ['A', 'B', 'C'], ['K']];
+  const tiered = new Set(['K', 'A', 'B', 'C', 'Z']);
+  let same = true;
+  for (const r of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    if ((x[r] || 0) !== (y[r] || 0)) same = false;
+    if (!tiered.has(r) && (x[r] || 0) < (y[r] || 0)) return false;
+  }
+  if (same) return false;
+  let pool = 0; // 上の段で余ったxの数(下の段のどの資源の代わりにもなる)
+  for (const tier of tiers) {
+    let spare = 0;
+    for (const r of tier) {
+      const d = (x[r] || 0) - (y[r] || 0);
+      if (d >= 0) spare += d;
+      else {
+        pool += d;
+        if (pool < 0) return false;
+      }
+    }
+    pool += spare;
+  }
+  return true;
+}
+
 function enumerateBzOutcomes(state, index, playerId, items, bzAvailable) {
   const total = items.reduce((sum, item) => sum + item.count, 0);
   const maxBz = Math.max(0, Math.min(bzAvailable, total));
@@ -2430,6 +2462,7 @@ module.exports = {
   payCostList,
   applyBzDiscount,
   enumerateBzOutcomes,
+  paymentRemainderDominates,
   resolvePayment,
   hasPaymentChoiceAbility,
   hasPowerBrokerAbility,

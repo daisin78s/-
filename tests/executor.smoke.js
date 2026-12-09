@@ -1590,6 +1590,19 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   executor.applyTurnEnd(s, index, 'P1');
   check('A fee: 権力者 pays with 〇', [getPlayerRef(s, 'P1').resources.K, getPlayerRef(s, 'P1').resources.VP || 0], [3, 0]);
 }
+{
+  // 2026-12-09 上位互換の払い方: 〇 < 赤青黄 < Z、権力者は 〇・赤〇 < 青黄 < Z。同じ段の別の色は比べない。
+  const dom = executor.paymentRemainderDominates;
+  check('dominance: B1 beats K1 (color > 〇)', dom({ K: 11, B: 2 }, { K: 12, B: 1 }, false), true);
+  check('dominance: K1 does not beat B1', dom({ K: 12, B: 1 }, { K: 11, B: 2 }, false), false);
+  check('dominance: Z beats B', dom({ Z: 1, B: 0 }, { Z: 0, B: 1 }, false), true);
+  check('dominance: A vs B not comparable (non-権力者)', [dom({ A: 1 }, { B: 1 }, false), dom({ B: 1 }, { A: 1 }, false)], [false, false]);
+  check('dominance: A vs B not comparable even with more left', dom({ A: 3 }, { B: 1 }, false), false);
+  check('dominance: 権力者 B beats A', dom({ B: 1 }, { A: 1 }, true), true);
+  check('dominance: 権力者 A vs K not comparable', [dom({ A: 1 }, { K: 1 }, true), dom({ K: 1 }, { A: 1 }, true)], [false, false]);
+  check('dominance: same remainder is not dominance', dom({ K: 1 }, { K: 1 }, false), false);
+  check('dominance: needs VP etc. >=', dom({ B: 2, VP: 0 }, { K: 1, VP: 1 }, false), false);
+}
 
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);
