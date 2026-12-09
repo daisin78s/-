@@ -744,6 +744,42 @@ class AIPlayer {
       beam.push(c);
       diceGainAdded++;
     }
+    // 置いた後にカードを取るタップ(土木技術・交渉術・測量術など)で新しく取れるカードが増える置き方も、上位に入っていなくても先読みする
+    // (2026-12-10, per user のナビのバグ報告「黄金宮殿取りに行かないの」-- ローマ市街で〇9を赤〇9にすれば土木技術LV2で黄金宮殿
+    // (5A,2C)が取れるのに、ローマ市街に置く手はその場の点が上位3つに入らず、読まれなかった)。エリアごとに1つ、点の良い順に最大2つ。
+    // カードを取るタップのカードを起きた状態で持っている時だけ調べる。
+    if (mainPending) {
+      const me = state.players.find((p) => p.id === playerId);
+      const hasBuildTap = me && me.ownedCardPhysicalIds.some((id) => {
+        const c = state.cards[id];
+        if (!c || c.tapped) return false;
+        try { return /BUILD\(/.test(String(getCardRow(this.index, c.currentFaceId).TAP || '')); } catch (e) { return false; }
+      });
+      if (hasBuildTap) {
+        const buildTapKeys = (st) => {
+          const keys = new Set();
+          for (const m of this.moveGenerator.generateMoves(st, this.index, playerId, { hasPlacedDieThisTurn: true })) {
+            if (m.type !== 'BARE_TAP' || !m.buildCandidateKey || m.preTap || m.preConvert) continue;
+            if (keys.has(m.buildCandidateKey)) continue;
+            const r = this.simulator.apply(st, this.index, m);
+            if (r.result && r.result.success) keys.add(m.buildCandidateKey);
+          }
+          return keys;
+        };
+        let beforeKeys = null;
+        let buildTapAdded = 0;
+        const triedMaps = new Set();
+        for (const c of deduped) {
+          if (buildTapAdded >= 2 || Date.now() > deadline) break;
+          if (beam.includes(c) || c.move.type !== 'PLACE_DIE' || c.move.buildCandidateKey || !c.resultState) continue;
+          if (triedMaps.has(c.move.mapId)) continue;
+          triedMaps.add(c.move.mapId);
+          if (!beforeKeys) beforeKeys = buildTapKeys(state);
+          const after = buildTapKeys(c.resultState);
+          if ([...after].some((k) => !beforeKeys.has(k))) { beam.push(c); buildTapAdded++; }
+        }
+      }
+    }
     // ダイスを置いた後(1R〜3R)は、ターン終了の手も必ず先読みする(資源を換えるだけのタップと比べるため、下の CONVERSION_TAP_MARGIN 参照)。
     const placedAlready = !!(context && context.hasPlacedDieThisTurn) && (state.round || 1) <= 3;
     if (placedAlready) {
@@ -1124,7 +1160,11 @@ class AIPlayer {
     for (const move of moves) {
       const { state: resultState, result } = this.simulator.apply(state, this.index, move);
       if (!result.success) continue;
-      let score = this.evaluator.score(resultState, playerId);
+      // ターン終了でラウンドが終わる時は、終わる直前の盤面で採点する (2026-12-10, per user のナビのバグ報告「黄金宮殿取りに行かないの」
+      // -- 先読みの途中で、ラウンドを終わらせるターン終了を次のラウンドの盤面(ダイスが全部戻る)の点で数えていたので約2万点にふくらみ、
+      // ローマ市街の後の「土木技術で黄金宮殿」(約2900点)よりターン終了が選ばれていた。一番初めの手はselectMoveのendsRoundで直してある)。
+      const endsRound = move.type === 'END_TURN' && resultState.phase !== 'GAME_END' && (resultState.round || 0) > (state.round || 0);
+      let score = this.evaluator.score(endsRound ? state : resultState, playerId);
       // アンタップできるカードを取る手は「取る → 起こす → 起こしたカードをもう一度使う」まで打った点も見る (2026-11-30, 同じ報告。
       // 取った直後の点には、起こしたカードをもう一度使える分が入らず、皇女より中央広場などが高く見えていた)。入れ子は1段まで。
       if (!this.#inUntapFollowUp && this.#acquiresUntapCard(move)) {
