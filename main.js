@@ -21128,12 +21128,28 @@ function fitDesktopOwnedCards() {
   const stageCells = cells.filter((cell) => cell.closest('#onboard-stage'));
   if (!stage || stage.hidden || stageCells.length === 0) return;
   // 重ねた欄はエリアの高さまで(ダイス目を隠さない)なので、入りきらない時はカードを小さくして収める(数回で落ち着く)。
+  // 「エリアを見る」の右の写し(性格・初期資源カード、見るだけ)から先に小さくし、選ぶカード(ジョブなど)はできるだけショップの
+  // カードと同じ大きさのままにする (2026-12-09, per user のバグ報告「ジョブなどが小さいけどなんで」→「さっきまで ほかのカードと同じ
+  // 大きさだった」-- 写しの段を足して(Ver.1.3691/1.3693)欄が高くなり、全部のカードが一緒に縮んでいた)。写しを半分まで小さくしても
+  // 入らない時だけ、選ぶカードも小さくする。
+  const copyCells = stageCells.filter((cell) => cell.closest('.onboard-stage__owned'));
+  const pickCells = stageCells.filter((cell) => !cell.closest('.onboard-stage__owned'));
   let stageScale = Math.max(scale, 1);
-  for (let i = 0; i < 4; i++) {
-    stageCells.forEach((cell) => scaleOwnedCardCell(cell, stageScale));
+  let copyScale = stageScale;
+  const minCopyScale = Math.min(stageScale, Math.max(0.5, stageScale * 0.5));
+  for (let i = 0; i < 8; i++) {
+    pickCells.forEach((cell) => scaleOwnedCardCell(cell, stageScale));
+    copyCells.forEach((cell) => scaleOwnedCardCell(cell, copyScale));
     const over = stage.scrollHeight - stage.clientHeight;
-    if (over <= 1 || stageScale <= 0.5) break;
-    stageScale = Math.max(0.5, stageScale * (stage.clientHeight / stage.scrollHeight) - 0.01);
+    if (over <= 1) break;
+    const ratio = stage.clientHeight / stage.scrollHeight;
+    if (copyCells.length > 0 && copyScale > minCopyScale) {
+      copyScale = Math.max(minCopyScale, copyScale * ratio - 0.01);
+      continue;
+    }
+    if (stageScale <= 0.5) break;
+    stageScale = Math.max(0.5, stageScale * ratio - 0.01);
+    copyScale = Math.min(copyScale, stageScale);
   }
 }
 

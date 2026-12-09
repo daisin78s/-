@@ -8606,6 +8606,13 @@ body.online-spectator #online-spectator-badge {
   align-items: flex-start;
   gap: 16px;
 }
+/* エリアに重ねた選ぶ欄も、狭い時は右の列と同じ118pxのマス・2pxの隙間にする (2026-12-09, per user のバグ報告「ジョブなどが小さい」
+   -- 122pxのマス・6pxの隙間だとジョブ6枚がショップのカードと同じ大きさで1行に入らず、main.jsのfitDesktopOwnedCardsが縮めていた)。 */
+body.desktop-scaled #onboard-stage .owned-card-cell,
+body.desktop-scaled #onboard-stage .owned-card-cell--tall { width: 118px; height: 118px; }
+body.desktop-scaled #onboard-stage .job-pool,
+body.desktop-scaled #onboard-stage .card-group__onboard-con,
+body.desktop-scaled #onboard-stage .card-group__onboard-resources { gap: 2px; }
 .onboard-stage__owned {
   display: flex;
   flex-wrap: wrap;
