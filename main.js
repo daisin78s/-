@@ -21291,6 +21291,7 @@ function placeOnboardStage() {
       row.appendChild(owned);
       stage.appendChild(row);
     } else {
+      peekBtn.classList.add('onboard-stage__peek-button--corner');
       stage.appendChild(peekBtn);
     }
   } else {
@@ -21306,6 +21307,9 @@ function placeOnboardStage() {
     row.appendChild(owned);
     stage.appendChild(row);
   } else {
+    // 写しの段が無い時は「エリアを見る」を右上の角に置く (2026-12-10, per user のiPadのスクリーンショット「エリアを見るを 右上に
+    // 位置を変えれば カードを縮小しなくていいのでは」-- ボタンだけの段が高さを取り、初期資源カードなどが縮められていた)。
+    peekBtn.classList.add('onboard-stage__peek-button--corner');
     stage.appendChild(peekBtn);
   }
   }

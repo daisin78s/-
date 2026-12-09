@@ -8584,6 +8584,16 @@ body.online-spectator #online-spectator-badge {
   color: var(--accent);
   cursor: pointer;
 }
+/* 写しの段が無い時の「エリアを見る」は欄の右上の角に重ねる(段を取らない、main.jsのplaceOnboardStage参照、2026-12-10)。 */
+.onboard-stage__peek-button.onboard-stage__peek-button--corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin-top: 0;
+  padding: 10px 24px;
+  font-size: 20px;
+  z-index: 1;
+}
 .onboard-stage__back-button {
   white-space: nowrap;
   position: absolute;
