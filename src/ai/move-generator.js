@@ -789,6 +789,21 @@ class MoveGenerator {
         }
       }
       out.push(best);
+      // 4Rの最後の3手番くらい(残りのダイスが3個以下)は、「ほかの2色を全部換える」手も候補に足す (2026-12-10, per user のナビの
+      // バグ報告「次のターンにパンテオン狙った方が点高くないですか」→「ラスト3ターンくらいなら」-- 赤〇3も〇にしてから図書館で
+      // 青〇にすれば次の手番でパンテオン(11B)が取れるのに、その場の点が同じなので換えない手だけが候補になり、読み切りに入らなかった)。
+      const diceLeft = player.dice.filter((d) => d.placedMapId === null && !d.passed).length;
+      if ((state.round || 1) >= 4 && diceLeft <= 3) {
+        const all = {};
+        if (h1 > 0) all[r1] = h1;
+        if (h2 > 0) all[r2] = h2;
+        const allCand = { ...m, preConvert: all };
+        if (JSON.stringify(best.preConvert || {}) !== JSON.stringify(all)) {
+          let ok = false;
+          try { ok = applyInPlace(cloneState(state), index, allCand).success; } catch (e) { ok = false; }
+          if (ok) out.push(allCand);
+        }
+      }
     }
     return out;
   }
