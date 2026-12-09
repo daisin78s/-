@@ -55,7 +55,7 @@ function maxBzDiscount(state, index, playerId, candidate) {
   // pre-resolve to whichever single option board.resolveBuildNew's own pickChoiceCostResource would
   // actually pick, using the SAME helper (reused here rather than re-deriving it), so this discount
   // pre-computation never disagrees with the real resolution that follows it.
-  const items = isChoiceCost(row.COST)
+  let items = isChoiceCost(row.COST)
     ? (() => {
         const options = lowerChoiceCostOptions(row.COST);
         const resource = board.pickChoiceCostResource(state, index, playerId, options, remaining);
@@ -64,9 +64,15 @@ function maxBzDiscount(state, index, playerId, candidate) {
     : lowerCostList(row.COST);
   // 足りない資源の分から先にBZを使う(2026-11-24, per user のバグ報告「元老院でBZをもらって孤児院をLV2に」-- A2・BZ1で
   // 「A,B」を払う時、前は先頭のAにBZを使ってBが足りず、払えるのに払えない手になっていた)。残りは今までどおり先頭から。
-  const held = (player && player.resources) || {};
+  // 権力者は赤〇を〇でも払えるので、赤〇の足りない分は〇も足して数え、残りのBZは赤〇以外(青〇など、〇で代わりに払えない方)から
+  // 先に使う (2026-12-09, per user のナビのバグ報告「議事堂のコストを払う時Bを残した方が上位互換」-- 〇14・青〇6・BZ1で「5A,5B」を
+  // 払う時、BZを赤〇に使って青〇を5個払っていた。BZを青〇に使えば青〇が1個多く残る(権力者の青〇は赤〇にも使える))。
+  const powerBroker = player && executor.hasPowerBrokerAbility(state, index, playerId);
+  const held = { ...((player && player.resources) || {}) };
+  if (powerBroker) held.A = (held.A || 0) + (held.K || 0);
   const used = {};
   const need = {};
+  if (powerBroker) items = [...items.filter((it) => it.resource !== 'A'), ...items.filter((it) => it.resource === 'A')];
   for (const item of items) need[item.resource] = (need[item.resource] || 0) + item.count;
   for (const res of Object.keys(need)) {
     if (remaining <= 0) break;
