@@ -64,7 +64,11 @@ function cookStrategyOn(policy) {
   if (env === '0') return false;
   return !!(policy && policy.cookStrategy);
 }
-const COOK_BONUS = { humanCard: 25, humanCard3Cost: 40, cardGetter: 40, trainingLv2: 30, startPlayer: 40, r3Card: 50 };
+// 料理人の〇→Zの数え方(下の資源の所)。COOK_KZ=0 で切る(試合で比べる用)。
+function cookKzOn() {
+  return !(typeof process !== 'undefined' && process.env && process.env.COOK_KZ === '0');
+}
+const COOK_BONUS = { farmLv2: 100, humanCard: 25, humanCard3Cost: 40, cardGetter: 40, trainingLv2: 30, startPlayer: 40, r3Card: 50 };
 function cookStrategyBonus(state, player, round) {
   const faces = player.ownedCardPhysicalIds.map((id) => state.cards[id] && state.cards[id].currentFaceId).filter(Boolean);
   const has = (re) => faces.some((f) => re.test(f));
@@ -74,6 +78,9 @@ function cookStrategyBonus(state, player, round) {
   const hasWheat = has(/^A004/);
   if (hasWheat && has(/^C00[456]/)) bonus += COOK_BONUS.humanCard3Cost;
   else if (hasWheat && has(/^C00[1-6]/)) bonus += COOK_BONUS.humanCard;
+  // 農園LV2 (2026-12-10, per user「一回でも農園に置けば５K多い 料理人使うので Z2K2 哲学者LV2よりそちらの方が強い」→200試合で
+  // 料理人の席 平均2.775位→2.660位、VP差-3.5→-1.5(〇→Zの数え方と合わせて)→「はい」)。
+  if (has(/^A005B$/)) bonus += COOK_BONUS.farmLv2;
   // カードが獲得できるカード(交渉術・土木技術・測量術)1枚。
   if (has(/^(B004|B006|B202)/)) bonus += COOK_BONUS.cardGetter;
   // 訓練場の支配LV2 (2R・3R)。
@@ -546,10 +553,21 @@ class Evaluator {
       pendingHolding.K = (pendingHolding.K || 0) + (player.resources.A || 0) + (pendingHolding.A || 0);
       pendingHolding.A = 0;
     }
+    const effectiveHolding = {};
     for (const resource of ['K', 'A', 'B', 'C', 'Z', 'BZ']) {
       const have = powerBrokerAasK && resource === 'A' ? 0 : (player.resources[resource] || 0);
       const limit = resourceLimits[resource];
-      const effective = (limit !== undefined && have > limit ? have - 1 : have) + (pendingHolding[resource] || 0);
+      effectiveHolding[resource] = (limit !== undefined && have > limit ? have - 1 : have) + (pendingHolding[resource] || 0);
+    }
+    // 料理人は〇3個をZ2個として数える (2026-12-10, per user のナビのバグ報告「哲学者取りに行くなら農園のレベル上げたい」→「3K＝2Zなので
+    // 10K＝6Z+1K」): 料理人は〇3→Z2に換えられるので、持っている〇(残したダイスの分も含む)は換えた後の形で数える。端数の〇はそのまま。
+    if (cookStrategyOn(this.policy) && cookKzOn() && player.jobCardId === COOK_JOB_ID) {
+      const sets = Math.floor((effectiveHolding.K || 0) / 3);
+      effectiveHolding.K -= sets * 3;
+      effectiveHolding.Z = (effectiveHolding.Z || 0) + sets * 2;
+    }
+    for (const resource of ['K', 'A', 'B', 'C', 'Z', 'BZ']) {
+      const effective = effectiveHolding[resource];
       // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える(eval-table.jsのresourceHoldingValue、2026-11-30)。BZは今まで通り。
       total += resource === 'BZ' ? effective * v(resource) : resourceHoldingValue(this.evalTable, round, resource, effective);
     }
