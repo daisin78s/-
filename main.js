@@ -11618,7 +11618,8 @@ function bareTapKind(faceId) {
 // no override is ever set for them, so there's nothing else to change. Matched by NAME rather than
 // faceId (JOB002/JOB005 today) so a future JOB-sheet reorg can't silently break this the way CON's own
 // physical-id reorg did (see feedback memory on that incident).
-const AUTO_ONLY_JOB_NAMES = new Set(['実業家', '権力者']);
+// 百人隊長 (2026-12-10, per user「百人隊長　おーとのみでいい」): 同じくオートのみ、選ぶ画面を出さない。
+const AUTO_ONLY_JOB_NAMES = new Set(['実業家', '権力者', '百人隊長']);
 
 /** Whether faceId's TAP field is purely ON(...)-wrapped -- a reactive ability with an auto/manual
  * setting worth choosing (see executor.isCardAutoMode/setCardAutoMode), the opposite case from
