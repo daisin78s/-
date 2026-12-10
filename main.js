@@ -10911,6 +10911,7 @@ function applyMobileUntapChoiceUi(state) {
   const selected = choice.context.selected;
   const count = choice.context.count;
   const full = selected.length >= Math.min(count, choice.context.candidates.length);
+  const navUntap = navUntapSuggestion(state, playerId, choice);
   // 倒れているカードを選べるように(カード自身のタップアクション/拡大より先に受け取る)。
   for (const id of choice.context.candidates) {
     const cell = document.querySelector(`#player-cards [data-physical-id="${id}"]`);
@@ -10919,7 +10920,9 @@ function applyMobileUntapChoiceUi(state) {
     cell.classList.add('owned-card-cell--selectable');
     cell.classList.toggle('owned-card-cell--selected', isSelected);
     // 選べる(タップしている)カードを光らせる (2026-10-23, per user request)。選んだカードは選択の枠で示す。
-    cell.classList.toggle('change-highlight', !isSelected && !full);
+    const navPick = !!navUntap && navUntap.includes(id) && !isSelected && !full;
+    cell.classList.toggle('change-highlight', !isSelected && !full && !navPick);
+    cell.classList.toggle('nav-highlight', navPick);
     cell.addEventListener('click', (e) => {
       e.stopImmediatePropagation();
       e.stopPropagation();
@@ -10933,6 +10936,7 @@ function applyMobileUntapChoiceUi(state) {
     banner.appendChild(el('span', 'mobile-untap-banner__text', 'これでいいですか'));
     const ok = el('button', 'mobile-untap-banner__button mobile-untap-banner__button--ok', 'これでいい');
     ok.type = 'button';
+    if (sameUntapSet(choice.context.selected, navUntap)) ok.classList.add('nav-highlight');
     ok.onclick = () => {
       const chosen = [...choice.context.selected];
       executorMod.resolveUntapChoice(state, playerId, chosen);
@@ -11258,6 +11262,23 @@ function renderTapReactions(container, state, playerId) {
   }
 }
 
+/** アンタップするカードのナビ (2026-12-10, per user「アンタップ候補　ナビが出るように」): ナビがONの時、AI(相手と同じLV3)が
+ * 選ぶ組(AIPlayer.chooseUntapChoice)を光らせる。選ぶ途中で何度も描き直すので、同じ場面では1回だけ計算する。 */
+let navUntapCache = { key: null, ids: null };
+function navUntapSuggestion(state, playerId, choice) {
+  if (!navModeEnabled || isAiPlayer(playerId) || !choice) return null;
+  const key = JSON.stringify([playerId, choice.context.candidates, choice.context.count, navStateSignature(state, playerId)]);
+  if (navUntapCache.key === key) return navUntapCache.ids;
+  let ids = null;
+  try { ids = aiPlayerFor(playerId).chooseUntapChoice(gameStateMod.cloneState(state), playerId, turnActionTaken); } catch (e) { ids = null; }
+  navUntapCache = { key, ids: Array.isArray(ids) ? ids : null };
+  return navUntapCache.ids;
+}
+/** 選んだ組がナビの組と同じか(順番は関係なし)。 */
+function sameUntapSet(a, b) {
+  return !!a && !!b && a.length === b.length && a.every((id) => b.includes(id));
+}
+
 /** Pending UNTAP_CHOICE pick (2026-08-15; reworked 2026-08-17 into a weighted budget, see
  * executor.untapChoiceWeight's own doc -- 兆しカード costs 2 of the budget (lowered from 3 on
  * 2026-08-21), everything else costs 1). Only ever shown when the player's tapped cards' combined
@@ -11295,6 +11316,7 @@ function renderUntapChoice(container, state, playerId) {
     (id) => !selected.includes(id) && selectedWeight + weights[id] <= choice.context.count,
   );
   const confirmPending = selected.length > 0 && !anySelectable;
+  const navUntap = navUntapSuggestion(state, playerId, choice);
   container.appendChild(el('div', 'onboard-hint__line', `アンタップするカードを選んでください（使用予算 ${selectedWeight}/${choice.context.count}）`));
   for (const physicalId of choice.context.candidates) {
     const cardState = state.cards[physicalId];
@@ -11306,6 +11328,7 @@ function renderUntapChoice(container, state, playerId) {
     const cell = el('div', tall ? 'owned-card-cell owned-card-cell--tall' : 'owned-card-cell');
     if (canToggle) cell.classList.add('owned-card-cell--selectable');
     if (isSelected) cell.classList.add('owned-card-cell--selected');
+    if (navUntap && navUntap.includes(physicalId) && !isSelected && canToggle) cell.classList.add('nav-highlight');
     cell.appendChild(cardNode);
     if (canToggle) {
       cell.addEventListener('click', () => {
@@ -11326,6 +11349,7 @@ function renderUntapChoice(container, state, playerId) {
     // still reads as neutral/plain, while hitting the budget exactly reads as a clear "ready" affirmation.
     const yesBtn = el('button', 'build-choice-payment__option untap-choice-yes', 'はい');
     if (selectedWeight === choice.context.count) yesBtn.classList.add('build-choice-payment__option--active');
+    if (sameUntapSet(selected, navUntap)) yesBtn.classList.add('nav-highlight');
     yesBtn.type = 'button';
     yesBtn.onclick = () => { executorMod.resolveUntapChoice(state, playerId, selected); render(STATE); };
     container.appendChild(yesBtn);
