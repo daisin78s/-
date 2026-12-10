@@ -9471,7 +9471,7 @@ function renderBzOutcomeChoice() {
   };
   let navDiscountKey = null;
   if (navSuggestedMove && navSuggestedMove.playerId === navPlayerId && navSuggestedAcquireFaceId === navFace && simulatorMod.maxBzDiscount) {
-    try { navDiscountKey = paidWith(simulatorMod.maxBzDiscount(STATE, INDEX, navPlayerId, candidate)); } catch (e) { navDiscountKey = null; }
+    try { navDiscountKey = paidWith(simulatorMod.maxBzDiscount(STATE, INDEX, navPlayerId, candidate, navSuggestedMove.bzPrefer)); } catch (e) { navDiscountKey = null; }
   }
   for (const outcome of outcomes) {
     const btn = el('button', 'build-choice-payment__option');

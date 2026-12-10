@@ -44,7 +44,8 @@ const { cloneStateCow: cloneState, writableCard } = require('../game-state');
  * undefined (not an empty object) when there's no BZ to spend, so executor.applyBzDiscount's own
  * `if (!bzDiscount) return {items, bzUsed:0}` short-circuit applies cleanly the same as it always did
  * for a player with no BZ. */
-function maxBzDiscount(state, index, playerId, candidate) {
+// prefer: この資源から先に割り引く(move.bzPrefer、move-generator.jsの#withBzPreferVariants、2026-12-10)。足りない資源の分を先に使うのは同じ。
+function maxBzDiscount(state, index, playerId, candidate, prefer) {
   const player = state.players.find((p) => p.id === playerId);
   let remaining = (player && player.resources.BZ) || 0;
   if (remaining <= 0) return undefined;
@@ -73,6 +74,7 @@ function maxBzDiscount(state, index, playerId, candidate) {
   const used = {};
   const need = {};
   if (powerBroker) items = [...items.filter((it) => it.resource !== 'A'), ...items.filter((it) => it.resource === 'A')];
+  if (prefer) items = [...items.filter((it) => it.resource === prefer), ...items.filter((it) => it.resource !== prefer)];
   for (const item of items) need[item.resource] = (need[item.resource] || 0) + item.count;
   for (const res of Object.keys(need)) {
     if (remaining <= 0) break;
@@ -147,7 +149,7 @@ function applyInPlace(state, index, move) {
         }
         const candidate = result.actionResult.pendingBuild.candidates[move.buildCandidateIndex];
         if (!candidate) throw new SimulationError(`buildCandidateIndex ${move.buildCandidateIndex} out of range`);
-        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate);
+        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate, move.bzPrefer);
         const buildResult = board.completeAreaBuild(state, index, { playerId: move.playerId, bzDiscount }, candidate, result.actionResult.pendingBuild.remainingCommands);
         // candidate is folded into the return (2026-08-03) so callers can identify exactly what was
         // built/upgraded -- buildResult itself carries a faceId only for BUILD_NEW (board.resolveBuild's
@@ -170,7 +172,7 @@ function applyInPlace(state, index, move) {
         }
         const candidate = result.actionResult.pendingBuild.candidates[move.buildCandidateIndex];
         if (!candidate) throw new SimulationError(`buildCandidateIndex ${move.buildCandidateIndex} out of range`);
-        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate);
+        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate, move.bzPrefer);
         const buildResult = board.completeAreaBuild(state, index, { playerId: move.playerId, bzDiscount }, candidate, result.actionResult.pendingBuild.remainingCommands);
         return { ...buildResult, candidate };
       }
@@ -188,7 +190,7 @@ function applyInPlace(state, index, move) {
         }
         const candidate = result.actionResult.pendingBuild.candidates[move.buildCandidateIndex];
         if (!candidate) throw new SimulationError(`buildCandidateIndex ${move.buildCandidateIndex} out of range`);
-        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate);
+        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate, move.bzPrefer);
         const buildResult = board.completeAreaBuild(state, index, { playerId: move.playerId, bzDiscount }, candidate, result.actionResult.pendingBuild.remainingCommands);
         return { ...buildResult, candidate };
       }
@@ -224,7 +226,7 @@ function applyInPlace(state, index, move) {
         if (move.buildCandidateIndex === undefined || move.buildCandidateIndex === null) return result;
         const candidate = result.pendingBuild.candidates[move.buildCandidateIndex];
         if (!candidate) throw new SimulationError(`buildCandidateIndex ${move.buildCandidateIndex} out of range`);
-        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate);
+        const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate, move.bzPrefer);
         // Tap BEFORE resolving the build, not after (2026-08-09 fix, mirrors main.js's matching fix --
         // see its own comment for the full story: a built card's own ONCE, e.g. C301A's (renamed from
         // C008A by the 2026-08-24 SHOP201-203 rework's card renumbering)
@@ -312,7 +314,7 @@ function applyFromPlaced(dry, index, move) {
   const state = cloneState(dry.state);
   const candidate = pendingBuild.candidates[move.buildCandidateIndex];
   if (!candidate) throw new SimulationError(`buildCandidateIndex ${move.buildCandidateIndex} out of range`);
-  const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate);
+  const bzDiscount = maxBzDiscount(state, index, move.playerId, candidate, move.bzPrefer);
   // pendingBuild(候補・残りの命令)は置いた直後の盤面の物。コピーした盤面の中の物ではないが、applyInPlaceと同じく
   // 読むだけなので同じ結果になる。
   const buildResult = board.completeAreaBuild(state, index, { playerId: move.playerId, bzDiscount }, candidate, pendingBuild.remainingCommands);

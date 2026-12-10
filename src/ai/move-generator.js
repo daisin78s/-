@@ -296,6 +296,41 @@ class MoveGenerator {
    * (「孤児院に置かなくても 解決」)。 */
   /** どの資源でも払える支払い(孤児院のCHANGE(ANY,VP,n)・パンとサーカスの手番の終わり)で、払い方の違う手も足す
    * (2026-11-25, per user「どんな資源でも払えるように」「人間もAIも選べるように」)。〇から先(自動と同じ、元の手) と 〇を残してほかから先(anyPayment付きの手)。 */
+  /** 割引(BZ)をどの資源から先に使うかの違う手 (2026-12-10, per user のナビのバグ報告「研究で土木上げて帝都建設取るては見えてますか？」
+   * -- 研究LV2(BZ2をもらう)で土木技術をLV2に上げる時(費用 青2・黄1)、AIはいつも先頭の青から割り引いて黄1を払っていたので、黄が4個に
+   * なり帝都建設(黄5)が払えなかった。黄から割り引けば青1を払い、帝都建設まで取れる)。取る・上げる手で、費用に2種類以上の資源があり、
+   * 今BZを持っているか、タップのカードがBZをくれる時に、先頭以外の資源ごとに move.bzPrefer を付けた手を足す(simulator.maxBzDiscount)。 */
+  #withBzPreferVariants(state, index, player, moves) {
+    const out = [];
+    for (const m of moves) {
+      out.push(m);
+      const key = m.buildCandidateKey;
+      if (!key || m.bzPrefer) continue;
+      let costFaceId = key;
+      if (key.startsWith('U:')) {
+        const physicalId = key.slice(2).replace(/[A-Z]$/, '');
+        const inst = state.cards[physicalId];
+        if (!inst) continue;
+        costFaceId = inst.currentFaceId;
+      }
+      let row;
+      try { row = getCardRow(index, costFaceId); } catch (e) { continue; }
+      const costText = String(row.COST || '');
+      if (!costText || costText.includes('/')) continue; // 「18A/18B/18C」のような選ぶ費用は別の決まり
+      let items;
+      try { items = lowerCostList(costText); } catch (e) { continue; }
+      const resources = [...new Set(items.map((it) => it.resource))];
+      if (resources.length < 2) continue;
+      let bzComing = (player.resources.BZ || 0) > 0;
+      if (!bzComing && m.type === 'BARE_TAP' && m.physicalId && state.cards[m.physicalId]) {
+        try { bzComing = /BZ\)/.test(String(getCardRow(index, state.cards[m.physicalId].currentFaceId).TAP || '')); } catch (e) { bzComing = false; }
+      }
+      if (!bzComing) continue;
+      for (const r of resources.slice(1)) out.push({ ...m, bzPrefer: r });
+    }
+    return out;
+  }
+
   #withAnyPaymentVariants(state, index, playerId, player, moves) {
     const out = [];
     let turnEndCap = null;
@@ -455,6 +490,7 @@ class MoveGenerator {
     }
     this.#placeOutcomes = null;
     moves = this.#withAnyPaymentVariants(state, index, playerId, player, moves);
+    moves = this.#withBzPreferVariants(state, index, player, moves);
     moves = this.#withoutDieUpgradesResearchCanDo(state, index, playerId, moves);
     moves.push(...this.#tapReactionMoves(state, playerId));
     if (context.hasPlacedDieThisTurn && executor.canEndTurn(state, index, playerId).ok) {
