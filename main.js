@@ -10787,18 +10787,13 @@ function showCardsForEffect(playerId, physicalIds) {
   }
   // リプレイ中はスクロールしない(エリアを見たまま) (2026-12-06, per user「リプレイを見るとき タブレットだと視点が上下しすぎて
   // 見にくい 必要なのは主にエリア画面」-- タップ・アンタップの演出のたびに獲得カードの欄まで行って戻っていた)。
-  if (replayMode) return;
-  nextFrames(1, () => {
-    const cell = physicalIds.map((id) => document.querySelector(`#player-cards [data-physical-id="${id}"]`)).find(Boolean);
-    if (cell) cell.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  });
+  // 普段の対戦も、PC・タブレットはスクロールしない (2026-12-10, per user「ipadでプレイすると画面が上下に動いて見にくいので動かない
+  // ように」→ 回答「AIの手番のとき」→「いちおうPCも」-- AIがタップ・アンタップするたびに獲得カードの欄まで行って戻っていた)。
 }
 function returnToBoardAfterEffect() {
   if (round3WatchActive) return;
   if (isMobileLayout()) { applyMobileActiveTab('board'); return; }
-  if (replayMode) return; // リプレイ中はスクロールしない(showCardsForEffect参照)
-  const board = document.getElementById('board');
-  if (board) board.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // PC・タブレットはスクロールしない(showCardsForEffect参照、リプレイ中も普段の対戦も)。
 }
 
 function animateMobileUntapAndReturn(playerId, physicalIds, done) {
