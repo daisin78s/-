@@ -507,7 +507,15 @@ class MoveGenerator {
     // 料理人でまだ小麦畑・農園の支配を持っていない1Rは、取れる手があれば必ず取る(置く手・タップで取る手のうち、取る手だけ残す)
     // (2026-12-03, per user「1R 1T 小麦畑か農園をとる」→「1Tに取れるときしか料理人にならないのに」-- 取れるのに金貸しを先に取った試合があった)。
     else if (cookStrategyOn(this.policy) && player.jobCardId === 'JOB011' && (state.round || 1) === 1) {
-      const farm = moves.filter((m) => m.buildCandidateKey === 'A004A' || m.buildCandidateKey === 'A005A');
+      // 払える手だけ (2026-12-10, per user のバグ報告「固まった？」-- 赤〇2・青〇1が払えないのに取る手を「取れる手」と数え、
+      // ほかの置く手を全部外したので、残った手が全部失敗してAIが止まっていた)。先にタップする形(preTap)はそのまま残す。
+      const payable = (m) => {
+        if (m.preTap) return true;
+        try {
+          return executor.resolvePayment(state, index, player.id, lowerCostList(String(getCardRow(index, m.buildCandidateKey).COST || ''))).ok;
+        } catch (e) { return true; }
+      };
+      const farm = moves.filter((m) => (m.buildCandidateKey === 'A004A' || m.buildCandidateKey === 'A005A') && payable(m));
       if (farm.length > 0) moves = moves.filter((m) => !(DIE_PLACING_MOVE_TYPES.has(m.type) || m.buildCandidateKey) || farm.includes(m));
     }
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
