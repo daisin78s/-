@@ -70,8 +70,10 @@ function cookStrategyBonus(state, player, round) {
   const has = (re) => faces.some((f) => re.test(f));
   let bonus = 0;
   // 人材カード(C001-C006)1枚。3コスト(貴族・哲学者・金貸し C004-C006)なら多め。
-  if (has(/^C00[456]/)) bonus += COOK_BONUS.humanCard3Cost;
-  else if (has(/^C00[1-6]/)) bonus += COOK_BONUS.humanCard;
+  // 小麦畑の時だけ (2026-12-10, per user「小麦畑ならそれでいいが 農園は人材カード要らない」)。
+  const hasWheat = has(/^A004/);
+  if (hasWheat && has(/^C00[456]/)) bonus += COOK_BONUS.humanCard3Cost;
+  else if (hasWheat && has(/^C00[1-6]/)) bonus += COOK_BONUS.humanCard;
   // カードが獲得できるカード(交渉術・土木技術・測量術)1枚。
   if (has(/^(B004|B006|B202)/)) bonus += COOK_BONUS.cardGetter;
   // 訓練場の支配LV2 (2R・3R)。
