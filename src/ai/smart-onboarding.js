@@ -174,8 +174,17 @@ const COOK_NEEDS_FARM = { jobId: 'JOB011', faceIds: ['A004A', 'A005A'], penalty:
 // 料理人の特化戦略では、取れなければ料理人にならない(per user「1R 1T 小麦畑か農園をとる 取れなければ
 // 料理人にならない」、2026-12-03)。ほかのジョブより必ず低くなるよう大きく引く。
 const COOK_NO_FARM_EXCLUDE = 1e6;
-function cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator) {
+// 性格などで増えるダイス(憤怒のADD(D)など)は、まだ振っていないので目が分からない -- 試しに振った目では数えない (2026-12-10, per user
+// のバグ報告「なんで初手でとらなかったの」-- 試しの憤怒のダイスが1だったので小麦畑が取れると見て料理人を選び、本当は3で取れなかった)。
+// ジョブを選ぶ時に持っているダイスだけで調べる。
+function cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator, originalState) {
   if (jobId !== COOK_NEEDS_FARM.jobId) return 0;
+  if (originalState) {
+    const before = originalState.players.find((p) => p.id === playerId);
+    const known = new Set(((before && before.dice) || []).map((d) => d.id));
+    const me = clone.players.find((p) => p.id === playerId);
+    if (me) me.dice = me.dice.filter((d) => known.has(d.id));
+  }
   const reachable = findReachableOutcomes(clone, index, playerId, moveGenerator, simulator);
   if (COOK_NEEDS_FARM.faceIds.some((id) => reachable.cardFaceIds.has(id))) return 0;
   return COOK_NO_FARM_EXCLUDE; // 画面のAIのジョブ選びは方針なしのMoveGeneratorを渡すので、方針の有無に関係なくいつも外す
@@ -194,7 +203,7 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
       // その試合のクエストとジョブ・性格の相性も足す (2026-12-05, per user「クエストとJOBや性格との相性…できるようにしたい」、
       // 例「モニュメント枚数だと宮廷人+ / モニュメント必要資源だと宮廷人-」)。評価値ALLのクエストの行から。
       const value = bestAchievableSynergyValue(clone, index, playerId, jobId, conFaceId, synergyTable2, moveGenerator, simulator)
-        - cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator)
+        - cookNoFarmPenalty(clone, index, playerId, jobId, moveGenerator, simulator, state)
         + evalAll.questPairSum(synergyTable2, state, jobId) + evalAll.questPairSum(synergyTable2, state, conFaceId);
       if (value > jobValue) jobValue = value;
     }
