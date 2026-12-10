@@ -1036,7 +1036,22 @@ class AIPlayer {
     let ownTurnsCompletedThisRound = 0;
     let crossedRoundTurnsRemaining = null;
     let steps = 0;
+    // 最初の手がターン終了なら、ここから次の手番として数える (2026-12-10, per user のナビのバグ報告「なぜ土木使わない？」--
+    // 前はターン終了の後も「今の手番・もうダイスを置いた」のまま続けていたので、ターン終了の先読みだけ自分の手番が1回多く
+    // (次の手番はダイスを置かずにタップだけ、その後さらに2手番)、土木技術を今使う手より高く見えていた)。
+    let rootEndedTurn = firstMove.type === 'END_TURN';
     while (steps < maxRolloutMoves) {
+      if (rootEndedTurn) {
+        rootEndedTurn = false;
+        if (state.phase === 'GAME_END') break;
+        ownTurnIndex++;
+        const boundary = this.#rolloutTurnBoundary(state, playerId, { turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound, plannedOwnTurnsThisRound, deadline });
+        state = boundary.state;
+        if (boundary.stop) break;
+        ({ turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound } = boundary);
+        hasPlacedDieThisTurn = false;
+        continue;
+      }
       // GAME_END guard (2026-09-14, per user report of a 40-56s decision, root-caused via a replay
       // where round 4's last few dice took tens of seconds despite having no legal way to gain more
       // dice or untap anything): this own-turns-only rollout (see this class's own top-of-file doc on
@@ -1088,59 +1103,67 @@ class AIPlayer {
       if (move.type === 'PLACE_DIE' || move.type === 'PLACE_WILDCARD_DIE' || move.type === 'PLACE_DICE_GROUP' || move.type === 'PASS_DIE') hasPlacedDieThisTurn = true;
       if (move.type === 'END_TURN') {
         ownTurnIndex++;
-        // 強化カード(特別ショップSHOP201〜203のA/B/Cのカード)は、先読みの自分の次の手番にはもう無いものとして読む
-        // (2026-11-30, per user「強化カードは 次のターンにはなくなっている前提で」-- 先読みはほかの人を動かさないので、
-        // 今取らなくても次の手番に取れると読んで後回しにしていた)。モニュメント(M401〜)はそのまま。
-        state = withoutSpecialShopCards(state);
-        // AI LV5's post-crossing turn: exactly crossedRoundTurnsRemaining more turns, full stop after
-        // that regardless of turnsLeft or dice state (see this method's own doc -- "残りダイス1個でも
-        // 追加ターンは1つだけ").
-        if (crossedRoundTurnsRemaining !== null) {
-          crossedRoundTurnsRemaining--;
-          if (crossedRoundTurnsRemaining <= 0) break;
-          hasPlacedDieThisTurn = false;
-          continue;
-        }
-        if (turnsLeft <= 0) break; // rollout horizon reached right at a turn boundary
-        ownTurnsCompletedThisRound++;
-        // AI LV5's fixed plan (see this method's own doc for why this must be a precomputed count, not a
-        // live hasAnyUnplacedDie re-check): once this player's own committed turns for the CURRENT round
-        // are done, try to genuinely finish the round (other 3 seats resolved randomly) and continue for
-        // exactly 1 more turn in the new round instead of just stopping here.
-        if (plannedOwnTurnsThisRound !== null && ownTurnsCompletedThisRound >= plannedOwnTurnsThisRound) {
-          const crossedState = this.#forceOpponentsFinishRound(state, playerId, deadline);
-          if (crossedState) {
-            // ラウンドが変わるとゲームの決まりが「ターン開始に戻す」用の控えを作り直すので、また外して軽くする(selectMove参照)。
-            state = lightState(crossedState);
-            crossedRoundTurnsRemaining = 1;
-            hasPlacedDieThisTurn = false;
-            continue;
-          }
-          break; // couldn't force the crossing (stuck/timeout) -- fall back to stopping here, as LV1-4 would
-        }
-        // Stop simulating further "own future turns" once this player has no unplaced dice left at all
-        // (2026-09-14, per user report: watching a replay, the AI spent tens of seconds on its very LAST
-        // real die because the rollout kept simulating up to lookaheadExtraTurns more "own turns" even
-        // after dice ran out -- with 0 unplaced dice, there is nothing left to do this round except chase
-        // owned-card TAP/untap chains, which this own-turns-only rollout (see this class's own top-of-
-        // file doc on why opponents aren't simulated) would keep re-exploring as if this player's next
-        // turn were immediately available again, when in the real game the other 3 players (and likely
-        // the round itself) go first -- burning real computation for lookahead that doesn't correspond to
-        // anything that will realistically happen soon). Checked here, not before choosing `move` itself,
-        // so the CURRENT turn's own last legitimate actions (a die-free TAP, END_TURN itself) are always
-        // still taken -- only ADDITIONAL turns beyond this one get skipped. Array.isArray guard: a real
-        // GameState always has `.players`, but tests/ai-player.smoke.js's own lightweight lookahead stubs
-        // (plain {path, turn1Score, ...} objects, no `.players` at all) don't -- falls back to the old
-        // "keep going" behavior for anything that doesn't look like a real GameState, rather than
-        // misreading "no players field" as "no dice left" and cutting a stub's own simulated turn short.
-        const currentPlayer = Array.isArray(state.players) && state.players.find((p) => p.id === playerId);
-        const hasAnyUnplacedDie = !Array.isArray(state.players) || (currentPlayer && currentPlayer.dice.some((d) => d.placedMapId === null && !d.passed));
-        if (!hasAnyUnplacedDie) break;
-        turnsLeft--;
+        const boundary = this.#rolloutTurnBoundary(state, playerId, { turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound, plannedOwnTurnsThisRound, deadline });
+        state = boundary.state;
+        if (boundary.stop) break;
+        ({ turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound } = boundary);
         hasPlacedDieThisTurn = false; // a "next turn" nominally starts here (opponents not simulated)
       }
     }
     return this.evaluator.score(state, playerId);
+  }
+
+  /** #rolloutScore の「自分の手番が終わった所」の処理 (2026-12-10: 最初の手がターン終了の時にも同じ処理をするため、ループの中から
+   * 切り出した。中身は前のまま)。stop: true ならそこで止めて採点する。 */
+  #rolloutTurnBoundary(state, playerId, { turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound, plannedOwnTurnsThisRound, deadline }) {
+    // 強化カード(特別ショップSHOP201〜203のA/B/Cのカード)は、先読みの自分の次の手番にはもう無いものとして読む
+    // (2026-11-30, per user「強化カードは 次のターンにはなくなっている前提で」-- 先読みはほかの人を動かさないので、
+    // 今取らなくても次の手番に取れると読んで後回しにしていた)。モニュメント(M401〜)はそのまま。
+    state = withoutSpecialShopCards(state);
+    // AI LV5's post-crossing turn: exactly crossedRoundTurnsRemaining more turns, full stop after
+    // that regardless of turnsLeft or dice state (see this method's own doc -- "残りダイス1個でも
+    // 追加ターンは1つだけ").
+    if (crossedRoundTurnsRemaining !== null) {
+      crossedRoundTurnsRemaining--;
+      if (crossedRoundTurnsRemaining <= 0) return { state, stop: true };
+      return { state, stop: false, turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound };
+    }
+    if (turnsLeft <= 0) return { state, stop: true }; // rollout horizon reached right at a turn boundary
+    ownTurnsCompletedThisRound++;
+    // AI LV5's fixed plan (see this method's own doc for why this must be a precomputed count, not a
+    // live hasAnyUnplacedDie re-check): once this player's own committed turns for the CURRENT round
+    // are done, try to genuinely finish the round (other 3 seats resolved randomly) and continue for
+    // exactly 1 more turn in the new round instead of just stopping here.
+    if (plannedOwnTurnsThisRound !== null && ownTurnsCompletedThisRound >= plannedOwnTurnsThisRound) {
+      const crossedState = this.#forceOpponentsFinishRound(state, playerId, deadline);
+      if (crossedState) {
+        // ラウンドが変わるとゲームの決まりが「ターン開始に戻す」用の控えを作り直すので、また外して軽くする(selectMove参照)。
+        state = lightState(crossedState);
+        crossedRoundTurnsRemaining = 1;
+        return { state, stop: false, turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound };
+      }
+      return { state, stop: true }; // couldn't force the crossing (stuck/timeout) -- fall back to stopping here, as LV1-4 would
+    }
+    // Stop simulating further "own future turns" once this player has no unplaced dice left at all
+    // (2026-09-14, per user report: watching a replay, the AI spent tens of seconds on its very LAST
+    // real die because the rollout kept simulating up to lookaheadExtraTurns more "own turns" even
+    // after dice ran out -- with 0 unplaced dice, there is nothing left to do this round except chase
+    // owned-card TAP/untap chains, which this own-turns-only rollout (see this class's own top-of-
+    // file doc on why opponents aren't simulated) would keep re-exploring as if this player's next
+    // turn were immediately available again, when in the real game the other 3 players (and likely
+    // the round itself) go first -- burning real computation for lookahead that doesn't correspond to
+    // anything that will realistically happen soon). Checked here, not before choosing `move` itself,
+    // so the CURRENT turn's own last legitimate actions (a die-free TAP, END_TURN itself) are always
+    // still taken -- only ADDITIONAL turns beyond this one get skipped. Array.isArray guard: a real
+    // GameState always has `.players`, but tests/ai-player.smoke.js's own lightweight lookahead stubs
+    // (plain {path, turn1Score, ...} objects, no `.players` at all) don't -- falls back to the old
+    // "keep going" behavior for anything that doesn't look like a real GameState, rather than
+    // misreading "no players field" as "no dice left" and cutting a stub's own simulated turn short.
+    const currentPlayer = Array.isArray(state.players) && state.players.find((p) => p.id === playerId);
+    const hasAnyUnplacedDie = !Array.isArray(state.players) || (currentPlayer && currentPlayer.dice.some((d) => d.placedMapId === null && !d.passed));
+    if (!hasAnyUnplacedDie) return { state, stop: true };
+    turnsLeft--;
+    return { state, stop: false, turnsLeft, crossedRoundTurnsRemaining, ownTurnsCompletedThisRound };
   }
 
   /** Plain 1-ply-greedy move choice, reusing the same generate+score+pick-best logic as
