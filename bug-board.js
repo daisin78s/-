@@ -128,6 +128,10 @@
       const line = (storyRun.dom.dialogText.textContent || '').trim().slice(0, 200);
       if (line) report.storyLine = line;
     }
+    // 画面が上下に動く件の調べ用(main.jsのsetupScrollDiagnostics、2026-12-10): 直近90秒の画面の位置などの記録。
+    try {
+      if (Array.isArray(window.__scrollLog) && window.__scrollLog.length > 0) report.scrollLog = JSON.stringify(window.__scrollLog).slice(-60000);
+    } catch (e) { /* 付けないだけ */ }
     sendButton.disabled = true;
     statusEl.textContent = '送信中...';
     const saves = [OnlineSync.saveBugReport(id, report)];

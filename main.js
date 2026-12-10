@@ -20929,6 +20929,74 @@ function autoScrollToBottomOnStart() {
  * bodyをロックする -- 今後追加される新しいモーダルにも自動的に対応する。bodyをposition:fixedにすると
  * 見た目上スクロール位置が0に戻ってしまうため、ロック時のwindow.scrollYをtopへ逃がし、解除時に
  * window.scrollToで元の位置へ戻す(標準的なiOS対応パターン)。 */
+/** 画面が上下に動く件の調べ用の記録 (2026-12-10, per user「ipadでプレイすると画面が上下に動いて見にくい」→「まだいごきます」+動画):
+ * PCのブラウザでは再現しないので、iPadで起きた時の記録をバグ報告に付ける(bug-board.jsのsubmitがwindow.__scrollLogを送る)。
+ * 直近90秒の 画面の位置(scrollY)・ページの高さ・タッチ・画面サイズの変化・viewportの書き換え・スクロールの命令(呼び出し元つき)。
+ * 記録するだけで、画面の動きは何も変えない。 */
+function setupScrollDiagnostics() {
+  const log = [];
+  window.__scrollLog = log;
+  const t0 = Date.now();
+  const push = (entry) => {
+    entry.unshift(Date.now() - t0);
+    log.push(entry);
+    const cutoff = Date.now() - t0 - 90000;
+    while (log.length > 0 && (log[0][0] < cutoff || log.length > 400)) log.shift();
+  };
+  const caller = () => {
+    try {
+      return String(new Error().stack || '').split('\n').slice(2, 6)
+        .map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^)]*\/([^/?)]+)(\?[^:)]*)?:(\d+):\d+\)?/, '$1:$3').replace(/@https?:\/\/[^ ]*\/([^/?]+)(\?[^:]*)?:(\d+):\d+/, '@$1:$3'))
+        .join(' < ').slice(0, 300);
+    } catch (e) { return ''; }
+  };
+  const wrap = (obj, name, label) => {
+    const orig = obj[name];
+    if (typeof orig !== 'function') return;
+    obj[name] = function (...args) {
+      let a = '';
+      try { a = JSON.stringify(args).slice(0, 80); } catch (e) { a = '?'; }
+      push([label, Math.round(window.scrollY), a, (this && this.id) || (this && this.className && String(this.className).slice(0, 40)) || '', caller()]);
+      return orig.apply(this, args);
+    };
+  };
+  wrap(window, 'scrollTo', 'scrollTo');
+  wrap(window, 'scrollBy', 'scrollBy');
+  wrap(Element.prototype, 'scrollIntoView', 'intoView');
+  let lastY = Math.round(window.scrollY);
+  let lastH = document.documentElement.scrollHeight;
+  window.addEventListener('scroll', () => {
+    const y = Math.round(window.scrollY);
+    const h = document.documentElement.scrollHeight;
+    if (Math.abs(y - lastY) >= 15 || h !== lastH) { push(['Y', y, 'H' + h]); lastY = y; lastH = h; }
+  }, { passive: true });
+  ['touchstart', 'touchend'].forEach((type) => window.addEventListener(type, (e) => {
+    const t = e.target;
+    const touch = (e.changedTouches && e.changedTouches[0]) || null;
+    push([type, Math.round(window.scrollY), touch ? `${Math.round(touch.clientX)},${Math.round(touch.clientY)}` : '', t && (t.id || String(t.className || '').slice(0, 40))]);
+  }, { passive: true, capture: true }));
+  window.addEventListener('resize', () => push(['resize', window.innerWidth, window.innerHeight, Math.round(window.scrollY)]));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      const v = window.visualViewport;
+      push(['vv', Math.round(v.width), Math.round(v.height), Math.round(v.offsetTop), v.scale]);
+    });
+  }
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta && window.MutationObserver) {
+    new MutationObserver(() => push(['viewport', meta.getAttribute('content'), Math.round(window.scrollY), caller()])).observe(meta, { attributes: true });
+  }
+  // 1秒ごとに位置が変わっていたら記録(scrollイベントが来ない動き(transformなど)も分かるように、#boardの画面上の位置も)。
+  let lastBoardTop = null;
+  setInterval(() => {
+    const board = document.getElementById('board');
+    if (!board) return;
+    const top = Math.round(board.getBoundingClientRect().top);
+    if (lastBoardTop !== null && Math.abs(top - lastBoardTop) >= 15) push(['boardTop', top, Math.round(window.scrollY)]);
+    lastBoardTop = top;
+  }, 250);
+}
+
 function setupOverlayScrollLock() {
   let savedScrollY = 0;
   function updateLock() {
@@ -21836,6 +21904,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // チュートリアル中だけ「光る」を強調する(style.cssのbody.tutorial-mode .change-highlight参照)。
   if (tutorialModeActive) document.body.classList.add('tutorial-mode');
   setupOverlayScrollLock();
+  setupScrollDiagnostics();
   setupHeroWidthObserver();
   setupMobileTabSystem();
   setupMobileQuestTab();
