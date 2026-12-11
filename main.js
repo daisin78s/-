@@ -5788,6 +5788,14 @@ function buildCappedChangeIcon(actionText) {
   const match = /^CHANGE\((K|A|B|C|Z),(K|A|B|C|Z),(\d+)\)$/.exec(actionText || '');
   if (!match) return null;
   const [, payResource, getResource, count] = match;
+  // 2けたの数(総督・学者・商人LV2の CHANGE(K,Z,14))は「〇14」の行と「→Z14」の行の2行にする (2026-12-11, per user
+  // 「アイコン 〇14 →Z14 にして」「改行位置」-- 1行だと途中で折り返して読みにくかった)。
+  if (count.length >= 2) {
+    const stack = el('div', 'action-icons-stack');
+    stack.appendChild(actionRow([...resourceItemNodes(count, payResource)]));
+    stack.appendChild(actionRow([actionArrow(), ...resourceItemNodes(count, getResource)]));
+    return stack;
+  }
   return actionRow([
     ...resourceItemNodes(count, payResource),
     actionArrow(),
