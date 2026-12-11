@@ -726,20 +726,11 @@ function giveJob002(state, playerId) {
   }
   check('SPECIAL fully drained: drawPile empty', state.shops.SPECIAL.drawPile.length, 0);
   check('...and every slot null (nothing left to draw M/NORMAL are untouched by the loop above)', Object.values(state.shops.SPECIAL.slots).every((v) => v === null), true);
+  // 2026-12-11から: 1回で空いている枠の数だけ出す(per user のバグ報告「ショップにカードが出てこない」→「はい」)。
   board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('Pool now holds 4 (SPECIAL drew exactly 1 this call)', state.extraMonumentPool.length, 4);
-  check('Exactly 1 of M401-404 sits in SPECIAL so far', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 1);
+  check('One call fills all 3 empty SPECIAL slots', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 3);
   check('M shop received none (only SPECIAL emptied)', Object.values(state.shops.M.slots).some(isExtraMonument), false);
   check('NORMAL shop received none either', Object.values(state.shops.NORMAL.slots).some(isExtraMonument), false);
-  // SPECIAL still has 2 empty slots and the pool isn't empty -- the SAME shop draws again.
-  board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('A 2nd call gives SPECIAL a 2nd extra monument (no per-shop cap)', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 2);
-  check('Pool now holds 3', state.extraMonumentPool.length, 3);
-  // ...and a 3rd call fills SPECIAL's last empty slot -- SPECIAL only has 3 slots, so this caps out here
-  // even though the pool still has 2 left over (unlike before the 宝物庫/M405 additions, when pool size
-  // exactly matched SPECIAL's slot count).
-  board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('A 3rd call fills SPECIAL\'s last slot', Object.values(state.shops.SPECIAL.slots).filter(isExtraMonument).length, 3);
   check('Pool still holds 2 (SPECIAL is full, extra monuments have nowhere to go yet)', state.extraMonumentPool.length, 2);
   check('...SPECIAL holds 3 distinct extra monuments, each exactly once', new Set(Object.values(state.shops.SPECIAL.slots)).size, 3);
   // A 4th call is a genuine no-op -- SPECIAL is full (M/NORMAL untouched in this test), so there's no
@@ -764,12 +755,11 @@ function giveJob002(state, playerId) {
   drainShop('M');
   drainShop('NORMAL');
   board.revealExtraMonumentsIfAnyShopEmptied(state);
-  check('Pool now holds 3 (M and NORMAL each drew 1 this call)', state.extraMonumentPool.length, 3);
+  // 2026-12-11から: 空いている枠の数だけ出すので、先に見るMショップ(空き6)が残り5枚を全部取る。
+  check('Pool is now empty (M took all 5 for its 6 empty slots)', state.extraMonumentPool.length, 0);
   const mExtra = Object.values(state.shops.M.slots).filter(isExtraMonument);
-  const normalExtra = Object.values(state.shops.NORMAL.slots).filter(isExtraMonument);
-  check('M shop got exactly 1', mExtra.length, 1);
-  check('NORMAL shop got exactly 1', normalExtra.length, 1);
-  check('...and they are different monuments', mExtra[0] !== normalExtra[0], true);
+  check('M shop got 5 distinct extra monuments', new Set(mExtra).size, 5);
+  check('NORMAL shop got none (pool ran out)', Object.values(state.shops.NORMAL.slots).some(isExtraMonument), false);
   check('SPECIAL received none (never emptied)', Object.values(state.shops.SPECIAL.slots).some(isExtraMonument), false);
 }
 {

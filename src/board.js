@@ -2220,8 +2220,12 @@ function revealExtraMonumentsIfAnyShopEmptied(state) {
   if (state.extraMonumentPool.length === 0) return;
   for (const shopKey of ['M', 'NORMAL', 'SPECIAL']) {
     const shop = state.shops[shopKey];
-    if (shop.drawPile.length === 0 && Object.values(shop.slots).some((faceId) => faceId === null)) {
-      shop.drawPile.push(state.extraMonumentPool.shift());
+    // 空いている枠の数だけ出す (2026-12-11, per user のバグ報告「ショップにカードが出てこない」→「はい」-- 1回の手番で
+    // 特別ショップの枠が2つ空いた時、1枚しか出ず、強化モニュメントが残っているのに1つ空いたままだった)。
+    if (shop.drawPile.length === 0) {
+      const empty = Object.values(shop.slots).filter((faceId) => faceId === null).length;
+      if (empty === 0) continue;
+      for (let i = 0; i < empty && state.extraMonumentPool.length > 0; i++) shop.drawPile.push(state.extraMonumentPool.shift());
       restockShop(state, shopKey);
       if (state.extraMonumentPool.length === 0) return;
     }
