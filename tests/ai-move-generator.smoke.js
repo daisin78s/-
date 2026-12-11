@@ -956,5 +956,25 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   assertTrue('Both the ANY slot (index 0) and the EX slot (index 1) are offered as separate Moves', wildcardMoves.some((m) => m.slotIndex === 0) && wildcardMoves.some((m) => m.slotIndex === 1));
 }
 
+// 皇女LV1(C301A)は、置けるダイスが残っている間は必ずはタップせず、タップだけの手も出さない。ダイスが残っていなければ
+// (ラウンドの最後の手番)必ずタップする (2026-12-11, per user「ラウンドが変わる直前 アンタップする直前 のみタップ」)。
+{
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  const inst = createCardInstance('C301A');
+  inst.ownerId = 'P1';
+  state.cards[inst.physicalId] = inst;
+  p1.ownedCardPhysicalIds.push(inst.physicalId);
+  const die = giveDie(state, 'P1', 3);
+  check('皇女LV1: ダイスが残っている間は必ずはタップしない', moveGenerator.forcedPureGainCTap(state, index, 'P1'), null);
+  const moves = moveGenerator.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: true });
+  assertTrue('皇女LV1: カードを起こす手が無ければタップだけの手も出さない', !moves.some((m) => m.type === 'BARE_TAP' && m.physicalId === inst.physicalId));
+  die.passed = true;
+  check('皇女LV1: ダイスが残っていなければ必ずタップする', moveGenerator.forcedPureGainCTap(state, index, 'P1'), { type: 'BARE_TAP', playerId: 'P1', physicalId: inst.physicalId });
+  inst.currentFaceId = 'C301B';
+  die.passed = false;
+  check('皇女LV2は今まで通りすぐタップする', moveGenerator.forcedPureGainCTap(state, index, 'P1'), { type: 'BARE_TAP', playerId: 'P1', physicalId: inst.physicalId });
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

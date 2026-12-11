@@ -69,6 +69,51 @@ const PURE_GAIN_C_FACES = new Set([
   'C201A', 'C201B', 'C202A', 'C202B', 'C301A', 'C301B',
 ]);
 
+/** 皇女LV1(タップで1VP)は、先にタップしても得が無く、後でLV2に上げた時に損をすることがある(LVアップしてもタップ済みのまま
+ * なので、LV2の2VPのタップが使えない/アンタップの枠を自分に使うことになる)ので、基本はタップしない (2026-12-11, per user
+ * 「皇女LV1は先にタップしても意味がない…基本的にタップせずに ラウンドが変わる直前 アンタップする直前 のみタップするのはどう」
+ * + 回答: 皇女LV1だけ(LV2は今まで通りすぐ)・ラウンドの最後の手番(置けるダイスがもう無い)で手番を終える前・カードを起こす手
+ * (皇女・軍団長LV2を取る/LVアップする、皇女LV1→LV2も)の直前)。 */
+const PRINCESS_LV1_FACE = 'C301A';
+function hasDiceLeftThisRound(player) {
+  return (player.dice || []).some((d) => d.placedMapId === null && !d.passed);
+}
+function acquiresUntapCardKey(index, key) {
+  if (!key) return false;
+  try { return /UNTAP_CHOICE/.test(String(getCardRow(index, String(key).replace(/^U:/, '')).ONCE || '')); } catch (e) { return false; }
+}
+/** カードを起こす手(置く手でもタップでカードを取る手でも)に、皇女LV1を先にタップしてから打つ形(move.preTap)を足す。
+ * アンタップの枠が埋まっていても足す(起こすカードはほかの候補と比べて選ぶ)。#untapFillTapThenBuildMovesで同じ物が
+ * 出ていれば足さない。 */
+function princessLv1PreTapMoves(state, index, player, moves) {
+  const princessId = player.ownedCardPhysicalIds.find((id) => state.cards[id] && !state.cards[id].tapped && state.cards[id].currentFaceId === PRINCESS_LV1_FACE);
+  if (!princessId) return [];
+  const strip = (m) => { const { preTap, untapFill, ...rest } = m; return JSON.stringify(rest); };
+  const have = new Set(moves.filter((m) => m.preTap && m.preTap.physicalId === princessId).map(strip));
+  const out = [];
+  for (const m of moves) {
+    if (m.preTap || !acquiresUntapCardKey(index, m.buildCandidateKey)) continue;
+    if (m.type === 'BARE_TAP' && m.physicalId === princessId) continue;
+    const key = strip(m);
+    if (have.has(key)) continue;
+    have.add(key);
+    const v = { ...m, preTap: { physicalId: princessId }, untapFill: true };
+    try { if (applyInPlace(cloneState(state), index, v).success) out.push(v); } catch (e) { /* 打てない形は足さない */ }
+  }
+  return out;
+}
+function withoutEarlyPrincessLv1Taps(state, index, player, moves) {
+  if (!hasDiceLeftThisRound(player)) return moves;
+  const isPrincessLv1 = (id) => !!id && state.cards[id] && state.cards[id].currentFaceId === PRINCESS_LV1_FACE;
+  // この盤面からカードを起こす手が打てるなら、皇女LV1のタップだけの手も残す(先にタップしてから起こす)。
+  const untapAhead = moves.some((m) => acquiresUntapCardKey(index, m.buildCandidateKey));
+  return moves.filter((m) => {
+    if (m.preTap && isPrincessLv1(m.preTap.physicalId)) return acquiresUntapCardKey(index, m.buildCandidateKey);
+    if (m.type === 'BARE_TAP' && isPrincessLv1(m.physicalId) && m.buildCandidateIndex === undefined) return untapAhead;
+    return true;
+  });
+}
+
 /** Mirrors main.js's bareTapKind (2026-07-31) -- duplicated rather than shared because main.js is a
  * browser-only classic script, not a requireable CommonJS module like the rest of src/. Keep the two
  * in sync if either changes. null = no TAP field, or purely ON(...)-wrapped (reactive-only, handled as
@@ -554,6 +599,8 @@ class MoveGenerator {
       const farm = moves.filter((m) => (m.buildCandidateKey === 'A004A' || m.buildCandidateKey === 'A005A') && payable(m));
       if (farm.length > 0) moves = moves.filter((m) => !(DIE_PLACING_MOVE_TYPES.has(m.type) || m.buildCandidateKey) || farm.includes(m));
     }
+    moves.push(...princessLv1PreTapMoves(state, index, player, moves));
+    moves = withoutEarlyPrincessLv1Taps(state, index, player, moves);
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
   }
 
@@ -1506,6 +1553,8 @@ class MoveGenerator {
     for (const physicalId of player.ownedCardPhysicalIds) {
       const cardState = state.cards[physicalId];
       if (!cardState || cardState.tapped || !PURE_GAIN_C_FACES.has(cardState.currentFaceId)) continue;
+      // 皇女LV1は、ラウンドの最後の手番(置けるダイスがもう無い)まで必ずはタップしない(withoutEarlyPrincessLv1Taps参照)。
+      if (cardState.currentFaceId === PRINCESS_LV1_FACE && hasDiceLeftThisRound(player)) continue;
       // 暴食も、ラウンドの最後の手番(置けるダイスがもう無い)では使わないよりは使う(2026-11-26 Ver.1.1754, per user「暴食の時も
       // 「最後の手番は必ず使う」にしますか？」→「はい」)。
       const diceLeftThisRound = player.dice.some((d) => d.placedMapId === null && !d.passed);
