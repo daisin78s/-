@@ -664,14 +664,16 @@ function storyP1DiceCount(state, mapIds) {
  * 場合はhintLineIdのセリフを出してすぐ消す。P1のダイスがmapIds(省略時は見えている全エリア)のどこかに
  * 置かれたらonPlaced(mapId)。extraDetect(state)がtrueでも置いた扱い(皇帝宮殿のカードを選ぶ画面が開いた等)。
  * 1ターンに置けるダイスは1個(turnActionTaken)なので、場面ごとに置ける状態に戻す。 */
-function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintIdleMs, hintText, extraDetect, onPlaced, onEachRender }) {
+function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintIdleMs, hintText, extraDetect, onPlaced, onEachRender, asks }) {
   const run = storyRun;
   const targets = mapIds || run.visibleMapIds.slice();
   // 比べる基準は「前の場面が終わった時」の数(run.placementBaseline)。セリフが出ている途中に先に置いても
   // 見逃さないように(このあとのrender()ですぐ「置いた」と判定される)。
   const beforeByMap = Object.fromEntries(targets.map((m) => [m, run.placementBaseline[m] || 0]));
   let placed = false;
-  const stopHint = hintLineId ? storyStartHint(hintLineId, hintIdleMs, hintText) : () => {};
+  let stopHint = hintLineId ? storyStartHint(hintLineId, hintIdleMs, hintText) : () => {};
+  // あなたのセリフ(質問)。答えている間はヒントを止め、答え終わったら戻す。
+  let stopAsks = () => {};
   run.onRender = (state) => {
     if (placed) return;
     if (onEachRender) onEachRender(state);
@@ -682,6 +684,7 @@ function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintId
     run.glowDieValues = [];
     run.onRender = null;
     stopHint();
+    stopAsks();
     storyShowGoal('');
     storyHideDialog();
     storyLater(() => onPlaced(placedMap || targets[0]), 350);
@@ -692,6 +695,12 @@ function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintId
   render(STATE);
   storyTurnBannerWhenPlaceable(STATE);
   storyShowGoal(goalText);
+  if (!placed && asks && asks.length > 0) {
+    stopAsks = storyStartAsks(asks, {
+      onStart: () => { stopHint(); stopHint = () => {}; },
+      onEnd: () => { if (!placed && hintLineId) stopHint = storyStartHint(hintLineId, hintIdleMs, hintText); },
+    });
+  }
 }
 
 /** 「1手戻る」の後 (main.jsのhandleCancelPreviousActionClickから) -- ダイスを置くのを待っている場面なら、置ける状態の
@@ -838,6 +847,128 @@ function storyHeavenVoice(onDone) {
   show();
 }
 
+/* ---------- あなたのセリフ(質問)と、指さすアレク ---------- */
+
+// あなたのセリフ (2026-12-12, per user「あなたのセリフも作りたい」)。ダイスを置くのを待っている間、右から小さく
+// 「あなた」の質問(ストーリー.xlsxのあなたのセリフの列 → storyLine(id).asks)を出す。見た目(立ち絵・名前)は無し、
+// 文字の大きさはセリフと同じ。押すとアレクが答える(答えの文は天の声の列。「天の声の時もありますが 今回はアレクが
+// 答えます」)。答えている間は、指さすアレク(元気に指差すちび案内役)が光っているダイスやスロットを指さす。
+// 質問を押さずにそのままダイスを置いて進めてもよい(置いたら質問も答えも消える)。
+const STORY_POINT_IMG = 'assets/story-alek-point.webp';
+const STORY_POINT_RATIO = 433 / 600; // 画像の幅/高さ
+const STORY_POINT_FINGER = { x: 0.883, y: 0.504 }; // 画像の中の指先の位置(幅・高さに対する割合)
+
+function storyAsksOf(id) {
+  return storyLine(id).asks || [];
+}
+
+/** 指さすアレクを target のそばに出す(左から指す。左に場所が無ければ左右反転して右から指す)。 */
+function storyShowPointer(target) {
+  const run = storyRun;
+  storyHidePointer();
+  if (!run || !target) return;
+  const rect = target.getBoundingClientRect();
+  if (!rect.width) return;
+  const h = Math.max(90, Math.min(220, window.innerHeight * 0.26));
+  const w = h * STORY_POINT_RATIO;
+  const fingerX = w * STORY_POINT_FINGER.x;
+  const fingerY = h * STORY_POINT_FINGER.y;
+  let left = rect.left - 2 - fingerX;
+  let flip = false;
+  if (left < 0) { flip = true; left = rect.right + 2 - (w - fingerX); }
+  const top = Math.max(0, Math.min(window.innerHeight - h, rect.top + rect.height / 2 - fingerY));
+  const img = document.createElement('img');
+  img.className = 'story-point';
+  img.src = STORY_POINT_IMG;
+  img.alt = 'アレク';
+  Object.assign(img.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
+  if (flip) img.style.transform = 'scaleX(-1)';
+  run.dom.root.appendChild(img);
+  run.pointImg = img;
+  run.dom.portrait.style.visibility = 'hidden'; // 指さしている間は、いつもの立ち絵は消す
+  img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
+}
+function storyHidePointer() {
+  const run = storyRun;
+  if (!run) return;
+  if (run.pointImg) { run.pointImg.remove(); run.pointImg = null; }
+  run.dom.portrait.style.visibility = '';
+}
+
+/** asks: [{label, answers, pointAt: [() => 要素, ...]}]。hooks.onStart/onEnd: 答え始め・答え終わり(ヒントを止める・戻す)。
+ * 戻り値のstop()で消す(ダイスを置いた時)。 */
+function storyStartAsks(asks, hooks) {
+  const run = storyRun;
+  let stopped = false;
+  let busy = false;
+  const wrap = el('div', 'story-asks');
+  const slideIn = () => wrap.animate([{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'translateX(0)' }],
+    { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+  for (const ask of asks) {
+    const button = el('button', 'story-ask', ask.label);
+    button.type = 'button';
+    button.style.fontSize = getComputedStyle(run.dom.dialog).fontSize; // セリフと同じ大きさ
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (busy || stopped || run.paused) return;
+      busy = true;
+      wrap.hidden = true;
+      if (hooks && hooks.onStart) hooks.onStart();
+      const logId = `ask:${ask.label}`;
+      if (!run.log.some((entry) => entry.id === logId)) run.log.push({ id: logId, text: ask.label, speaker: 'あなた' });
+      const lines = ask.answers || [];
+      let i = 0;
+      const step = () => {
+        if (stopped || storyRun !== run) return;
+        if (i >= lines.length) {
+          storyHidePointer();
+          storyHideDialog();
+          busy = false;
+          wrap.hidden = false;
+          slideIn();
+          if (hooks && hooks.onEnd) hooks.onEnd();
+          return;
+        }
+        const pointAt = ask.pointAt && ask.pointAt[i];
+        storyShowPointer(pointAt ? pointAt() : null);
+        const text = lines[i];
+        const id = `${logId}#${i}`;
+        i += 1;
+        storySayThen(id, step, undefined, text);
+      };
+      step();
+    });
+    wrap.appendChild(button);
+  }
+  run.dom.root.appendChild(wrap);
+  slideIn();
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    wrap.remove();
+    storyHidePointer();
+    if (busy) { run.waitingNext = null; run.typeFinish = null; run.dom.nextHint.hidden = true; }
+  };
+}
+
+/** 光っているダイス(手元)。value を指定すればその目の物。 */
+function storyGlowingHandDie(value) {
+  const nodes = storyHandDiceNodes('P1').filter((n) => n.classList.contains('change-highlight'));
+  return nodes.find((n) => value === undefined || Number(n.textContent.trim()) === value) || nodes[0] || null;
+}
+/** エリアの空いているスロット: value が数ならその目のスロット、'NUMBER'なら最初のダイス目のスロット、'ANY'ならANYスロット。 */
+function storyEmptySlot(mapId, value) {
+  const tile = storyTileNode(mapId);
+  if (!tile) return null;
+  const slots = [...tile.querySelectorAll('.map-tile__slots .slot')].filter((n) => !n.classList.contains('slot--filled'));
+  if (value === 'ANY') return slots.find((n) => n.textContent.trim() === 'ANY') || null;
+  return slots.find((n) => {
+    const face = n.querySelector('.die-face');
+    if (!face) return false;
+    return value === 'NUMBER' || face.textContent.trim() === DIE_FACES[value];
+  }) || null;
+}
+
 /* ---------- 場面1: 農園 (S001〜S007) ---------- */
 
 const STORY_WHEAT_MAP_ID = 'MAP001'; // 小麦畑
@@ -877,8 +1008,12 @@ function storySceneFarm() {
           mapIds: [STORY_FARM_MAP_ID],
           dieValues: [6],
           goalText: storyGoalOf('S004'),
-          hintLineId: 'S005',
-          onPlaced: () => storyFanfare(STORY_FARM_MAP_ID, () => storySaySeq(['S006', 'S007'], storySceneCity)),
+          // S005: 5秒ごとのアレクのヒントはやめて、あなたのセリフ「ダイスの置き方を教えて」に(2026-12-12)。S007は台本から消えた。
+          asks: storyAsksOf('S005').map((ask) => ({
+            ...ask,
+            pointAt: [() => storyGlowingHandDie(6), () => storyEmptySlot(STORY_FARM_MAP_ID, 6)],
+          })),
+          onPlaced: () => storyFanfare(STORY_FARM_MAP_ID, () => storySaySeq(['S006'], storySceneCity)),
         });
       }), Math.min(900, storyHoldMs(text)));
     });
@@ -906,6 +1041,11 @@ function storySceneCity() {
         dieValues: [1, 3],
         goalText: '「ローマ市街」にダイスを置く',
         hintLineId: 'S010',
+        // あなたのセリフ「ANYとは」(2026-12-12)。ダイス目のスロット → ANYスロットの順に指さす。
+        asks: storyAsksOf('S010').map((ask) => ({
+          ...ask,
+          pointAt: [() => storyEmptySlot(STORY_CITY_MAP_ID, 'NUMBER'), () => storyEmptySlot(STORY_CITY_MAP_ID, 'ANY')],
+        })),
         onPlaced: () => {
           storyFanfare(STORY_CITY_MAP_ID, () => storySayThen('S011', () => {
             storySay('S012', () => {
