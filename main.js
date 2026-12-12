@@ -15389,6 +15389,19 @@ function remoteHumanTurnPlayerOf(state) {
   try { next = turnFlowMod.getNextTurn(state); } catch (e) { return null; }
   return next && next.type === 'TURN' && isRemoteHumanPlayer(next.playerId) ? next.playerId : null;
 }
+/** 再生で見せる盤面の中身(資源・ダイス・カード・エリア・ショップ・選択待ち)。同じなら「同じ盤面に戻った」とみなす
+ * (取り消された手を再生から外すため、interceptIncomingRemoteState参照)。 */
+function remotePlaybackSig(state) {
+  if (!state || !Array.isArray(state.players)) return '';
+  return JSON.stringify([
+    state.round,
+    state.players.map((p) => [p.id, p.resources, p.dice.map((d) => [d.id, d.kind, d.value, d.placedMapId, !!d.passed]),
+      p.ownedCardPhysicalIds.map((id) => [id, state.cards[id] && state.cards[id].currentFaceId, !!(state.cards[id] && state.cards[id].tapped)])]),
+    Object.values(state.maps || {}).map((m) => [m.mapId, m.currentAreaId, m.feeOwnerId, m.accumulatedFee || 0, m.slots]),
+    Object.values(state.shops || {}).map((sh) => [sh.slots, (sh.drawPile || []).length]),
+    (state.pendingChoices || []).map((c) => [c.kind, c.playerId]),
+  ]);
+}
 /** applyIncomingRoomStateの最初で呼ぶ。trueを返したらその状態はここで引き受けた(画面にはまだ反映しない)。 */
 function interceptIncomingRemoteState(stateJson) {
   if (remotePlayback) { remotePlayback.after.push(stateJson); return true; }
@@ -15397,7 +15410,17 @@ function interceptIncomingRemoteState(stateJson) {
   let incoming;
   try { incoming = JSON.parse(stateJson); } catch (e) { return false; }
   if (remoteHumanTurnPlayerOf(incoming) === shownTurnPlayer && incoming.round === STATE.round) {
-    remoteTurnBuffer.push(stateJson); // まだ相手の手番中 -- ためておく
+    // まだ相手の手番中 -- ためておく。相手が「1手戻る」「ターン開始に戻す」をして前と同じ盤面に戻った時は、その間の
+    // 手(取り消された手)を捨てる (2026-12-12, per user「オンラインで プレイして１手戻るをして ターン終了をすると 相手に
+    // １手もドルの手が出て混乱する 最終的に選んだ手だけ出るように」)。
+    const sig = remotePlaybackSig(incoming);
+    if (sig === remotePlaybackSig(STATE)) {
+      remoteTurnBuffer = []; // 手番のはじめの盤面に戻った
+      return true;
+    }
+    const same = remoteTurnBuffer.findIndex((json) => { try { return remotePlaybackSig(JSON.parse(json)) === sig; } catch (e) { return false; } });
+    if (same !== -1) remoteTurnBuffer = remoteTurnBuffer.slice(0, same);
+    remoteTurnBuffer.push(stateJson);
     return true;
   }
   // 相手の手番が終わった -- ためた分+今回の状態を順番に再生する。
