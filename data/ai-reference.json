@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "52822168958760cd",
- "generatedAt": "2026-12-11T14:26:13.922Z",
+ "gameDataVersion": "0dd8613db9bbdb74",
+ "generatedAt": "2026-12-12T11:58:08.053Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 149,
  "cards": {
@@ -1085,10 +1085,10 @@
   "AREA001B": {
    "sheet": "AREA",
    "name": "小麦畑LV1",
-   "SLOT1": "ANY",
-   "SLOT2": "EX",
+   "SLOT1": 1,
+   "SLOT2": "ANY",
    "SLOT3": "EX",
-   "SLOT4": "NONE",
+   "SLOT4": "EX",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2K",
@@ -1100,7 +1100,7 @@
    "SLOT1": 6,
    "SLOT2": "ANY",
    "SLOT3": "EX",
-   "SLOT4": "NONE",
+   "SLOT4": "EX",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "K",
@@ -1175,7 +1175,7 @@
    "SLOT2": "ANY",
    "SLOT3": "ANY",
    "SLOT4": "ANY",
-   "SLOT5": "EX",
+   "SLOT5": "ANY",
    "SLOT6": "EX",
    "fee": "K",
    "ACTION": "BUILD();ADD(2K)"
@@ -1200,8 +1200,8 @@
    "SLOT2": "ANY",
    "SLOT3": "EX",
    "SLOT4": "EX",
-   "SLOT5": "EX",
-   "SLOT6": "EX",
+   "SLOT5": "NONE",
+   "SLOT6": "NONE",
    "fee": "2K",
    "ACTION": "ADD(7K)"
   },
@@ -1212,10 +1212,10 @@
    "SLOT2": "ANY",
    "SLOT3": "EX",
    "SLOT4": "EX",
-   "SLOT5": "EX",
-   "SLOT6": "EX",
+   "SLOT5": "NONE",
+   "SLOT6": "NONE",
    "fee": "3K",
-   "ACTION": "ADD(10K)"
+   "ACTION": "ADD(9K)"
   },
   "AREA003C": {
    "sheet": "AREA",
@@ -1286,7 +1286,7 @@
    "SLOT2": "ANY",
    "SLOT3": "ANY",
    "SLOT4": "ANY",
-   "SLOT5": "EX",
+   "SLOT5": "ANY",
    "SLOT6": "EX",
    "fee": "2K",
    "ACTION": "BUILD();ADD(2K,BZ)"

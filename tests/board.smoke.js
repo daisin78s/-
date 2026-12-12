@@ -1362,9 +1362,9 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
 {
   const state = freshStateWithShops();
   player(state, 'P1').resources.BZ = 20; // AREA009B's ACTION is also BUILD-first -- see the castle blocks' comment above
-  state.maps['MAP009'] = mapWithArea('MAP009', 'AREA009B', 6, 'P1'); // SLOT1-4=ANY, SLOT5/6=EX (2026-08-24 data edit: 元老院 LV1/LV2 grew a 2nd EX slot)
+  state.maps['MAP009'] = mapWithArea('MAP009', 'AREA009B', 6, 'P1'); // SLOT1-5=ANY, SLOT6=EX (2026-12-11 data edit: 元老院のEXは1つに)
   const exDie = giveDie(state, 'P1', 3);
-  const exResult = board.placeDice(state, index, { playerId: 'P1' }, exDie.id, 'MAP009', 4); // SLOT5=EX
+  const exResult = board.placeDice(state, index, { playerId: 'P1' }, exDie.id, 'MAP009', 5); // SLOT6=EX
   check('P1 places a 3 on AREA009B EX', exResult.success, true);
 
   const anyDie = giveDie(state, 'P1', 3); // same value 3, targeting a different (ANY) slot
@@ -1379,18 +1379,18 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   // already occupies the slot.
   const state = freshStateWithShops();
   player(state, 'P1').resources.BZ = 20; // see the earlier castle blocks' comment on the affordability gate
-  state.maps['MAP009'] = mapWithArea('MAP009', 'AREA009B', 6, 'P1'); // SLOT1-4=ANY, SLOT5/6=EX
+  state.maps['MAP009'] = mapWithArea('MAP009', 'AREA009B', 6, 'P1'); // SLOT1-5=ANY, SLOT6=EX
   const die1 = giveDie(state, 'P1', 5);
-  const first = board.placeDice(state, index, { playerId: 'P1' }, die1.id, 'MAP009', 4); // SLOT5=EX
+  const first = board.placeDice(state, index, { playerId: 'P1' }, die1.id, 'MAP009', 5); // SLOT6=EX
   check('First 5 on AREA009B EX succeeds', first.success, true);
   check('...buildValue is just this one die (5)', first.actionResult.pendingBuild.buildValue, 5);
 
   const die2 = giveDie(state, 'P1', 5); // matching value, no GRANT_PLACE_ANYWHERE
-  const blocked = board.placeDice(state, index, { playerId: 'P1' }, die2.id, 'MAP009', 4);
+  const blocked = board.placeDice(state, index, { playerId: 'P1' }, die2.id, 'MAP009', 5);
   check('A second matching-value die without GRANT_PLACE_ANYWHERE is blocked on AREA009B EX too', blocked, { success: false, reason: 'SLOT_OCCUPIED' });
 
   die2.placeAnywhereThisTurn = true;
-  const second = board.placeDice(state, index, { playerId: 'P1' }, die2.id, 'MAP009', 4);
+  const second = board.placeDice(state, index, { playerId: 'P1' }, die2.id, 'MAP009', 5);
   check('...but succeeds with GRANT_PLACE_ANYWHERE', second.success, true);
   check('...buildValue is still just this 2nd die\'s own value (5), NOT summed with the 1st', second.actionResult.pendingBuild.buildValue, 5);
 }
