@@ -781,6 +781,60 @@ function storyWhenVisualsIdle(fn) {
   }, fn);
 }
 
+/* ---------- 天の声 (第1章の最初、S001より前) ---------- */
+
+// 天の声 (2026-12-12, per user「ストーリーに 天の声を追加しようと思います」→「セリフとちがう新しい表示方法にしたい」
+// 「初回のみ」)。登場人物ではない語り手の案内を、立ち絵・名前なしで画面の真ん中の枠に出し、タップで次へ。文は
+// ストーリー.xlsxの天の声の列(window.STORY_NARRATOR、tools/story_xlsx_to_js.py)。一度出した文はこの端末では
+// もう出さない。「スマホ版のみ」の文(横向き・全画面のすすめ)はスマホとiPad(タッチの端末)で、ブラウザで開いている
+// 時だけ出す(ホーム画面のアイコンから全画面で開いている時は出さない。その時は「出した」にもしない)。
+const STORY_NARRATOR_SEEN_KEY = 'storyNarratorSeen';
+
+function storyNarratorSeen() {
+  try { const v = JSON.parse(localStorage.getItem(STORY_NARRATOR_SEEN_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function storyNarratorIsTouchBrowser() {
+  const touch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const standalone = window.navigator.standalone === true
+    || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  return touch && !standalone;
+}
+
+function storyHeavenVoice(onDone) {
+  const run = storyRun;
+  const seen = storyNarratorSeen();
+  const lines = (window.STORY_NARRATOR || [])
+    .filter((line) => !seen.includes(line.text) && (!line.mobileOnly || storyNarratorIsTouchBrowser()));
+  if (!run || lines.length === 0) { onDone(); return; }
+  const overlay = el('div', 'story-narrator');
+  const box = el('div', 'story-narrator__box');
+  const text = el('div', 'story-narrator__text');
+  const next = el('div', 'story-narrator__next', 'タップで次へ▷');
+  box.append(text, next);
+  overlay.appendChild(box);
+  run.dom.root.appendChild(overlay);
+  let i = 0;
+  const show = () => {
+    const line = lines[i];
+    text.textContent = '';
+    for (const row of line.text.split('\n')) {
+      // 「iPhone・iPad」「Android」のような短い見出しの行は太字に。
+      const heading = row.length > 0 && row.length <= 14 && !/[。、！？]/.test(row);
+      text.appendChild(el('div', heading ? 'story-narrator__heading' : 'story-narrator__row', row || '\u00a0'));
+    }
+    box.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 350, easing: 'ease-out' });
+    try { localStorage.setItem(STORY_NARRATOR_SEEN_KEY, JSON.stringify([...storyNarratorSeen(), line.text])); } catch (e) { /* 保存できなくても続ける */ }
+  };
+  overlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    i += 1;
+    if (i < lines.length) { show(); return; }
+    overlay.remove();
+    if (storyRun === run) onDone();
+  });
+  show();
+}
+
 /* ---------- 場面1: 農園 (S001〜S007) ---------- */
 
 const STORY_WHEAT_MAP_ID = 'MAP001'; // 小麦畑
@@ -813,7 +867,7 @@ function storySceneFarm() {
   storyApplyVisibleMaps();
   applyMobileActiveTab('board');
   render(STATE);
-  storySaySeq(['S001', 'S002', 'S003'], () => {
+  storyHeavenVoice(() => storySaySeq(['S001', 'S002', 'S003'], () => {
     storySay('S004', (text) => {
       storyLater(() => storyRollHandDice(() => {
         storyWaitForPlacement({
@@ -825,7 +879,7 @@ function storySceneFarm() {
         });
       }), Math.min(900, storyHoldMs(text)));
     });
-  });
+  }));
 }
 
 /* ---------- 場面2: ローマ市街 (S008〜S013) ---------- */
