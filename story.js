@@ -664,7 +664,7 @@ function storyP1DiceCount(state, mapIds) {
  * 場合はhintLineIdのセリフを出してすぐ消す。P1のダイスがmapIds(省略時は見えている全エリア)のどこかに
  * 置かれたらonPlaced(mapId)。extraDetect(state)がtrueでも置いた扱い(皇帝宮殿のカードを選ぶ画面が開いた等)。
  * 1ターンに置けるダイスは1個(turnActionTaken)なので、場面ごとに置ける状態に戻す。 */
-function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintIdleMs, hintText, extraDetect, onPlaced, onEachRender, asks }) {
+function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintIdleMs, hintText, extraDetect, onPlaced, onEachRender, asks, hideDialogOnAsk }) {
   const run = storyRun;
   const targets = mapIds || run.visibleMapIds.slice();
   // 比べる基準は「前の場面が終わった時」の数(run.placementBaseline)。セリフが出ている途中に先に置いても
@@ -697,6 +697,7 @@ function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintId
   storyShowGoal(goalText);
   if (!placed && asks && asks.length > 0) {
     stopAsks = storyStartAsks(asks, {
+      hideDialog: !!hideDialogOnAsk,
       onStart: () => { stopHint(); stopHint = () => {}; },
       onEnd: () => { if (!placed && hintLineId) stopHint = storyStartHint(hintLineId, hintIdleMs, hintText); },
     });
@@ -964,6 +965,8 @@ function storyStartAsks(asks, hooks) {
   }
   run.dom.root.appendChild(wrap);
   slideIn();
+  // 質問が出たら、待っている間のセリフ欄の文を消す(2026-12-12, per user「ダイスのおき方を教えて の時 アレクのセリフは消す」)。
+  if (hooks && hooks.hideDialog) storyHideDialog();
   return () => {
     if (stopped) return;
     stopped = true;
@@ -1036,6 +1039,7 @@ function storySceneFarm() {
             ...ask,
             pointAt: [() => storyGlowingHandDie(6), () => storyEmptySlot(STORY_FARM_MAP_ID, 6)],
           })),
+          hideDialogOnAsk: true,
           onPlaced: () => storyFanfare(STORY_FARM_MAP_ID, () => storySaySeq(['S006'], storySceneCity)),
         });
       }), Math.min(900, storyHoldMs(text)));
