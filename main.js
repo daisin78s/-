@@ -1222,6 +1222,20 @@ const playerRoles = weeklyChallengeActive
       ['P4', tutorialModeActive ? TUTORIAL_AI_ROLE : DEFAULT_AI_ROLE],
     ]);
 function isAiPlayer(playerId) { return playerRoles.get(playerId) !== 'HUMAN'; }
+// 外部AIの席 (2026-12-12, per user「このプラグインでAIがプレイしやすいようにできますか？」→ 案1「AI向けの決まった窓口」
+// +「一般の人には見えないようにしたい」): roma-api.js の RomaAPI.setSeats でだけ選べる席(準備画面の選び方には出さない)。
+// AIの席と同じ道(driveOneAiStep)で進み、手を選ぶ所だけが RomaAPI.play で外から来た手になる。手が来るまでは待つ。
+const EXTERNAL_ROLE = 'EXTERNAL';
+function isExternalSeat(playerId) { return playerRoles.get(playerId) === EXTERNAL_ROLE; }
+const externalDecisions = new Map(); // playerId -> 外から来た選択(roma-api.js参照)
+function externalWaiting(playerId) { return isExternalSeat(playerId) && !externalDecisions.has(playerId); }
+function takeExternalDecision(playerId) {
+  const d = externalDecisions.get(playerId);
+  externalDecisions.delete(playerId);
+  return d;
+}
+let lastExternalError = null; // 外から来た選択がうまく打てなかった時の理由(roma-api.jsが読む)
+function anyExternalSeat() { return [...playerRoles.values()].includes(EXTERNAL_ROLE); }
 
 function openWeeklyChallenge() {
   sessionStorage.setItem(WEEKLY_CHALLENGE_PENDING_KEY, '1');
@@ -2307,8 +2321,8 @@ function hasAiWorkPending(state) {
   if (pendingBuildChoice) return false;
   // ストーリー第4章: 誰かがしゃべっている間(story.jsのch4PlayerSegment)はAIを動かさない。
   if (typeof storyRun !== 'undefined' && storyRun && storyRun.holdAi) return false;
-  if (state.pendingChoices.some((c) => c.kind === 'SELECT_RESOURCE_CARDS' && isAiPlayer(c.playerId))) return true;
-  if (state.pendingChoices.some((c) => c.kind === 'UNTAP_CHOICE' && isAiPlayer(c.playerId))) return true;
+  if (state.pendingChoices.some((c) => c.kind === 'SELECT_RESOURCE_CARDS' && isAiPlayer(c.playerId) && !externalWaiting(c.playerId))) return true;
+  if (state.pendingChoices.some((c) => c.kind === 'UNTAP_CHOICE' && isAiPlayer(c.playerId) && !externalWaiting(c.playerId))) return true;
   if (state.round === 0) return false; // still waiting on the human's own resource choice
   if (state.phase === 'GAME_END') return false;
   // A human who's resolved this turn's die but hasn't clicked ターン終了 still owns the turn -- see
@@ -2321,7 +2335,7 @@ function hasAiWorkPending(state) {
   // no way to say so -- it skips straight past a player with no dice left. See driveOneAiStep's matching
   // guard (2026-08-11) for why that matters: without this, the pump reports "nothing to do" and the AI's
   // TURNEND (which is what restocks the shops) silently never happens.
-  if (aiOpenTurnPlayerId !== null) return true;
+  if (aiOpenTurnPlayerId !== null) return !externalWaiting(aiOpenTurnPlayerId);
   const next = turnFlowMod.getNextTurn(state);
   // getNextTurn's raw ROUND_OVER can fire purely because every die is placed-or-passed, even while
   // whoever placed/passed the very last one hasn't actually ended their turn yet -- see
@@ -2335,7 +2349,7 @@ function hasAiWorkPending(state) {
   // mid-turn (nothing for the AI pump to do until they click ターン終了) or nobody is (also nothing to
   // do, and reporting true here would just make pumpAiDelayed re-arm forever for no reason).
   if (next.type === 'ROUND_OVER') return aiOpenTurnPlayerId !== null;
-  return (next.type === 'ONBOARDING_NEEDED' || next.type === 'TURN') && isAiPlayer(next.playerId);
+  return (next.type === 'ONBOARDING_NEEDED' || next.type === 'TURN') && isAiPlayer(next.playerId) && !externalWaiting(next.playerId);
 }
 
 /** Performs exactly one atomic AI decision -- a RESOURCE-card pick, a JOB draft, a CON face choice
@@ -2374,7 +2388,19 @@ function driveOneAiStep(state) {
  * @returns {null | {type:'RESOURCE_CHOICE', resourceChoice} | {type:'UNTAP_CHOICE', untapChoice} |
  *   {type:'ONBOARDING', playerId, player} | {type:'TURN', playerId, hasPlacedDieThisTurn}}
  */
+function aiContextPlayerId(ctx) {
+  if (!ctx) return null;
+  if (ctx.type === 'RESOURCE_CHOICE') return ctx.resourceChoice.playerId;
+  if (ctx.type === 'UNTAP_CHOICE') return ctx.untapChoice.playerId;
+  return ctx.playerId;
+}
+/** 外部AIの席が手を待っている時は、AIの仕事は無い(null)。 */
 function resolveAiTurnContext(state) {
+  const ctx = resolveAiTurnContextRaw(state);
+  if (ctx && externalWaiting(aiContextPlayerId(ctx))) return null;
+  return ctx;
+}
+function resolveAiTurnContextRaw(state) {
   // Online play (2026-08-29): only the host's own device drives any AI-role seat -- every other device
   // just receives whatever the host's AI moves produce via the room's own state sync (see
   // pushOnlineStateIfChanged/applyIncomingRoomState). Without this, every joined device would try to
@@ -2389,13 +2415,13 @@ function resolveAiTurnContext(state) {
   // human's still-open BUILD/UPGRADE choice modal.
   if (pendingBuildChoice) return null;
   if (typeof storyRun !== 'undefined' && storyRun && storyRun.holdAi) return null; // ストーリー第4章: しゃべっている間
-  const resourceChoice = state.pendingChoices.find((c) => c.kind === 'SELECT_RESOURCE_CARDS' && isAiPlayer(c.playerId));
+  const resourceChoice = state.pendingChoices.find((c) => c.kind === 'SELECT_RESOURCE_CARDS' && isAiPlayer(c.playerId) && !externalWaiting(c.playerId));
   if (resourceChoice) return { type: 'RESOURCE_CHOICE', resourceChoice };
 
   // UNTAP_CHOICE (2026-08-15, see executor.runUntapChoice's own doc): same "random, not simulate-and-
   // score" placeholder policy as the RESOURCE choice just above -- which of the player's own tapped
   // cards is most worth keeping tapped has no eval-table weight to judge it by yet.
-  const untapChoice = state.pendingChoices.find((c) => c.kind === 'UNTAP_CHOICE' && isAiPlayer(c.playerId));
+  const untapChoice = state.pendingChoices.find((c) => c.kind === 'UNTAP_CHOICE' && isAiPlayer(c.playerId) && !externalWaiting(c.playerId));
   if (untapChoice) return { type: 'UNTAP_CHOICE', untapChoice };
 
   if (state.round === 0) return null;
@@ -2464,9 +2490,46 @@ function resolveAiTurnContext(state) {
   return { type: 'TURN', playerId: next.playerId, hasPlacedDieThisTurn };
 }
 
+/** 外部AIの席の準備(ジョブ・ジョブの入れ替え・性格)。外から来た選択(pick)で1つずつ進める。 */
+function driveExternalOnboarding(state, ctx) {
+  const playerId = ctx.playerId;
+  const d = takeExternalDecision(playerId) || {};
+  const fail = (r) => { lastExternalError = (r && r.reason) || 'INVALID'; return false; };
+  if (state.pendingChoices.some((c) => c.playerId === playerId && c.kind === 'PICK_JOB_REPLACEMENT')) {
+    const r = setupMod.resolveJobReplacementChoice(state, INDEX, playerId, d.pick);
+    return r && r.success === false ? fail(r) : true;
+  }
+  if (!ctx.player.jobCardId) {
+    const r = setupMod.chooseJob(state, INDEX, playerId, d.pick);
+    return r && r.success === false ? fail(r) : true;
+  }
+  if (!ctx.player.ownedCardPhysicalIds.some((id) => id.startsWith('CON'))) {
+    const r = setupMod.chooseConFace(state, INDEX, playerId, d.pick);
+    if (r && r.success === false) return fail(r);
+    setupMod.receiveInitialResources(state, INDEX, playerId);
+    return true;
+  }
+  return false;
+}
+
 function driveOneAiStepInner(state) {
   const ctx = resolveAiTurnContext(state);
   if (!ctx) return false;
+
+  if (ctx.type === 'RESOURCE_CHOICE' && isExternalSeat(ctx.resourceChoice.playerId)) {
+    const d = takeExternalDecision(ctx.resourceChoice.playerId);
+    const r = setupMod.chooseResourceCards(state, ctx.resourceChoice.playerId, (d && d.pick) || []);
+    if (!r || r.success === false) { lastExternalError = (r && r.reason) || 'INVALID'; return false; }
+    maybeStartRound1(state);
+    return true;
+  }
+  if (ctx.type === 'UNTAP_CHOICE' && isExternalSeat(ctx.untapChoice.playerId)) {
+    const d = takeExternalDecision(ctx.untapChoice.playerId);
+    const r = executorMod.resolveUntapChoice(state, ctx.untapChoice.playerId, (d && d.untap) || []);
+    if (r && r.success === false) { lastExternalError = r.reason || 'INVALID'; return false; }
+    return true;
+  }
+  if (ctx.type === 'ONBOARDING' && isExternalSeat(ctx.playerId)) return driveExternalOnboarding(state, ctx);
 
   if (ctx.type === 'RESOURCE_CHOICE') {
     const resourcePlayerId = ctx.resourceChoice.playerId;
@@ -2627,9 +2690,19 @@ function driveOneAiStepInner(state) {
     return false;
   }
   noteActiveTurnPlayerForJobPool(state, ctx.playerId, forceNewTurn);
-  const chosen = selectAiMoveMemo(state, ctx.playerId, { hasPlacedDieThisTurn: ctx.hasPlacedDieThisTurn });
-  // タップしてから置く手(move.preTap、2026-11-26 Ver.1.1747)は、画面ではまずタップだけ打つ(次の1歩でAIが置く手を選び直す)。
-  const move = navStep(chosen);
+  let move;
+  if (isExternalSeat(ctx.playerId)) {
+    // 外部AIの手は、外で選んだ形のまま打つ(preTapも1回で)。打てない手なら止めずに理由を残して返す(RomaAPI.playが伝える)。
+    const d = takeExternalDecision(ctx.playerId);
+    move = d && d.move;
+    if (!move) { lastExternalError = 'NO_MOVE'; return false; }
+    const check = aiSimulator.apply(state, INDEX, move);
+    if (!check.result || !check.result.success) { lastExternalError = (check.result && check.result.reason) || 'ILLEGAL_MOVE'; return false; }
+  } else {
+    const chosen = selectAiMoveMemo(state, ctx.playerId, { hasPlacedDieThisTurn: ctx.hasPlacedDieThisTurn });
+    // タップしてから置く手(move.preTap、2026-11-26 Ver.1.1747)は、画面ではまずタップだけ打つ(次の1歩でAIが置く手を選び直す)。
+    move = navStep(chosen);
+  }
   if (!move) return false; // defensive -- canEndTurn should always eventually free this up
   const result = simulatorMod.applyInPlace(state, INDEX, move);
   // 2026-08-30, per user bug report (AI froze the browser tab): unlike game-runner.js's own driveTurn
@@ -2776,7 +2849,7 @@ function pumpAiDelayed() {
     if (aiVisualsBusy()) { aiPumpTimer = setTimeout(step, AI_VISUALS_WAIT_POLL_MS); return; }
     // 裏(ai-worker.js)で次の手を考えている間は待つ(画面は固まらない)。
     const ctxNow = resolveAiTurnContext(STATE);
-    if (ctxNow && ctxNow.type === 'TURN' && requestAiMoveInWorker(STATE, ctxNow.playerId, { hasPlacedDieThisTurn: ctxNow.hasPlacedDieThisTurn })) {
+    if (ctxNow && ctxNow.type === 'TURN' && !isExternalSeat(ctxNow.playerId) && requestAiMoveInWorker(STATE, ctxNow.playerId, { hasPlacedDieThisTurn: ctxNow.hasPlacedDieThisTurn })) {
       aiPumpTimer = setTimeout(step, 50);
       return;
     }
@@ -2790,6 +2863,7 @@ function pumpAiDelayed() {
   setTimeout(() => {
     if (aiPumpTimer === null) return; // fired, or canceled by a mode switch, before this tick ran
     const ctx = resolveAiTurnContext(STATE);
+    if (ctx && ctx.type === 'TURN' && isExternalSeat(ctx.playerId)) return; // 外部AIの手は外で選ぶ
     // 裏で考えられる時は、考え始めるだけ(終わったらshowAiPreHighlightIfReadyが光らせる)。
     if (ctx && ctx.type === 'TURN' && aiWorker) {
       if (!requestAiMoveInWorker(STATE, ctx.playerId, { hasPlacedDieThisTurn: ctx.hasPlacedDieThisTurn })) showAiPreHighlightIfReady();
@@ -13341,6 +13415,7 @@ function closeLiveRankingOverlay() {
 const registeredRankingPlayerIds = new Set();
 
 const ROLE_LABELS = new Map(PLAYER_ROLE_OPTIONS);
+ROLE_LABELS.set(EXTERNAL_ROLE, '外部AI'); // 名前の後ろの表示だけ(準備画面の選び方には出さない)
 
 /** ゲームが始まったら(ラウンド1以降)名前の後ろにAIのレベル(「AI LV3」など)を付ける。人間は何も付けない (2026-11-05, per user
  * 「ゲームが始まったら BOBなどの名前の後ろに AILV3の様に つけて ないのが人間 でいいのでは」→ 右の所持カードと左の資源置き場の
@@ -14023,6 +14098,7 @@ function closeAchievementRankingOverlay() {
  * never drift from what the live standings/GAME_END screen itself shows. */
 function rankingCandidatesForGameEnd(state) {
   if (state.phase !== 'GAME_END') return [];
+  if (anyExternalSeat()) return []; // 外部AIの席がある試合は、ランキング・実績に入れない(RomaAPI)
   const granted = state.qstRewardsGranted || {};
   return scoringMod.rankPlayers(state, INDEX)
     .filter((entry) => !isAiPlayer(entry.playerId))
