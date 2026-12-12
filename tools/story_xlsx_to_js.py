@@ -47,10 +47,13 @@ def main():
     # 天の声 (2026-12-12): 登場人物ではない語り手の案内。第1章の最初(最初のIDの行より前)に、立ち絵なしの別の枠で
     # 出す。D列(確認用の列)などに「スマホ版のみ」と書いてある文はスマホ・iPadのブラウザで開いた時だけ出す。
     # あなたのセリフ (2026-12-12): ダイスを置くのを待っている間に右から出る「あなた」の質問(押すと答えが出る)。
-    # 答えはその行と、続くIDの無い行の天の声の列。直前のIDの行に asks: [{label, answers}] として付ける。
+    # 答えはその行と、続くIDの無い行の天の声・ちびキャラの列。直前のIDの行に asks: [{label, answers}] として付ける。
     narrator = []
-    # 列名は「天の声」で始まればよい(2026-12-12に「天の声　ちびキャラ」に変わった)。
+    # 列名は「天の声」で始まればよい。答えは「天の声」の列(真ん中の枠)と「ちびキャラ○○」の列(指さすちびキャラ、
+    # ○○は話す人。2026-12-12は「ちびキャラアレク」)に分かれている。答えの1文ずつに {text, by} を付ける。
     narrator_col = next((c for name, c in header.items() if str(name).startswith("天の声")), None)
+    chibi_col = next((c for name, c in header.items() if str(name).startswith("ちびキャラ")), None)
+    chibi_name = next((str(name)[len("ちびキャラ"):].strip() for name in header if str(name).startswith("ちびキャラ")), "")
     you_col = header.get("あなたのセリフ")
 
     def cell_text(r, col):
@@ -63,6 +66,7 @@ def main():
         row_id = ws.cell(r, 1).value
         row_id = str(row_id).strip() if row_id else None
         voice = cell_text(r, narrator_col)
+        chibi = cell_text(r, chibi_col)
         you = cell_text(r, you_col)
         text = cell_text(r, header["セリフ"])
         if row_id:
@@ -77,8 +81,11 @@ def main():
         if you:
             last_ask = {"label": you, "answers": []}
             script.setdefault(last_id, {}).setdefault("asks", []).append(last_ask)
-        if voice and last_ask is not None:
-            last_ask["answers"].append(voice)
+        if last_ask is not None:
+            if voice:
+                last_ask["answers"].append({"text": voice, "by": "天の声"})
+            if chibi:
+                last_ask["answers"].append({"text": chibi, "by": chibi_name or "ちびキャラ"})
         if not row_id or not text:
             continue
         entry = script.setdefault(row_id, {})

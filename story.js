@@ -818,6 +818,15 @@ function storyHeavenVoice(onDone) {
   const lines = (window.STORY_NARRATOR || [])
     .filter((line) => !seen.includes(line.text) && (!line.mobileOnly || storyNarratorIsTouchBrowser()));
   if (!run || lines.length === 0) { onDone(); return; }
+  storyNarratorBox(lines.map((line) => line.text), onDone, (text) => {
+    try { localStorage.setItem(STORY_NARRATOR_SEEN_KEY, JSON.stringify([...storyNarratorSeen(), text])); } catch (e) { /* 保存できなくても続ける */ }
+  });
+}
+
+/** 天の声の枠(画面の真ん中、タップで次へ)に texts を順に出し、終わったら onDone()。onShow(text): 1文出すたびに。 */
+function storyNarratorBox(texts, onDone, onShow) {
+  const run = storyRun;
+  if (!run || texts.length === 0) { onDone(); return; }
   const overlay = el('div', 'story-narrator');
   const box = el('div', 'story-narrator__box');
   const text = el('div', 'story-narrator__text');
@@ -825,23 +834,25 @@ function storyHeavenVoice(onDone) {
   box.append(text, next);
   overlay.appendChild(box);
   run.dom.root.appendChild(overlay);
+  run.narratorOverlay = overlay;
   let i = 0;
   const show = () => {
-    const line = lines[i];
+    const line = texts[i];
     text.textContent = '';
-    for (const row of line.text.split('\n')) {
+    for (const row of line.split('\n')) {
       // 「iPhone・iPad」「Android」のような短い見出しの行は太字に。
       const heading = row.length > 0 && row.length <= 14 && !/[。、！？]/.test(row);
       text.appendChild(el('div', heading ? 'story-narrator__heading' : 'story-narrator__row', row || '\u00a0'));
     }
     box.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 350, easing: 'ease-out' });
-    try { localStorage.setItem(STORY_NARRATOR_SEEN_KEY, JSON.stringify([...storyNarratorSeen(), line.text])); } catch (e) { /* 保存できなくても続ける */ }
+    if (onShow) onShow(line);
   };
   overlay.addEventListener('click', (e) => {
     e.stopPropagation();
     i += 1;
-    if (i < lines.length) { show(); return; }
+    if (i < texts.length) { show(); return; }
     overlay.remove();
+    if (run.narratorOverlay === overlay) run.narratorOverlay = null;
     if (storyRun === run) onDone();
   });
   show();
@@ -929,12 +940,23 @@ function storyStartAsks(asks, hooks) {
           if (hooks && hooks.onEnd) hooks.onEnd();
           return;
         }
+        const line = typeof lines[i] === 'string' ? { text: lines[i], by: 'アレク' } : lines[i];
         const pointAt = ask.pointAt && ask.pointAt[i];
-        storyShowPointer(pointAt ? pointAt() : null);
-        const text = lines[i];
         const id = `${logId}#${i}`;
         i += 1;
-        storySayThen(id, step, undefined, text);
+        if (line.by === '天の声') {
+          // 天の声の列の答え: 真ん中の枠(指さしは無し)。
+          storyHidePointer();
+          storyHideDialog();
+          if (!run.log.some((e) => e.id === id)) run.log.push({ id, text: line.text, speaker: '天の声' });
+          storyNarratorBox([line.text], step);
+          return;
+        }
+        // ちびキャラの列の答え: 話す人の名前でセリフ欄に出す。指さしの絵があるのはアレクだけ。
+        const speakerKey = Object.keys(STORY_SPEAKERS).find((k) => STORY_SPEAKERS[k].name === line.by && STORY_SPEAKERS[k].img);
+        if (speakerKey) storySetSpeaker(speakerKey);
+        storyShowPointer(line.by === 'アレク' && pointAt ? pointAt() : null);
+        storySayThen(id, step, undefined, line.text);
       };
       step();
     });
@@ -947,6 +969,7 @@ function storyStartAsks(asks, hooks) {
     stopped = true;
     wrap.remove();
     storyHidePointer();
+    if (run.narratorOverlay) { run.narratorOverlay.remove(); run.narratorOverlay = null; }
     if (busy) { run.waitingNext = null; run.typeFinish = null; run.dom.nextHint.hidden = true; }
   };
 }
