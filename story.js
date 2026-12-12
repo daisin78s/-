@@ -289,6 +289,9 @@ function storyShowGoal(text) {
   const goal = storyRun.dom.goal;
   goal.hidden = !text;
   goal.textContent = text || '';
+  // 今やることの帯がエリアの名前(「農園」など)を隠さないように、出ている間はエリアの盤を帯の高さぶん下げる
+  // (2026-12-12, per user「農園にダイスを置く が 「農園」の文字を隠していて わからない」)。
+  document.body.classList.toggle('story-goal-shown', !!text);
   if (text) {
     goal.animate([{ transform: 'translateX(-110%)' }, { transform: 'translateX(0)' }],
       { duration: 380, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });

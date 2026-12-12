@@ -7324,6 +7324,9 @@ body.story-hide-dice #players .player-panel .die {
   z-index: 4;
 }
 .story-goal[hidden] { display: none; }
+@media (max-width: 760px), (max-height: 500px) {
+  body.story-mode.story-goal-shown #board-area > #board { padding-top: 38px; }
+}
 .story-close {
   position: absolute;
   bottom: 6px;
