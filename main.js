@@ -13149,6 +13149,7 @@ function fillLifeStoryContent(state, player, rankedEntries) {
 
   const body = document.getElementById('life-story-body');
   body.innerHTML = '';
+  body.dataset.finalVp = String(finalScore); // 右側のVPの数字の最後の値(animateLifeStoryLines参照)
   // 称号 (2026-10-19, per user request: "最終VPによって人生の歩みに称号を"): shown as its own line right
   // under the modal title, ahead of the round-by-round narrative.
   const title = lifeStoryTitleForFinalVp(finalScore);
@@ -13301,11 +13302,77 @@ function playGameEndBanner(done) {
   ], { duration: total, fill: 'forwards' }).onfinish = () => { layer.remove(); done(); };
 }
 
+/** 人生の右側の大きなVPの数字 (2026-12-13, per user「人生で 右側のスペースに大きく0VPと書いてあり それが VPが増える
+ * たびに 加算されていく演出が欲しい」)。0VPから始まり、「（5VP）」の付いた行が飛んでくるたびに、その分を数え上げる。
+ * 「最後に裏切られ（-12VP）」は、もらえなかったクエストのVP(クエストの行がすでに0VP)なので数えない。
+ * 行のVPの合計が最終獲得点数と違う時(行に出ないVPがある時)は、「最終順位」の行で最終獲得点数にそろえ、その後消す。 */
+function startLifeStoryVpCounter(overlay) {
+  document.querySelectorAll('.life-story-vp-counter').forEach((n) => n.remove());
+  const modal = overlay.querySelector('.card-inst-modal');
+  const body = document.getElementById('life-story-body');
+  const finalVp = Number(body && body.dataset.finalVp);
+  const counter = el('div', 'life-story-vp-counter');
+  const num = el('span', 'life-story-vp-counter__num', '0');
+  counter.append(num, el('span', 'life-story-vp-counter__unit', 'VP'));
+  overlay.appendChild(counter);
+  // モーダルの右側(文の右の空き)に、画面に対して固定で置く。
+  const place = () => {
+    if (!counter.isConnected) return;
+    const r = modal.getBoundingClientRect();
+    counter.style.right = `${Math.max(8, window.innerWidth - r.right + 24)}px`;
+  };
+  place();
+  window.addEventListener('resize', place);
+  let shown = 0;
+  let target = 0;
+  let raf = 0;
+  const tick = (from, startAt) => {
+    const t = Math.min(1, (performance.now() - startAt) / 450);
+    shown = Math.round(from + (target - from) * (1 - (1 - t) ** 3));
+    num.textContent = String(shown);
+    if (t < 1) raf = requestAnimationFrame(() => tick(from, startAt));
+  };
+  const addVp = (delta) => {
+    if (!delta || !counter.isConnected) return;
+    target += delta;
+    cancelAnimationFrame(raf);
+    const from = shown;
+    const startAt = performance.now();
+    raf = requestAnimationFrame(() => tick(from, startAt));
+    counter.animate([{ transform: 'translateY(-50%) scale(1)' }, { transform: 'translateY(-50%) scale(1.25)' }, { transform: 'translateY(-50%) scale(1)' }],
+      { duration: 420, easing: 'ease-out' });
+    const pop = el('div', `life-story-vp-counter__pop${delta < 0 ? ' life-story-vp-counter__pop--minus' : ''}`, `${delta > 0 ? '+' : ''}${delta}`);
+    counter.appendChild(pop);
+    pop.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(-6px)', offset: 0.25 }, { opacity: 0, transform: 'translateY(-34px)' }],
+      { duration: 900, easing: 'ease-out', fill: 'forwards' }).onfinish = () => pop.remove();
+  };
+  return {
+    onLine(line) {
+      if (!line.classList) return;
+      if (line.classList.contains('life-story-rank-label')) {
+        if (Number.isFinite(finalVp) && finalVp !== target) addVp(finalVp - target);
+        // 最終順位から下は右側にもほかのプレイヤーの欄が出て重なるので、数え終わったら消す(最終獲得点数は順位の下に出る)。
+        setTimeout(() => {
+          if (!counter.isConnected) return;
+          counter.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).onfinish = () => { counter.remove(); window.removeEventListener('resize', place); };
+        }, 1400);
+        return;
+      }
+      if (!line.classList.contains('life-story-line')) return;
+      const text = line.textContent || '';
+      if (/^最後に裏切られ/.test(text)) return;
+      const m = text.match(/（(-?\d+)VP）\s*$/);
+      if (m) addVp(Number(m[1]));
+    },
+  };
+}
+
 /** 人生の各行を上から順に、左からすばやく飛ばして出す。行が画面の真ん中あたりまで来たら、その速さに
  * 合わせて画面(スクロールする入れ物=オーバーレイ)を上にスクロールする。 */
 let lifeStoryAnimToken = 0; // 前に開いた時の「出終わった」タイマーが、開き直した後に効かないように
 function animateLifeStoryLines(overlay, lines) {
   lines.forEach((line) => { line.style.opacity = '0'; });
+  const vpCounter = startLifeStoryVpCounter(overlay);
   overlay.classList.remove('life-story-overlay--done');
   // 実際にスクロールしている入れ物を探す(スマホはオーバーレイ自体、PC等はモーダルや本文のことがある)。
   const findScroller = () => [overlay, overlay.querySelector('.card-inst-modal'), overlay.querySelector('.card-inst-modal__body')]
@@ -13327,6 +13394,7 @@ function animateLifeStoryLines(overlay, lines) {
         if (rect.bottom > middle) scroller.scrollTo({ top: scroller.scrollTop + (rect.bottom - middle), behavior: 'smooth' });
       }
       if (isRank) setTimeout(() => launchLifeStoryConfetti(Number(line.dataset.rank)), LIFE_STORY_LINE_IN_MS);
+      vpCounter.onLine(line);
     }, delay);
     delay += isRank ? LIFE_STORY_LINE_INTERVAL_MS + 1600 : LIFE_STORY_LINE_INTERVAL_MS;
   });

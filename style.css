@@ -3565,6 +3565,31 @@ body:has(#entry-banner:not([hidden])) .card-inst-overlay:not([hidden]) { z-index
   margin-top: 16px;
   font-weight: bold;
 }
+/* 人生の右側の大きなVP (2026-12-13) -- main.jsのstartLifeStoryVpCounter。 */
+.life-story-vp-counter {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 900;
+  color: #c9962a;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8), 0 4px 14px rgba(201, 150, 42, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+.life-story-vp-counter__num { font-size: clamp(56px, 9vw, 140px); line-height: 1; }
+.life-story-vp-counter__unit { font-size: clamp(24px, 3.4vw, 52px); }
+.life-story-vp-counter__pop {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  font-size: clamp(22px, 3vw, 44px);
+  color: #e0a320;
+}
+.life-story-vp-counter__pop--minus { color: #d33; }
 
 /* BUILD/UPGRADE candidate selection (2026-07-30, real engine wiring pass 3) -- reuses the card-inst
    overlay/modal shell, but needs to be wide enough for a row of card-sized candidates rather than a
