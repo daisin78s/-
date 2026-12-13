@@ -13836,6 +13836,36 @@ function saveAchievements(store) {
  * 表示する。呼び出し側(DOMContentLoadedの初期化)が1回呼ぶだけで、チュートリアル中/ゲーム中は入口バナー
  * 自体が隠れているので再評価の必要はない -- 次に入口バナーへ戻ってきたとき(ページ再読み込み)には改めて
  * この関数がまた呼ばれる。 */
+/** 全画面表示のやり方のバナー (2026-12-13, per user「スマホ タブレット の場合 トップ画面に このバナーを出してクリックしたら
+ * やり方出して」)。タッチの端末(スマホ・タブレット)のブラウザで開いている時だけ出す(ホーム画面のアイコンから全画面で開いて
+ * いる時とPCは出さない)。押すと、ストーリーの天の声と同じ文(ストーリー.xlsxの「スマホ版のみ」の天の声)を同じ見た目の枠で出す。 */
+function isTouchBrowserNotFullscreen() {
+  const touch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const standalone = window.navigator.standalone === true
+    || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  return touch && !standalone;
+}
+function updateFullscreenGuideBanner() {
+  const button = document.getElementById('entry-banner__fullscreen-guide');
+  if (button) button.hidden = !isTouchBrowserNotFullscreen();
+}
+function openFullscreenGuide() {
+  const line = (window.STORY_NARRATOR || []).find((l) => l.mobileOnly);
+  if (!line) return;
+  const overlay = el('div', 'story-narrator fullscreen-guide-overlay');
+  const box = el('div', 'story-narrator__box');
+  const text = el('div', 'story-narrator__text');
+  for (const row of line.text.split('\n')) {
+    const heading = row.length > 0 && row.length <= 14 && !/[。、！？]/.test(row);
+    text.appendChild(el('div', heading ? 'story-narrator__heading' : 'story-narrator__row', row || '\u00a0'));
+  }
+  box.append(text, el('div', 'story-narrator__next', 'タップでとじる'));
+  overlay.appendChild(box);
+  overlay.addEventListener('click', () => overlay.remove());
+  document.body.appendChild(overlay);
+  box.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 300, easing: 'ease-out' });
+}
+
 function updateTutorialCalloutVisibility() {
   const el = document.getElementById('entry-banner__tutorial-callout');
   if (!el) return;
@@ -22129,6 +22159,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const tutorialEntryButton = document.getElementById('entry-banner-tutorial-button');
   if (tutorialEntryButton) tutorialEntryButton.addEventListener('click', openTutorialMode);
   updateTutorialCalloutVisibility();
+  updateFullscreenGuideBanner();
+  const fullscreenGuideButton = document.getElementById('entry-banner__fullscreen-guide');
+  if (fullscreenGuideButton) fullscreenGuideButton.addEventListener('click', openFullscreenGuide);
   document.getElementById('entry-banner-local-button').addEventListener('click', dismissEntryBanner);
   // オンライン対戦はオープニングを部屋が開始してから流す (2026-10-27, per user request: "オープニング
   // アニメーションの表示のタイミングを変更してほしい 例えばオンライン対戦だとメンバー確定前にアニメーションが

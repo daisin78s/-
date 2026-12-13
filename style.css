@@ -5348,6 +5348,23 @@ body:has(#entry-banner:not([hidden])) .card-inst-overlay:not([hidden]) { z-index
    img要素をそのまま表示するだけ) -- #entry-banner__hero-wrap直下に絶対配置。ユーザー提供の参考画像
    (1536x1024基準)でチュートリアルボタンの少し上の吹き出し位置を実測: 左65px/上590px/幅355px ->
    4.2%/57.6%/23.1%。元画像比率を保つためheight:autoのみ指定(幅から自動算出)。 */
+/* 全画面表示のやり方のバナー(トップ画面の右上、スマホ・タブレットのブラウザだけ) */
+.entry-banner__fullscreen-guide {
+  position: absolute;
+  right: 2%;
+  top: 10%;
+  width: clamp(140px, 20%, 300px);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  z-index: 6;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+.entry-banner__fullscreen-guide[hidden] { display: none; }
+.entry-banner__fullscreen-guide img { display: block; width: 100%; height: auto; }
+.entry-banner__fullscreen-guide:active { transform: scale(0.97); }
+.story-narrator.fullscreen-guide-overlay { position: fixed; z-index: 100000; }
 .entry-banner__tutorial-callout {
   position: absolute;
   left: 4.2%;
