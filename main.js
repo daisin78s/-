@@ -13849,21 +13849,105 @@ function updateFullscreenGuideBanner() {
   const button = document.getElementById('entry-banner__fullscreen-guide');
   if (button) button.hidden = !isTouchBrowserNotFullscreen();
 }
-function openFullscreenGuide() {
-  const line = (window.STORY_NARRATOR || []).find((l) => l.mobileOnly);
-  if (!line) return;
+// 画像とちびキャラで1手ずつ (2026-12-13, per user「文字だけではなく 画像と ちびキャラで 説明して」→ 回答: トップのバナーと
+// ストーリーの天の声の両方・その端末の分だけ(iPhone・iPadはSafari、Androidは画像が届くまで文字とちびキャラ)・1手ずつページをめくる)。
+// hl: 画像の中で光らせる所(画像の幅・高さに対する%)。文はストーリー.xlsxの天の声(全画面のすすめ)を手順ごとに分けた物。
+const FULLSCREEN_GUIDE_STEPS = {
+  ios: [
+    { text: 'このゲームは、横向き・全画面でのプレイを推奨しています。\nSafariの共有ボタンを押してください。', img: 'assets/fsguide-ios-1.webp', hl: { left: 71, top: 1, width: 9.5, height: 18, round: true } },
+    { text: '「ホーム画面に追加」を選択してください。', img: 'assets/fsguide-ios-2.webp', hl: { left: 14.5, top: 65, width: 28, height: 18 } },
+    { text: '追加されたアイコンから起動することで、より快適にゲームをお楽しみいただけます。' },
+  ],
+  android: [
+    { text: 'このゲームは、横向き・全画面でのプレイを推奨しています。\nChromeの右上にある「︙」メニューから「アプリをインストール」または「ホーム画面に追加」を選択してください。' },
+    { text: '追加されたアイコンから起動することで、より快適にゲームをお楽しみいただけます。' },
+  ],
+};
+function fullscreenGuidePlatform() {
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return 'android';
+  return 'ios'; // iPhone・iPad(iPadはMacと名乗るのでタッチの有無で見ている -- isTouchBrowserNotFullscreen)
+}
+/** 全画面表示のやり方を1手ずつ出す。タップで次へ、最後のタップで閉じてonClose()。 */
+function openFullscreenGuide(onClose) {
+  const steps = FULLSCREEN_GUIDE_STEPS[fullscreenGuidePlatform()];
   const overlay = el('div', 'story-narrator fullscreen-guide-overlay');
-  const box = el('div', 'story-narrator__box');
-  const text = el('div', 'story-narrator__text');
-  for (const row of line.text.split('\n')) {
-    const heading = row.length > 0 && row.length <= 14 && !/[。、！？]/.test(row);
-    text.appendChild(el('div', heading ? 'story-narrator__heading' : 'story-narrator__row', row || '\u00a0'));
-  }
-  box.append(text, el('div', 'story-narrator__next', 'タップでとじる'));
+  const box = el('div', 'story-narrator__box fullscreen-guide__box');
   overlay.appendChild(box);
-  overlay.addEventListener('click', () => overlay.remove());
   document.body.appendChild(overlay);
-  box.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 300, easing: 'ease-out' });
+  let i = 0;
+  let pointer = null;
+  const show = () => {
+    const step = steps[i];
+    box.innerHTML = '';
+    box.style.marginLeft = '';
+    if (pointer) { pointer.remove(); pointer = null; }
+    const counter = el('div', 'fullscreen-guide__counter', `${i + 1} / ${steps.length}`);
+    const text = el('div', 'story-narrator__text');
+    for (const row of step.text.split('\n')) text.appendChild(el('div', 'story-narrator__row', row));
+    box.append(counter, text);
+    let target = null;
+    if (step.img) {
+      const frame = el('div', 'fullscreen-guide__frame');
+      const img = document.createElement('img');
+      img.className = 'fullscreen-guide__img';
+      img.src = step.img;
+      img.alt = '';
+      frame.appendChild(img);
+      const hl = el('div', `fullscreen-guide__hl${step.hl.round ? ' fullscreen-guide__hl--round' : ''}`);
+      Object.assign(hl.style, { left: `${step.hl.left}%`, top: `${step.hl.top}%`, width: `${step.hl.width}%`, height: `${step.hl.height}%` });
+      frame.appendChild(hl);
+      box.appendChild(frame);
+      target = hl;
+    }
+    box.appendChild(el('div', 'story-narrator__next', i + 1 < steps.length ? 'タップで次へ▷' : 'タップでとじる'));
+    box.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 280, easing: 'ease-out' });
+    // ちびアレク: 画像がある手順は光らせた所を指さす、無い手順は枠の左下から指さす。
+    const placePointer = () => {
+      pointer = document.createElement('img');
+      pointer.className = 'fullscreen-guide__pointer';
+      pointer.src = 'assets/story-alek-point.webp';
+      pointer.alt = '';
+      const h = Math.max(80, Math.min(170, window.innerHeight * 0.3));
+      const w = h * (433 / 600);
+      const fingerX = w * 0.883;
+      const fingerY = h * 0.504;
+      let left; let top; let flip = false;
+      if (target) {
+        const r = target.getBoundingClientRect();
+        left = r.left - 2 - fingerX;
+        if (left < 0) { flip = true; left = r.right + 2 - (w - fingerX); }
+        // 頭が文の上にかぶらないよう、文より下に置く(指は光らせた所の下の方を指す)。
+        top = Math.max(r.top + r.height / 2 - fingerY, text.getBoundingClientRect().bottom + 2);
+      } else {
+        // 画像が無い手順は枠の左の外から文を指さす。はみ出す時は枠を右へずらす。
+        let r = box.getBoundingClientRect();
+        if (r.left < w * 0.95) {
+          box.style.marginLeft = `${(w * 0.95 - r.left) * 2}px`;
+          r = box.getBoundingClientRect();
+        }
+        left = r.left - w * 0.95;
+        top = r.top + r.height / 2 - fingerY;
+      }
+      top = Math.max(0, Math.min(window.innerHeight - h, top));
+      left = Math.max(0, Math.min(window.innerWidth - w, left));
+      Object.assign(pointer.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
+      if (flip) pointer.style.transform = 'scaleX(-1)';
+      overlay.appendChild(pointer);
+      pointer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
+    };
+    const img = box.querySelector('.fullscreen-guide__img');
+    if (img && !img.complete) img.addEventListener('load', placePointer, { once: true });
+    else requestAnimationFrame(placePointer);
+  };
+  overlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    i += 1;
+    if (i < steps.length) { show(); return; }
+    overlay.remove();
+    if (onClose) onClose();
+  });
+  show();
 }
 
 function updateTutorialCalloutVisibility() {
@@ -22161,7 +22245,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateTutorialCalloutVisibility();
   updateFullscreenGuideBanner();
   const fullscreenGuideButton = document.getElementById('entry-banner__fullscreen-guide');
-  if (fullscreenGuideButton) fullscreenGuideButton.addEventListener('click', openFullscreenGuide);
+  if (fullscreenGuideButton) fullscreenGuideButton.addEventListener('click', () => openFullscreenGuide());
   document.getElementById('entry-banner-local-button').addEventListener('click', dismissEntryBanner);
   // オンライン対戦はオープニングを部屋が開始してから流す (2026-10-27, per user request: "オープニング
   // アニメーションの表示のタイミングを変更してほしい 例えばオンライン対戦だとメンバー確定前にアニメーションが

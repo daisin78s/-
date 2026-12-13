@@ -821,9 +821,14 @@ function storyHeavenVoice(onDone) {
   const lines = (window.STORY_NARRATOR || [])
     .filter((line) => (line.mobileOnly ? storyNarratorIsTouchBrowser() : !seen.includes(line.text)));
   if (!run || lines.length === 0) { onDone(); return; }
-  const mobileOnlyTexts = new Set(lines.filter((line) => line.mobileOnly).map((line) => line.text));
-  storyNarratorBox(lines.map((line) => line.text), onDone, (text) => {
-    if (mobileOnlyTexts.has(text)) return;
+  // 全画面のすすめは、トップ画面のバナーと同じ画像とちびキャラの説明(main.jsのopenFullscreenGuide)で出す (2026-12-13, per user)。
+  const plain = lines.filter((line) => !line.mobileOnly);
+  const guide = lines.some((line) => line.mobileOnly) && typeof openFullscreenGuide === 'function';
+  const afterPlain = () => {
+    if (!guide) { onDone(); return; }
+    openFullscreenGuide(() => { if (storyRun === run) onDone(); });
+  };
+  storyNarratorBox(plain.map((line) => line.text), afterPlain, (text) => {
     try { localStorage.setItem(STORY_NARRATOR_SEEN_KEY, JSON.stringify([...storyNarratorSeen(), text])); } catch (e) { /* 保存できなくても続ける */ }
   });
 }
