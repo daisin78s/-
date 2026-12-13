@@ -102,6 +102,28 @@ function princessLv1PreTapMoves(state, index, player, moves) {
   }
   return out;
 }
+/** 百人隊長(JOB004、🎲を得た時に自動でタップして〇2)がタップ済みの間は、このラウンドにまだ自分の手番が残っていれば軍団長
+ * (C202A/C202B、タップで🎲)を使わずに待つ (2026-12-13, per user のバグ報告「百人隊長がタップしているので軍団長は後にした方が
+ * いい」→「その直し方でいい」)。百人隊長は手番の終わりに起きるので、次の手番に使えば🎲と〇2の両方が得られる。
+ * 手番が残っている = まだ置いていないダイスが、この手番で置く分(まだ置いていなければ1個)より多い。 */
+const CENTURION_JOB_FACE = 'JOB004';
+const LEGION_FACES = new Set(['C202A', 'C202B']);
+function waitForCenturion(state, player, hasPlacedDieThisTurn) {
+  const job = player.ownedCardPhysicalIds.map((id) => state.cards[id]).find((c) => c && c.currentFaceId === CENTURION_JOB_FACE);
+  if (!job || !job.tapped) return false;
+  const left = (player.dice || []).filter((d) => d.placedMapId === null && !d.passed).length;
+  return left > (hasPlacedDieThisTurn ? 0 : 1);
+}
+function withoutEarlyLegionTaps(state, player, moves, hasPlacedDieThisTurn) {
+  if (!waitForCenturion(state, player, hasPlacedDieThisTurn)) return moves;
+  const isLegion = (id) => !!id && state.cards[id] && LEGION_FACES.has(state.cards[id].currentFaceId);
+  return moves.filter((m) => {
+    if (m.preTap && isLegion(m.preTap.physicalId)) return false;
+    if (m.type === 'BARE_TAP' && isLegion(m.physicalId) && m.buildCandidateIndex === undefined) return false;
+    return true;
+  });
+}
+
 function withoutEarlyPrincessLv1Taps(state, index, player, moves) {
   if (!hasDiceLeftThisRound(player)) return moves;
   const isPrincessLv1 = (id) => !!id && state.cards[id] && state.cards[id].currentFaceId === PRINCESS_LV1_FACE;
@@ -601,6 +623,7 @@ class MoveGenerator {
     }
     moves.push(...princessLv1PreTapMoves(state, index, player, moves));
     moves = withoutEarlyPrincessLv1Taps(state, index, player, moves);
+    moves = withoutEarlyLegionTaps(state, player, moves, !!(context && context.hasPlacedDieThisTurn));
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
   }
 
@@ -1542,7 +1565,7 @@ class MoveGenerator {
    * No-op guard: some of these can legitimately have zero effect right now (e.g. ADD(wD) at
    * player.whiteDiceCap) -- compares the whole player object before/after, same technique #bareTapMoves'
    * own IMMEDIATE-branch no-op fix uses, so this never forces a tap that would burn the card for nothing. */
-  forcedPureGainCTap(state, index, playerId) {
+  forcedPureGainCTap(state, index, playerId, context) {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) return null;
     // 農場主(LV1のADD(3K)もLV2のADD(6K)も)は、Kに上限がある時(暴食のRESOURCE_LIMIT(K,7)など)は必ずはタップしない (2026-11-24, per user
@@ -1555,6 +1578,8 @@ class MoveGenerator {
       if (!cardState || cardState.tapped || !PURE_GAIN_C_FACES.has(cardState.currentFaceId)) continue;
       // 皇女LV1は、ラウンドの最後の手番(置けるダイスがもう無い)まで必ずはタップしない(withoutEarlyPrincessLv1Taps参照)。
       if (cardState.currentFaceId === PRINCESS_LV1_FACE && hasDiceLeftThisRound(player)) continue;
+      // 軍団長は、百人隊長がタップ済みでこのラウンドにまだ手番が残っていれば待つ(withoutEarlyLegionTaps参照)。
+      if (LEGION_FACES.has(cardState.currentFaceId) && waitForCenturion(state, player, !!(context && context.hasPlacedDieThisTurn))) continue;
       // 暴食も、ラウンドの最後の手番(置けるダイスがもう無い)では使わないよりは使う(2026-11-26 Ver.1.1754, per user「暴食の時も
       // 「最後の手番は必ず使う」にしますか？」→「はい」)。
       const diceLeftThisRound = player.dice.some((d) => d.placedMapId === null && !d.passed);

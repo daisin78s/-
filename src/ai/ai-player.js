@@ -214,7 +214,7 @@ class AIPlayer {
     // 使用料はすぐ取る(暴食などで上限のある資源は除く -- move-generator.jsのforcedImmediateFeeMove参照、2026-11-23)。
     const forcedFee = this.moveGenerator.forcedImmediateFeeMove ? this.moveGenerator.forcedImmediateFeeMove(state, this.index, playerId) : null;
     if (forcedFee) return forcedFee;
-    const forcedPureGainC = this.moveGenerator.forcedPureGainCTap(state, this.index, playerId);
+    const forcedPureGainC = this.moveGenerator.forcedPureGainCTap(state, this.index, playerId, context);
     if (forcedPureGainC) return forcedPureGainC;
     const forcedFeeConversion = this.moveGenerator.forcedFeeConversionMove(state, this.index, playerId);
     if (forcedFeeConversion) return forcedFeeConversion;
@@ -393,7 +393,7 @@ class AIPlayer {
       // (2026-11-24, per user「同じ局面 軍団長も すぐに使っていいのでは」-- R4の読み切りはこれも最後に回していた。軍団長は
       // 白ダイスが増えるので、先に使えばこの手番から置けるダイスの選び方が広がる)。
       if (this.moveGenerator.forcedPureGainCTap) {
-        const gain = this.moveGenerator.forcedPureGainCTap(state, this.index, playerId);
+        const gain = this.moveGenerator.forcedPureGainCTap(state, this.index, playerId, context);
         if (gain) return gain;
       }
     }
