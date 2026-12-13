@@ -9357,7 +9357,62 @@ const TURN_END_CONVERT_NAMES = { K: '〇', A: '赤〇', B: '青〇', C: '黄〇'
  * instead of ending immediately -- "いいえ" leaves the turn as-is (matches the data's own "TURNENDを取り
  * 消す" NOTE for the warning half), "はい" applies the conversion plan (if any) THEN runs the real
  * advanceTurnIfPossible. */
+// 巫女とパンとサーカスの順番 (2026-12-13, per user「同時に起きる効果は持ち主が順番を選ぶ」+ 回答: 結果が変わる時だけ聞く /
+// 「それ以外は出てこない は 自動で 得な方を選ぶ」)。人が選んだ順番 {playerId, anyPayFirst}(advanceTurnIfPossibleで使って消す)。
+let turnEndOrderChosen = null;
+const TURN_END_ORDER_NAMES = { K: '〇', A: '赤〇', B: '青〇', C: '黄〇', Z: '人脈', VP: 'VP' };
+/** 順番を選ぶ画面。それぞれの順番でターン終了した後の資源の増減を見せる。ナビがONなら、ナビの順番を光らせる。 */
+function showTurnEndOrderPicker(state, playerId, opts, onPick) {
+  const old = document.getElementById('turn-end-order-overlay');
+  if (old) old.remove();
+  const player = state.players.find((p) => p.id === playerId);
+  const overlay = el('div', 'card-inst-overlay');
+  overlay.id = 'turn-end-order-overlay';
+  const modal = el('div', 'card-inst-modal placement-choice-modal');
+  const header = el('div', 'card-inst-modal__header');
+  header.appendChild(el('span', 'card-inst-modal__title', 'ターン終了時の効果の順番'));
+  modal.appendChild(header);
+  const body = el('div', 'card-inst-modal__body');
+  body.appendChild(el('p', 'turn-end-warning__text', '「巫女」と「パンとサーカス」のどちらを先に使うか選んでください'));
+  const diffText = (after) => Object.keys(TURN_END_ORDER_NAMES)
+    .map((r) => [r, after[r] - (player.resources[r] || 0)]).filter(([, d]) => d !== 0)
+    .map(([r, d]) => `${TURN_END_ORDER_NAMES[r]}${d > 0 ? '+' : ''}${d}`).join('　') || '変化なし';
+  const navPick = navModeEnabled && navSuggestedMove && navSuggestedMove.type === 'END_TURN' && navSuggestedMove.playerId === playerId
+    && typeof navSuggestedMove.anyPayFirst === 'boolean' ? navSuggestedMove.anyPayFirst : null;
+  const actions = el('div', 'placement-choice-actions turn-end-order-actions');
+  for (const [anyPayFirst, label, after] of [[false, '巫女が先', opts.ordinaryFirst], [true, 'パンとサーカスが先', opts.anyPayFirst]]) {
+    const btn = el('button', navPick === anyPayFirst ? 'nav-highlight' : '', '');
+    btn.type = 'button';
+    btn.appendChild(el('div', 'turn-end-order__label', label));
+    btn.appendChild(el('div', 'turn-end-order__result', diffText(after)));
+    btn.addEventListener('click', () => { overlay.remove(); onPick(anyPayFirst); });
+    actions.appendChild(btn);
+  }
+  const cancel = el('button', '', '戻る');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => { overlay.remove(); });
+  modal.appendChild(body);
+  modal.appendChild(actions);
+  const back = el('div', 'placement-choice-actions');
+  back.appendChild(cancel);
+  modal.appendChild(back);
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+}
+
 function attemptAdvanceTurn(state, playerId) {
+  if (!(turnEndOrderChosen && turnEndOrderChosen.playerId === playerId)) {
+    turnEndOrderChosen = null;
+    const orderOpts = executorMod.turnEndOrderOptions(state, INDEX, playerId);
+    if (orderOpts && executorMod.turnEndOrderAutoChoice(orderOpts) === null) {
+      showTurnEndOrderPicker(state, playerId, orderOpts, (anyPayFirst) => {
+        turnEndOrderChosen = { playerId, anyPayFirst };
+        attemptAdvanceTurn(STATE, playerId);
+        render(STATE);
+      });
+      return;
+    }
+  }
   const warnings = turnEndWarnings(state, playerId);
   const feeConversionPlan = feeConversionPlanForTurnEnd(state, playerId);
   // パンとサーカス(どの資源でも払える): 変換がある時は「2A→2K→2VP 資源を自動変換して支払います よろしいですか？」(turnEndAnyPaymentPick参照)。
@@ -9393,6 +9448,16 @@ function advanceTurnIfPossible(state, playerId) {
   if (endingPlayer && !turnActionTaken && endingPlayer.dice.some((d) => d.placedMapId === null && !d.passed)) {
     placementMessage = 'ターンを終了できません（ダイスを置くか、ラウンドパスしてください）';
     return;
+  }
+  // 巫女とパンとサーカスの順番: 人が選んだ順番、選んでいなければ得な方(どちらでも同じなら今まで通り巫女が先)。
+  {
+    const orderOpts = executorMod.turnEndOrderOptions(state, INDEX, playerId);
+    const chosen = turnEndOrderChosen && turnEndOrderChosen.playerId === playerId ? turnEndOrderChosen.anyPayFirst : null;
+    turnEndOrderChosen = null;
+    if (orderOpts && endingPlayer) {
+      const auto = executorMod.turnEndOrderAutoChoice(orderOpts);
+      endingPlayer.turnEndAnyPayFirst = chosen !== null ? chosen : (auto !== null ? auto : false);
+    }
   }
   const result = turnFlowMod.endTurn(state, INDEX, playerId);
   if (!result.success) {
@@ -22575,6 +22640,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('turn-end-warning-no').addEventListener('click', () => {
     pendingTurnEndWarning = null;
+    turnEndOrderChosen = null; // 戻ったら、次のターン終了でまた順番を聞く
     render(STATE);
   });
   document.getElementById('turn-end-warning-yes').addEventListener('click', () => {

@@ -38,12 +38,25 @@ function loadGameData(source) {
  * @param {Object} rawData
  * @returns {DataIndex}
  */
+// 遊べなくなった(game.xlsxから消した)カード (2026-12-13: 初期資源カードR006・R009を削除)。新しいゲームでは配らない
+// (配るのは raw の一覧から)が、消す前に始めた途中のゲーム・リプレイ・ランキングの記録が持っているカードを読めるように、
+// 番号からは引けるようにしておく(これが無いと「Unknown card ID」で止まる)。行は消す直前のgame.jsonのまま。
+const RETIRED_CARD_ROWS = {
+  RESOURCE: [
+    { ID: 'R006', NAME: '2VP,K,Z', DICE: '', COST: '', VP: 2, ONCE: 'ADD(K,Z)', TAP: '', PASSIVE: '', TURNEND: '', START_ORDER: 1, AUTO: '', INST: '' },
+    { ID: 'R009', NAME: '1VP,3K', DICE: '', COST: '', VP: 1, ONCE: 'ADD(3K)', TAP: '', PASSIVE: '', TURNEND: '', START_ORDER: 2, AUTO: '', INST: '' },
+  ],
+};
+
 function buildDataIndex(rawData) {
   const byId = new Map();
   for (const sheet of CARD_SHEETS) {
     for (const row of rawData[sheet] || []) {
       byId.set(row.ID, { sheet, row });
     }
+  }
+  for (const [sheet, rows] of Object.entries(RETIRED_CARD_ROWS)) {
+    for (const row of rows) if (!byId.has(row.ID)) byId.set(row.ID, { sheet, row });
   }
   return { raw: rawData, byId };
 }

@@ -1538,6 +1538,37 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
 }
 
 {
+  // 巫女とパンとサーカスの順番は持ち主が選ぶ (2026-12-13, per user「同時に起きる効果は持ち主が順番を選ぶ」)。
+  const make = (k, bc = 'B301A') => {
+    const s = freshState();
+    giveCard(s, 'JOB002', 'P1');
+    giveCard(s, bc, 'P1');
+    getPlayerRef(s, 'P1').resources.K = k;
+    return s;
+  };
+  const end = (s, anyPayFirst) => {
+    if (anyPayFirst !== undefined) getPlayerRef(s, 'P1').turnEndAnyPayFirst = anyPayFirst;
+    executor.applyTurnEnd(s, index, 'P1');
+    const p = getPlayerRef(s, 'P1');
+    return [p.resources.K, p.resources.B || 0, p.resources.VP || 0, 'turnEndAnyPayFirst' in p];
+  };
+  check('巫女+パンとサーカス 〇5, default (巫女が先): 〇2 青〇1 1VP', end(make(5)), [2, 1, 1, false]);
+  check('...巫女が先 explicitly: same', end(make(5), false), [2, 1, 1, false]);
+  check('...パンとサーカスが先: 〇5 1VP (flag consumed)', end(make(5), true), [5, 0, 1, false]);
+  const opts = executor.turnEndOrderOptions(make(5), index, 'P1');
+  check('turnEndOrderOptions 〇5: differs', [opts.ordinaryFirst.K, opts.ordinaryFirst.B, opts.anyPayFirst.K, opts.anyPayFirst.B], [2, 1, 5, 0]);
+  check('turnEndOrderOptions 〇4: same result -> null', executor.turnEndOrderOptions(make(4), index, 'P1'), null);
+  check('turnEndOrderOptions 〇6: same result -> null', executor.turnEndOrderOptions(make(6), index, 'P1'), null);
+  const s1 = make(5);
+  executor.turnEndOrderOptions(s1, index, 'P1');
+  check('turnEndOrderOptions does not change the real state', getPlayerRef(s1, 'P1').resources.K, 5);
+  const solo = freshState();
+  giveCard(solo, 'B301A', 'P1');
+  getPlayerRef(solo, 'P1').resources.K = 5;
+  check('turnEndOrderOptions without 巫女 -> null', executor.turnEndOrderOptions(solo, index, 'P1'), null);
+}
+
+{
   // 暴食(CON006B, 〇MAX7)の上限はパンとサーカスの後 (2026-11-30, per user報告「パンとサーカスがあるから暴食発動しないはず」)。
   const run = (k, z, choice) => {
     const s = freshState();

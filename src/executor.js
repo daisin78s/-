@@ -1984,6 +1984,47 @@ function worryAnyPayAutoConvertResource(state, index, playerId, resources) {
   return pay ? Object.keys(pay)[0] : null;
 }
 
+/** 巫女とパンとサーカスの順番で、ターン終了の結果(資源)が変わるか (2026-12-13、applyTurnEndのanyPayFirst参照)。
+ * 変わる時だけ { ordinaryFirst, anyPayFirst }(それぞれターン終了後の資源 {K,A,B,C,Z,VP}) を返し、変わらない・両方を
+ * 持っていない時はnull。盤面は変えない(コピーで両方を試す)。 */
+const TURN_END_ORDER_RESOURCES = ['K', 'A', 'B', 'C', 'Z', 'VP'];
+function turnEndOrderOptions(state, index, playerId) {
+  const player = getPlayer(state, playerId);
+  if (!player) return null;
+  let hasAnyPay = false;
+  let hasOrdinary = false;
+  for (const { row } of ownedCardRows(state, index, playerId)) {
+    const text = String(row.TURNEND || '').trim();
+    if (!text) continue;
+    if (/^CHANGE\(\d*ANY,/.test(text)) hasAnyPay = true;
+    else if (!/^(RESOURCE_LIMIT|RESOURCE_TOTAL_LIMIT|UNTAP|FORCE_CONVERT)\(/.test(text)) hasOrdinary = true;
+  }
+  if (!hasAnyPay || !hasOrdinary) return null;
+  const tryOrder = (anyPayFirst) => {
+    const copy = structuredClone(state);
+    const p = getPlayer(copy, playerId);
+    p.turnEndAnyPayFirst = anyPayFirst;
+    applyTurnEnd(copy, index, playerId);
+    const out = {};
+    for (const r of TURN_END_ORDER_RESOURCES) out[r] = p.resources[r] || 0;
+    return out;
+  };
+  const ordinaryFirst = tryOrder(false);
+  const anyPayFirst = tryOrder(true);
+  if (TURN_END_ORDER_RESOURCES.every((r) => ordinaryFirst[r] === anyPayFirst[r])) return null;
+  return { ordinaryFirst, anyPayFirst };
+}
+
+/** turnEndOrderOptionsの2つのうち、片方がどの資源も同じか多い(=どちらでも損をしない)ならその順番(true=パンとサーカスが先)、
+ * どちらも一長一短ならnull (2026-12-13, per user「それ以外は出てこない は 自動で 得な方を選ぶ」-- 人に聞くのはnullの時だけ)。 */
+function turnEndOrderAutoChoice(opts) {
+  if (!opts) return null;
+  const geq = (x, y) => TURN_END_ORDER_RESOURCES.every((r) => x[r] >= y[r]);
+  if (geq(opts.anyPayFirst, opts.ordinaryFirst)) return true;
+  if (geq(opts.ordinaryFirst, opts.anyPayFirst)) return false;
+  return null;
+}
+
 function applyTurnEnd(state, index, playerId) {
   const player = getPlayer(state, playerId);
   // 自分の手番を終えた数 (2026-11-30, AIの「見込み」を取ってからの手番の数で減らすため。evaluator.jsの#potentialDecay)。
@@ -2037,6 +2078,13 @@ function applyTurnEnd(state, index, playerId) {
   // 暴食などの上限(RESOURCE_LIMIT)はパンとサーカスの後 (2026-11-30, per user報告「パンとサーカスがあるから暴食発動しないはず」
   // →順番を「使用料→ほかのターン終了時の効果→心配の判定→パンとサーカス→暴食の上限」に変えてOK)。
   const deferredLimitCmds = [];
+  // 巫女などのふつうのターン終了時の効果(ordinaryRuns)は、下でパンとサーカスとの順番を決めてから動かす。
+  const ordinaryRuns = [];
+  // 巫女とパンとサーカスの順番は持ち主が選ぶ (2026-12-13, per user「同時に起きる効果は持ち主が順番を選ぶ」+ 回答: 巫女と
+  // パンとサーカスだけ・結果が変わる時だけ聞く・AIは得な方)。player.turnEndAnyPayFirst(画面かAIがターン終了の直前に置く、
+  // 1回使ったら消す)がtrueならパンとサーカスが先。無ければ今まで通り巫女が先。心配は今まで通りパンとサーカスの前の〇で判定。
+  const anyPayFirst = !!player.turnEndAnyPayFirst;
+  delete player.turnEndAnyPayFirst;
   for (const { row } of ownedCardRows(state, index, playerId)) {
     if (!row.TURNEND) continue;
     if (/^CHANGE\(\d*ANY,/.test(String(row.TURNEND).trim())) { deferredAnyPayRows.push(row); continue; }
@@ -2060,17 +2108,24 @@ function applyTurnEnd(state, index, playerId) {
         // Ordinary effects in TURNEND (2026-11-07, per user: 巫女/パンとサーカス moved from TAP to
         // "ターン終了時") -- run like a TAP effect, after the usage fee above and before 心配's K check
         // (turn-flow.applyWorryPenalty). An unaffordable CHANGE just does nothing (fails before mutating).
-        const physicalId = splitCardId(row.ID).physicalId;
-        const result = runCommand(state, index, { playerId, sourcePhysicalId: physicalId }, cmd);
-        if (result.success && !result.skipped && result.timesExecuted !== 0) {
-          notifyActivation(state, playerId, physicalId, row.ID, 'PASSIVE');
-        }
+        ordinaryRuns.push({ row, cmd });
       }
     }
   }
+  const runOrdinary = () => {
+    for (const { row, cmd } of ordinaryRuns) {
+      const physicalId = splitCardId(row.ID).physicalId;
+      const result = runCommand(state, index, { playerId, sourcePhysicalId: physicalId }, cmd);
+      if (result.success && !result.skipped && result.timesExecuted !== 0) {
+        notifyActivation(state, playerId, physicalId, row.ID, 'PASSIVE');
+      }
+    }
+  };
+  if (!anyPayFirst) runOrdinary();
   // 色欲(CON001B)のラウンド最終ターン変換 (2026-09-26) -- see colorConvertLastTurnAmount's own doc for why
   // this is bespoke rather than a DSL FORCE_CONVERT command (which this loop would otherwise have already
   // handled above).
+  let kBeforeAnyPay = 0;
   const colorConvertAmount = colorConvertLastTurnAmount(state, playerId);
   if (colorConvertAmount > 0) {
     player.resources.Z -= colorConvertAmount;
@@ -2083,7 +2138,7 @@ function applyTurnEnd(state, index, playerId) {
     player.resources[worryConvert] -= 1;
     player.resources.K = (player.resources.K || 0) + 1;
   }
-  const kBeforeAnyPay = player.resources.K || 0;
+  kBeforeAnyPay = player.resources.K || 0;
   for (const row of deferredAnyPayRows) {
     const physicalId = splitCardId(row.ID).physicalId;
     // AIDATAの集計用だけ (2026-12-02, per user「パンとサーカスの使用回数も パンとサーカスを使って獲得したVPの合計に」):
@@ -2103,6 +2158,7 @@ function applyTurnEnd(state, index, playerId) {
       if (Array.isArray(player.lifeStoryLog)) player.lifeStoryLog.push({ round: state.round, type: 'VPGAIN', faceId: row.ID, vp: vpFromAnyPay });
     }
   }
+  if (anyPayFirst) runOrdinary();
   for (const cmd of deferredLimitCmds) {
     // Decrease by exactly 1, not clamp straight down to the limit (2026-09-14, per user request:
     // "暴食の7Kを超えたKターン終了時に1Kだけ減らすように変更お願い" -- this actually FIXES a
@@ -2449,6 +2505,8 @@ module.exports = {
   activeResourceLimits,
   canEndTurn,
   applyTurnEnd,
+  turnEndOrderOptions,
+  turnEndOrderAutoChoice,
   emit,
   emitAndResolve,
   withGrantBatch,

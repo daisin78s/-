@@ -9165,3 +9165,9 @@ body.story-pc #round-pass-button { visibility: hidden !important; pointer-events
   font-weight: 700;
   font-size: 0.9em;
 }
+
+/* 巫女とパンとサーカスの順番を選ぶ画面 (2026-12-13) -- main.jsのshowTurnEndOrderPicker。 */
+.turn-end-order-actions { flex-wrap: wrap; }
+.turn-end-order-actions > button { flex: 1 1 0; min-width: 140px; padding: 10px 12px; }
+.turn-end-order__label { font-weight: bold; font-size: 15px; }
+.turn-end-order__result { margin-top: 4px; font-size: 13px; }

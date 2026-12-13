@@ -261,6 +261,11 @@ function applyInPlace(state, index, move) {
       return { success: true, declined: true };
     }
     case 'END_TURN': {
+      // 巫女とパンとサーカスの順番 (2026-12-13、executor.applyTurnEndのanyPayFirst参照)。
+      if (typeof move.anyPayFirst === 'boolean') {
+        const p = state.players.find((x) => x.id === move.playerId);
+        if (p) p.turnEndAnyPayFirst = move.anyPayFirst;
+      }
       const result = turnFlow.endTurn(state, index, move.playerId);
       if (!result.success) return result; // RESOURCE_TOTAL_LIMIT block -- caller's problem to resolve first
       if (turnFlow.isRoundOver(state)) {

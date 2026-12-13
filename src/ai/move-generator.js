@@ -561,7 +561,15 @@ class MoveGenerator {
     moves = this.#withoutDieUpgradesResearchCanDo(state, index, playerId, moves);
     moves.push(...this.#tapReactionMoves(state, playerId));
     if (context.hasPlacedDieThisTurn && executor.canEndTurn(state, index, playerId).ok) {
-      moves.push({ type: 'END_TURN', playerId });
+      // 巫女とパンとサーカスの順番 (2026-12-13、executor.turnEndOrderOptions参照): 結果が変わる時は、損の無い方が
+      // あればその順番、一長一短なら両方の順番を候補にして評価値で選ぶ(AIは得な方を選ぶ)。
+      const orderOpts = executor.turnEndOrderOptions(state, index, playerId);
+      if (!orderOpts) moves.push({ type: 'END_TURN', playerId });
+      else {
+        const auto = executor.turnEndOrderAutoChoice(orderOpts);
+        if (auto !== null) moves.push({ type: 'END_TURN', playerId, anyPayFirst: auto });
+        else moves.push({ type: 'END_TURN', playerId, anyPayFirst: false }, { type: 'END_TURN', playerId, anyPayFirst: true });
+      }
     }
     if (this.policy.deferConversionTaps && context.hasPlacedDieThisTurn && !context.noDeferConversion) {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
