@@ -816,10 +816,14 @@ function storyNarratorIsTouchBrowser() {
 function storyHeavenVoice(onDone) {
   const run = storyRun;
   const seen = storyNarratorSeen();
+  // 「スマホ版のみ」の文(横向き・全画面のすすめ)は、全画面にしていない間は何回でも出す(出したことを覚えない)
+  // (2026-12-13, per user「全画面にしてない場合 何回でも出るように」)。ほかの文は初回のみ。
   const lines = (window.STORY_NARRATOR || [])
-    .filter((line) => !seen.includes(line.text) && (!line.mobileOnly || storyNarratorIsTouchBrowser()));
+    .filter((line) => (line.mobileOnly ? storyNarratorIsTouchBrowser() : !seen.includes(line.text)));
   if (!run || lines.length === 0) { onDone(); return; }
+  const mobileOnlyTexts = new Set(lines.filter((line) => line.mobileOnly).map((line) => line.text));
   storyNarratorBox(lines.map((line) => line.text), onDone, (text) => {
+    if (mobileOnlyTexts.has(text)) return;
     try { localStorage.setItem(STORY_NARRATOR_SEEN_KEY, JSON.stringify([...storyNarratorSeen(), text])); } catch (e) { /* 保存できなくても続ける */ }
   });
 }
