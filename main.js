@@ -911,8 +911,13 @@ if (tutorialModeActive) {
 
 // sessionResumeChoicePending's real value (see its own declaration further up for why this is split out
 // here instead of computed in place -- debugSetupPlanAtLoad didn't exist yet up there).
+// ストーリーの章の終わりから次の章へ進んだ読み直し(story.jsのSTORY_AUTO_START_KEY、story.jsは後で読むのでここでは
+// 見るだけ)でも出さない (2026-12-13, バグ報告「ストーリー中にゲームに戻るボタンで変な挙動」-- 第2章の上に「進行中の
+// ゲームがあります。」が出て、「ゲームに戻る」を押すとストーリーの下で前のローカル対戦が戻っていた)。
+const storyAutoStartPending = (() => { try { return !!sessionStorage.getItem('diceWpStoryAutoStart'); } catch (e) { return false; } })();
 sessionResumeChoicePending = !!(pendingGameSession || pendingOnlineSession)
-  && !weeklyChallengeActive && !tutorialModeActive && !debugSetupPlanAtLoad && !localBattlePending && !storySelectPending;
+  && !weeklyChallengeActive && !tutorialModeActive && !debugSetupPlanAtLoad && !localBattlePending && !storySelectPending
+  && !storyAutoStartPending;
 
 // True once this game has used デバッグモード or テストゲーム開始 at any point (2026-09-07, per user
 // spec, for the ranking's 3-way split -- see renderRankingList's own doc): "スタンダード" ranking
