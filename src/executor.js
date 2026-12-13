@@ -2023,8 +2023,11 @@ function applyTurnEnd(state, index, playerId) {
       if (Array.isArray(player.lifeStoryLog)) player.lifeStoryLog.push({ round: state.round, type: 'VPGAIN', faceId: 'FEE', vp: -shortfall });
     }
     const map = state.maps[player.pendingFee.mapId];
-    map.accumulatedFee += amount;
-    map.accumulatedFeeResource = resource; // 回収するとその資源のまま受け取る (per user回答)
+    // 異端者の使用料は捨てる (2026-12-13、board.chargeHereticFee参照) -- エリアには置かない。
+    if (!player.pendingFee.discard) {
+      map.accumulatedFee += amount;
+      map.accumulatedFeeResource = resource; // 回収するとその資源のまま受け取る (per user回答)
+    }
     player.pendingFee = null;
   }
   // パンとサーカス(TURNENDがCHANGE(nANY,...))は、ほかのターン終了時の効果の後・心配の判定の後に払う

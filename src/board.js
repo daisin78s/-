@@ -1896,7 +1896,9 @@ function chargeHereticFee(state, context, mapId, hereticRow) {
   const fee = parseFee(hereticRow.fee);
   if (!fee) return;
   const player = state.players.find((p) => p.id === context.playerId);
-  player.pendingFee = { mapId, ...fee };
+  // 2026-12-13, per user data edit (異端者のINST「使用料はそのエリアに置く」→「使用料は捨てられる」): 払うのは同じだが、
+  // エリアには置かずに捨てる(discard、executor.applyTurnEnd参照)。後で支配者が回収することはできない。
+  player.pendingFee = { mapId, ...fee, discard: true };
   state.maps[mapId].hereticBankerId = context.playerId;
 }
 

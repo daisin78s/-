@@ -2428,22 +2428,14 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
   check('異端者: placement on an unowned, still-base-tier AREA succeeds', result.success, true);
   check('...grants AREA001B\'s own ADD(6K) (the borrowed LV1 action), not AREA001A\'s own ADD(3K)', p1.resources.K - beforeK, 6);
-  check('...self-charges AREA001B\'s own fee (2K) via pendingFee, not an immediate deduction', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+  check('...self-charges AREA001B\'s own fee (2K) via pendingFee, not an immediate deduction', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
   check('...map.accumulatedFee is untouched until TURNEND actually pays it', state.maps['MAP001'].accumulatedFee, 0);
 
   executor.applyTurnEnd(state, index, 'P1');
   check('TURNEND: pendingFee is paid from K (6-2=4) and cleared', p1.resources.K, 4);
-  check('...and credited into map.accumulatedFee -- banked for whoever becomes the real owner later', state.maps['MAP001'].accumulatedFee, 2);
+  // 2026-12-13: 異端者の使用料は捨てる(エリアに置かない)。
+  check('...but discarded, NOT credited into map.accumulatedFee', state.maps['MAP001'].accumulatedFee, 0);
   check('...pendingFee itself is cleared', p1.pendingFee, null);
-
-  // Hand-off: a real owner now appears (simulating a genuine tier upgrade's own feeOwnerId grant) --
-  // confirmed this requires no extra code at all, since runSetCurrentArea never touches accumulatedFee.
-  state.maps['MAP001'].feeOwnerId = 'P2';
-  state.maps['MAP001'].currentAreaId = 'AREA001B';
-  const p2 = player(state, 'P2');
-  const collectResult = executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP001');
-  check('...the new owner collects 異端者\'s banked 2K via the ordinary collectUsageFee button', collectResult, { success: true, amount: 2, resource: 'K' });
-  check('...P2 actually receives the 2K', p2.resources.K || 0, 2);
 }
 {
   // Control: a player without 異端者 gets only the base tier's own ADD(3K), no override, no fee.
@@ -2491,7 +2483,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
   check('異端者: a COLOR die showing 1 now gets the LV1 override (6K)', p1.resources.K - beforeK, 6);
-  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
   // ☆ダイス (2026-12-02, per user「☆ダイスOK」): placeWildcardDie でも、目に関係なくLV1の効果+使用料。
@@ -2504,7 +2496,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const result = board.placeWildcardDie(state, index, { playerId: 'P1' }, d1.id, 'MAP001');
   check('異端者: a ☆ die placement succeeds', result.success, true);
   check('...gets the LV1 override (6K) even though the die showed 1', p1.resources.K - beforeK, 6);
-  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
   // 2026-12-09 (per user「色ダイスの☆だけ発動」): 白ダイスの☆では発動しない。
@@ -2533,7 +2525,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [d1.id, d2.id], 'MAP009');
   check('異端者: group placement (2 dice) at 元老院 succeeds (needed an affordable BUILD candidate)', result.success, true);
   check('...grants AREA009B\'s own ADD(2K) exactly ONCE, not once per die (would be 4K)', p1.resources.K - beforeK, 2);
-  check('...self-charges AREA009B\'s own fee (1K) exactly ONCE, not once per die', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1 });
+  check('...self-charges AREA009B\'s own fee (1K) exactly ONCE, not once per die', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1, discard: true });
 }
 {
   // Group placement, all WHITE dice (6,6): 2026-12-09 から白ダイスだけのグループでは発動しない(元老院LV0は〇なし)。
@@ -2552,46 +2544,22 @@ function withPatchedTap(physicalFaceId, tap, fn) {
 }
 
 // ---------------------------------------------------------------------------
-// 異端者's own self-charged fee is discarded if 異端者 THEMSELVES later become the real owner (2026-10-12,
-// per user data edit -- INST文言変更: "あなたがその支配者になったときその使用料は捨てられ あなた以外の
-// プレイヤーが支配者になったときそれは回収できる"). map.hereticBankerId tracks who self-charged;
-// executor.runSetCurrentArea discards accumulatedFee only when the new owner matches that player.
+// 異端者の使用料は捨てられる (2026-12-13, per user data edit: INST「使用料はそのエリアに置く」→「使用料は捨てられる」)
+// -- 払うが、エリアには置かない。後で誰が支配者になっても回収するものは無い。
 // ---------------------------------------------------------------------------
 {
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
-  const d1 = giveDie(state, 'P1', 3); // AREA001A SLOT3=3 -- see 異端者's die-value>=3 gate, above
-  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
-  check('異端者 self-charges and banks hereticBankerId=P1', state.maps['MAP001'].hereticBankerId, 'P1');
-  executor.applyTurnEnd(state, index, 'P1');
-  check('...fee actually banked into accumulatedFee (2K)', state.maps['MAP001'].accumulatedFee, 2);
-
-  // P1 (the SAME 異端者 who banked it) now becomes the real owner -- 2026-12-02 INST変更「誰でも回収できます」:
-  // 捨てずに残る(異端者本人も回収できる)。
-  executor.runCommand(state, index, { playerId: 'P1' }, { type: 'SET_CURRENT_AREA', mapId: 'MAP001', value: 'AREA001B' });
-  check('異端者 becoming the real owner of their own self-charged map keeps the banked fee (誰でも回収できる)', state.maps['MAP001'].accumulatedFee, 2);
-  check('...hereticBankerId is cleared', state.maps['MAP001'].hereticBankerId, null);
-  check('...P1 is still recorded as the real owner as normal', state.maps['MAP001'].feeOwnerId, 'P1');
-}
-{
-  // Control: a DIFFERENT player becoming the owner still collects it normally (unchanged behavior).
-  const state = freshStateWithShops();
-  const p1 = player(state, 'P1');
-  p1.jobCardId = 'JOB012';
-  const d1 = giveDie(state, 'P1', 3); // AREA001A SLOT3=3 -- see 異端者's die-value>=3 gate, above
+  p1.resources.K = 0;
+  const d1 = giveDie(state, 'P1', 3); // AREA001A SLOT3=3
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
   executor.applyTurnEnd(state, index, 'P1');
-  check('Banked before ownership change (2K)', state.maps['MAP001'].accumulatedFee, 2);
-
-  // P2 (a DIFFERENT player) becomes the real owner -- the banked fee stays collectible.
+  check('異端者: fee paid (6K granted - 2K fee = 4K)', p1.resources.K, 4);
+  check('...and discarded -- nothing banked in the area', state.maps['MAP001'].accumulatedFee, 0);
   executor.runCommand(state, index, { playerId: 'P2' }, { type: 'SET_CURRENT_AREA', mapId: 'MAP001', value: 'AREA001B' });
-  check('A different new owner (P2) does NOT discard 異端者\'s banked fee', state.maps['MAP001'].accumulatedFee, 2);
-  check('...hereticBankerId is still cleared regardless (old tracking resolved either way)', state.maps['MAP001'].hereticBankerId, null);
-  const p2 = player(state, 'P2');
   const collectResult = executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP001');
-  check('...P2 can collect it normally via collectUsageFee', collectResult, { success: true, amount: 2, resource: 'K' });
-  check('...P2 actually receives the 2K', p2.resources.K || 0, 2);
+  check('...a later owner has nothing to collect', collectResult.success, false);
 }
 
 // ---------------------------------------------------------------------------

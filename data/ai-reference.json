@@ -1,8 +1,8 @@
 {
- "gameDataVersion": "0dd8613db9bbdb74",
- "generatedAt": "2026-12-12T11:58:08.053Z",
+ "gameDataVersion": "6d5958520b58b446",
+ "generatedAt": "2026-12-13T14:21:37.828Z",
  "commandSpecFile": "dsl-command-spec.json",
- "cardCount": 149,
+ "cardCount": 147,
  "cards": {
   "M001": {
    "sheet": "M",
@@ -799,7 +799,7 @@
   "JOB012": {
    "sheet": "JOB",
    "name": "異端者",
-   "inst": "支配者のいないエリアに色ダイスを置いたとき\nそのエリアがレベル１であるように効果を得て、使用料はそのエリアに置く\n\nQ.エリアに置かれた使用料は回収できますか？\nA.そのエリアを支配したプレイヤーは誰でも使用料を回収できます\nQ.「怠惰」を持っているとき「訓練場」にダイスを置けますか？\nA.はい、訓練場LV1であるように使えるため、置くとこができます"
+   "inst": "支配者のいないエリアに色ダイスを置いたとき\nそのエリアがレベル１であるように効果を得て、使用料は捨てられる\n\nQ.「怠惰」を持っているとき「訓練場」にダイスを置けますか？\nA.はい、訓練場LV1であるように使えるため、置くとこができます"
   },
   "R001": {
    "sheet": "RESOURCE",
@@ -828,12 +828,6 @@
    "VP": 2,
    "ONCE": "ADD(K,Z)"
   },
-  "R006": {
-   "sheet": "RESOURCE",
-   "name": "2VP,K,Z",
-   "VP": 2,
-   "ONCE": "ADD(K,Z)"
-  },
   "R007": {
    "sheet": "RESOURCE",
    "name": "1VP,3K",
@@ -841,12 +835,6 @@
    "ONCE": "ADD(3K)"
   },
   "R008": {
-   "sheet": "RESOURCE",
-   "name": "1VP,3K",
-   "VP": 1,
-   "ONCE": "ADD(3K)"
-  },
-  "R009": {
    "sheet": "RESOURCE",
    "name": "1VP,3K",
    "VP": 1,
