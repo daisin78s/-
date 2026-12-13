@@ -13305,7 +13305,7 @@ function playGameEndBanner(done) {
 /** 人生の右側の大きなVPの数字 (2026-12-13, per user「人生で 右側のスペースに大きく0VPと書いてあり それが VPが増える
  * たびに 加算されていく演出が欲しい」)。0VPから始まり、「（5VP）」の付いた行が飛んでくるたびに、その分を数え上げる。
  * 「最後に裏切られ（-12VP）」は、もらえなかったクエストのVP(クエストの行がすでに0VP)なので数えない。
- * 行のVPの合計が最終獲得点数と違う時(行に出ないVPがある時)は、「最終順位」の行で最終獲得点数にそろえ、その後消す。 */
+ * 行のVPの合計が最終獲得点数と違う時(行に出ないVPがある時)は、「最終順位」の行で最終獲得点数にそろえる。消さずに最後まで出しておく(2026-12-13, per user「消さなくていい」)。 */
 function startLifeStoryVpCounter(overlay) {
   document.querySelectorAll('.life-story-vp-counter').forEach((n) => n.remove());
   const modal = overlay.querySelector('.card-inst-modal');
@@ -13351,11 +13351,6 @@ function startLifeStoryVpCounter(overlay) {
       if (!line.classList) return;
       if (line.classList.contains('life-story-rank-label')) {
         if (Number.isFinite(finalVp) && finalVp !== target) addVp(finalVp - target);
-        // 最終順位から下は右側にもほかのプレイヤーの欄が出て重なるので、数え終わったら消す(最終獲得点数は順位の下に出る)。
-        setTimeout(() => {
-          if (!counter.isConnected) return;
-          counter.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).onfinish = () => { counter.remove(); window.removeEventListener('resize', place); };
-        }, 1400);
         return;
       }
       if (!line.classList.contains('life-story-line')) return;

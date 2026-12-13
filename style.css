@@ -3576,8 +3576,8 @@ body:has(#entry-banner:not([hidden])) .card-inst-overlay:not([hidden]) { z-index
   align-items: baseline;
   gap: 4px;
   font-weight: 900;
-  color: #c9962a;
-  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8), 0 4px 14px rgba(201, 150, 42, 0.35);
+  color: #111;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8);
   font-variant-numeric: tabular-nums;
 }
 .life-story-vp-counter__num { font-size: clamp(56px, 9vw, 140px); line-height: 1; }
