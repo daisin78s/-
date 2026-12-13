@@ -14771,7 +14771,7 @@ const ONLINE_PUBLIC_MATCH_LABEL = 'ランダムマッチ';
 let onlinePublicRooms = null; // null=読み込み中
 let onlinePublicRefreshTimer = null;
 let onlinePublicBusy = false;
-let onlinePublicDraft = { spectatorsAllowed: true, timeControl: null };
+let onlinePublicDraft = { spectatorsAllowed: true, timeControl: null, navAllowed: true };
 
 function openPublicMatchList() {
   onlineLobbyView = 'public';
@@ -14862,11 +14862,11 @@ function leaveOnlineLobbyRoom(writeToRoom) {
 }
 
 function onlineRoomSettingsText(settings) {
-  return `持ち時間: ${onlineTimeControlText(settings.timeControl || null)} ・ 観戦: ${settings.spectatorsAllowed ? 'OK' : 'NG'}`;
+  return `持ち時間: ${onlineTimeControlText(settings.timeControl || null)} ・ 観戦: ${settings.spectatorsAllowed ? 'OK' : 'NG'} ・ ナビ: ${settings.navAllowed === false ? '使えない' : '使える'}`;
 }
 
 /** 観戦OK/NGと持ち時間を選ぶボタンの行(待ち合い画面のホスト用と、ランダムマッチの部屋を作る前の設定用)。
- * onChange({spectatorsAllowed} または {timeControl})。 */
+ * onChange({spectatorsAllowed} または {timeControl} または {navAllowed})。 */
 function appendOnlineRoomSettingRows(body, settings, onChange) {
   const addRow = (label, options, current, onPick, extraClass) => {
     const row = el('div', `online-spectate-setting${extraClass ? ` ${extraClass}` : ''}`);
@@ -14881,6 +14881,8 @@ function appendOnlineRoomSettingRows(body, settings, onChange) {
     body.appendChild(row);
   };
   addRow('観戦:', [['OK', true], ['NG', false]], !!settings.spectatorsAllowed, (value) => onChange({ spectatorsAllowed: value }));
+  // ナビ機能を使えるか (2026-12-13, per user -- OnlineSync.setNavAllowed参照)。
+  addRow('ナビ:', [['使える', true], ['使えない', false]], settings.navAllowed !== false, (value) => onChange({ navAllowed: value }));
   // 持ち時間は3つのモードから (2026-10-29, per user request: "すべて一番短いクイックと すべて真ん中 すべて一番長いの
   // 3モードにしようかと思う" + 回答: 名前はクイック/スタンダード/ロング、時間制限なしも残す、タイムスタートは「ゲーム
   // 開始から」に固定、合言葉の部屋もランダムマッチも同じ)。
@@ -15384,6 +15386,8 @@ function subscribeToOnlineRoom(code) {
   onlinePushEpoch++;
   onlineRoomUnsubscribe = OnlineSync.subscribeToRoom(code, (roomData) => {
     onlineLobbyRoomData = roomData;
+    // ナビを使えない部屋: 対局中でもすぐナビを切る(ボタンはrenderNavToggleButtonが隠す)。
+    if (roomData && roomData.navAllowed === false && navModeEnabled) { navModeEnabled = false; navSuggestionPlayerId = null; }
     if (!roomData) return; // room doc briefly not-yet-visible right after create/join; next snapshot has it
     if (roomData.phase === 'playing') {
       const justStarted = !onlineGameStarted;
@@ -16110,15 +16114,17 @@ function renderOnlineLobbyOverlay() {
     if (typeof avatarAppendLobbyRow === 'function') avatarAppendLobbyRow(body, onlineLobbyRoomData);
     // 観戦OK/NG (2026-10-27, per user回答「部屋の設定で決める」)と持ち時間 (2026-10-29) -- 部屋の作成者だけが切り替え
     // られ、入る人は開始前にここで見られる。ランダムマッチの部屋は、作る前に決めた設定のまま(変えられない)。
-    const roomSettings = { spectatorsAllowed: !!onlineLobbyRoomData.spectatorsAllowed, timeControl: onlineLobbyRoomData.timeControl || null };
+    const roomSettings = { spectatorsAllowed: !!onlineLobbyRoomData.spectatorsAllowed, timeControl: onlineLobbyRoomData.timeControl || null, navAllowed: onlineLobbyRoomData.navAllowed !== false };
     if (isOnlineHost && !onlineSpectator && !onlineLobbyRoomData.isPublic) {
       appendOnlineRoomSettingRows(body, roomSettings, (patch) => {
         if ('spectatorsAllowed' in patch) OnlineSync.setSpectatorsAllowed(onlineRoomCode, patch.spectatorsAllowed);
         if ('timeControl' in patch) OnlineSync.setTimeControl(onlineRoomCode, patch.timeControl);
+        if ('navAllowed' in patch) OnlineSync.setNavAllowed(onlineRoomCode, patch.navAllowed);
       });
     } else {
       body.appendChild(el('div', 'ranking-row__opponents', `観戦: ${roomSettings.spectatorsAllowed ? 'OK' : 'NG'}`));
       body.appendChild(el('div', 'ranking-row__opponents', `持ち時間: ${onlineTimeControlText(roomSettings.timeControl)}`));
+      body.appendChild(el('div', 'ranking-row__opponents', `ナビ: ${roomSettings.navAllowed ? '使える' : '使えない'}`));
     }
     if (onlineLobbyRoomData.phase === 'closed') {
       body.appendChild(el('div', 'ranking-empty', '部屋を作った人が部屋を閉じました'));
@@ -20404,10 +20410,19 @@ function countPlaceableMapsForPlayer(state, playerId) {
   return count;
 }
 
+/** 今いるオンラインの部屋が「ナビ: 使えない」か (2026-12-13)。 */
+function onlineNavDisallowed() {
+  return !!(onlineRoomCode && onlineLobbyRoomData && onlineLobbyRoomData.navAllowed === false);
+}
+
 /** ナビ機能のトグルボタン表示更新 (2026-10-18) -- オンの間、テキストと押下状態(見た目のON/OFF)を切り替える。
  * 計算自体(updateNavSuggestionIfNeeded)とは別 -- こちらは純粋にボタンの見た目だけ。 */
 function renderNavToggleButton() {
   const btn = document.getElementById('nav-toggle-button');
+  // ナビを使えない設定のオンラインの部屋では、ボタンを隠してナビを切る (2026-12-13, OnlineSync.setNavAllowed参照)。
+  const disallowed = onlineNavDisallowed();
+  btn.style.display = disallowed ? 'none' : '';
+  if (disallowed && navModeEnabled) { navModeEnabled = false; navSuggestionPlayerId = null; }
   btn.textContent = navModeEnabled ? '🧭 ナビ: ON' : '🧭 ナビ: OFF';
   btn.classList.toggle('nav-toggle-button--on', navModeEnabled);
 }
@@ -22348,6 +22363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('progress-overlay').hidden = true;
   });
   document.getElementById('nav-toggle-button').addEventListener('click', () => {
+    if (onlineNavDisallowed()) return;
     navModeEnabled = !navModeEnabled;
     navSuggestionPlayerId = null; // force a fresh computation (or a fresh clear) on the next render
     render(STATE);

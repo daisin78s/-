@@ -333,7 +333,7 @@ function listPublicRooms(appVersion) {
       if (now - hostMs > 60000) return; // 部屋を作った人がもういない
       // バージョンが違う部屋も「入れない部屋」として返す(一覧に出して理由を見せる)。
       var otherVersion = (data.appVersion || null) !== (appVersion || null) ? (data.appVersion || '?') : null;
-      result.push({ code: room.code, occupied: occupied, createdAt: data.createdAt || 0, timeControl: data.timeControl || null, spectatorsAllowed: !!data.spectatorsAllowed, otherVersion: otherVersion });
+      result.push({ code: room.code, occupied: occupied, createdAt: data.createdAt || 0, timeControl: data.timeControl || null, spectatorsAllowed: !!data.spectatorsAllowed, navAllowed: data.navAllowed !== false, otherVersion: otherVersion });
     });
     result.sort(function (a, b) { return (a.otherVersion ? 1 : 0) - (b.otherVersion ? 1 : 0) || b.occupied - a.occupied || a.createdAt - b.createdAt; });
     return result;
@@ -344,7 +344,7 @@ function listPublicRooms(appVersion) {
  * @returns {Promise<{code:string, seatId:'P1'}>} */
 function createPublicRoom(appVersion, settings, profile) {
   var lobbyRef = db().collection(ROOM_COLLECTION).doc(PUBLIC_LOBBY_DOC);
-  var extra = { isPublic: true, spectatorsAllowed: !!(settings && settings.spectatorsAllowed), timeControl: (settings && settings.timeControl) || null };
+  var extra = { isPublic: true, spectatorsAllowed: !!(settings && settings.spectatorsAllowed), timeControl: (settings && settings.timeControl) || null, navAllowed: !(settings && settings.navAllowed === false) };
   return createRoom(appVersion, extra, profile).then(function (r) {
     return db().runTransaction(function (tx) {
       return tx.get(lobbyRef).then(function (snap) {
@@ -489,6 +489,12 @@ function setSpectatorsAllowed(code, allowed) {
  *   時間制限なしはnull。clock: 対局中の残り時間(書くのはホストだけ、main.jsのupdateOnlineClock参照)。 */
 function setTimeControl(code, timeControl) {
   return db().collection(ROOM_COLLECTION).doc(code).update({ timeControl: timeControl || null });
+}
+/** ナビ機能を使えるか (2026-12-13, per user request: "オンライン ナビ機能の オンオフを 部屋を作るときに選べるように" +
+ * 回答: 使える/使えない・合言葉の部屋とランダムマッチの両方・最初は使える)。navAllowed: false の部屋だけナビボタンを隠す
+ * (このフィールドが無い部屋は使える)。 */
+function setNavAllowed(code, allowed) {
+  return db().collection(ROOM_COLLECTION).doc(code).update({ navAllowed: !!allowed });
 }
 function setClock(code, clock) {
   return db().collection(ROOM_COLLECTION).doc(code).update({ clock: clock });
@@ -800,6 +806,7 @@ window.OnlineSync = {
   submitResourcePick: submitResourcePick,
   setSpectatorsAllowed: setSpectatorsAllowed,
   setTimeControl: setTimeControl,
+  setNavAllowed: setNavAllowed,
   getRoom: getRoom,
   listPublicRooms: listPublicRooms,
   leaveRoom: leaveRoom,
