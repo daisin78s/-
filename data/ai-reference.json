@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "13de1181015cb6e9",
- "generatedAt": "2026-12-14T13:37:10.735Z",
+ "gameDataVersion": "b4345c874ac8c1b1",
+ "generatedAt": "2026-12-14T13:45:23.290Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1154,7 +1154,7 @@
    "SLOT6": "NONE",
    "fee": "2K",
    "ACTION": "CHANGE(1ANY,D)",
-   "inst": "資源2個を追加色ダイスに変換する（〇以外の資源でもよい）\n色ダイスの上限は5個\nこのエリアにダイスを置くと怠惰の性格は解除される"
+   "inst": "資源1個を追加色ダイスに変換する（〇以外の資源でもよい）\n色ダイスの上限は5個\nこのエリアにダイスを置くと怠惰の性格は解除される"
   },
   "AREA009B": {
    "sheet": "AREA",
