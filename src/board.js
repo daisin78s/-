@@ -433,7 +433,8 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   const landlordEligible = hasLandlordAbility(state, index, context.playerId) && isLandlordEligibleArea(map.currentAreaId);
   // 開拓者 (2026-08-27, reverted back to color-die-only -- see grantPioneerBonusIfEarned's own doc):
   // wD no longer qualifies.
-  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice && die.kind === 'COLOR';
+  // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
+  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice;
   const preJobBonusSnapshot = (landlordEligible || pioneerEligible) ? cloneState(state) : null;
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
@@ -1059,7 +1060,8 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // die in the group grants its own resource separately (confirmed with the user: a 4 and a 5 placed
   // together grant both 1C and 1Z). Color-die-only again (2026-08-27, see grantPioneerBonusIfEarned's own
   // doc) -- a wD in the group contributes nothing.
-  const pioneerEligible = hasPioneerAbility(state, index, playerId) && mapWasEmptyOfDice && dice.some((d) => d.kind === 'COLOR');
+  // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
+  const pioneerEligible = hasPioneerAbility(state, index, playerId) && mapWasEmptyOfDice && dice.length > 0;
   const preJobBonusSnapshot = pioneerEligible ? cloneState(state) : null;
   if (pioneerEligible) {
     const dieValues = dice.filter((d) => d.kind === 'COLOR').map((d) => d.value);
@@ -1267,7 +1269,8 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   // pioneerEligible in practice is always false here (a player can't hold both JOB003's ☆ ability and
   // JOB009 at once), kept only for symmetry with placeDice -- see that function's own comment/
   // grantPioneerBonusIfEarned's own doc for the color-die-only restriction (2026-08-27).
-  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice && die.kind === 'COLOR';
+  // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
+  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice;
   const preJobBonusSnapshot = (landlordEligible || pioneerEligible) ? cloneState(state) : null;
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
@@ -1857,8 +1860,9 @@ function grantLandlordBonusIfEarned(state, index, context, mapId, ownColorDiceAl
  * 2026-12-03に一度「どの目でも発動」にしたが、同じ日に元に戻した (per user「異端者の 12は例外 戻せますか」→「おねがい」)。 */
 // 2026-12-09, per user (game.xlsxの異端者の文を「色ダイスを置いたとき」に変更): 色ダイスなら目に関係なく(1・2も)発動、白ダイスは発動しない。
 // ☆ダイスも色ダイスの時だけ (per user「色ダイスの☆だけ発動」)。
+// 2026-12-14, per user のエクセル「支配者のいないエリアにダイスを置いたとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
 function hereticDieQualifies(die) {
-  return die.kind === 'COLOR';
+  return !!die;
 }
 
 function hereticBorrowedAreaRow(state, index, context, map) {
