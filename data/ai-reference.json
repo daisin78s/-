@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "6d5958520b58b446",
- "generatedAt": "2026-12-13T14:21:37.828Z",
+ "gameDataVersion": "f4f2463517eba6ad",
+ "generatedAt": "2026-12-14T01:17:42.634Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -640,8 +640,8 @@
    "LEVEL": 2,
    "AUTO": "A",
    "ONCE": "UNTAP_CHOICE(SELF,3)",
-   "TAP": "ADD(2VP)",
-   "inst": "即座にカードを3枚選んでアンタップする\nタップすると2VP得る"
+   "TAP": "ADD(1VP)",
+   "inst": "即座にカードを3枚選んでアンタップする\nタップすると1VP得る"
   },
   "CON001A": {
    "sheet": "CON",
