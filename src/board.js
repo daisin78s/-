@@ -64,9 +64,10 @@ const AREA009_MAP_ID = 'MAP009';
  * authoritative data, not a tier-derived constant. Falsy/blank `fee` (e.g. every tier-A row) means no fee,
  * same as before. Factored out of chargeUsageFeeIfOwed (2026-08-05) so wouldOweUnaffordableFee below can
  * ask "how much, if any" without mutating anything. */
-function wouldOweFee(index, map, playerId) {
+function wouldOweFee(index, map, playerId, feeRow = null) {
   if (!map.feeOwnerId || map.feeOwnerId === playerId) return null;
-  const fee = parseFee(getAreaRow(index, map.currentAreaId).fee);
+  // feeRow: 異端者が1つ上のレベルとして使う時は、そのレベルの使用料 (2026-12-14、hereticBorrowedAreaRow参照)。
+  const fee = parseFee((feeRow || getAreaRow(index, map.currentAreaId)).fee);
   return fee ? { mapId: map.mapId, ...fee } : null;
 }
 
@@ -86,8 +87,8 @@ function parseFee(value) {
  * with no feeOwnerId at all. Called once per placement action (placeDice, or once for the whole group in
  * placeDiceGroup) -- "using the area" is what's billed, not per-die, matching how this is always exactly
  * one turn's worth of action even when placeDiceGroup lets multiple dice land in it. */
-function chargeUsageFeeIfOwed(state, index, map, playerId) {
-  const fee = wouldOweFee(index, map, playerId);
+function chargeUsageFeeIfOwed(state, index, map, playerId, feeRow = null) {
+  const fee = wouldOweFee(index, map, playerId, feeRow);
   if (!fee) return;
   const player = state.players.find((p) => p.id === playerId);
   player.pendingFee = fee;
@@ -495,12 +496,12 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
     seq: state.placementSeq,
     countsForTurnOrder: !joinedOccupiedSlot && die.kind !== 'WHITE',
   });
-  chargeUsageFeeIfOwed(state, index, map, context.playerId);
+  chargeUsageFeeIfOwed(state, index, map, context.playerId, hereticRow);
   // 異端者 (2026-10-11, see hereticBorrowedAreaRow/chargeHereticFee's own docs): never both this and the
   // normal usage fee just above -- hereticRow is only ever non-null while map.feeOwnerId===null, which is
   // exactly when chargeUsageFeeIfOwed's own wouldOweFee check is always a no-op.
   if (hereticRow) {
-    chargeHereticFee(state, actionContext, mapId, hereticRow);
+    if (map.feeOwnerId === null) chargeHereticFee(state, actionContext, mapId, hereticRow); // 支配者のいない時だけ(払って捨てる)
     executor.notifyActivation(state, context.playerId, player.jobCardId, player.jobCardId, 'PASSIVE');
   }
 
@@ -1105,12 +1106,12 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
     });
     executor.emitAndResolve(state, index, actionContext, 'PLACE', mapId);
   }
-  chargeUsageFeeIfOwed(state, index, map, playerId);
+  chargeUsageFeeIfOwed(state, index, map, playerId, hereticRow);
   // 異端者 (2026-10-11, see hereticBorrowedAreaRow/chargeHereticFee's own docs): never both this and the
   // normal usage fee just above -- same mutual-exclusion reasoning as placeDice's own matching call.
   // Charged once for the whole group action, not per die (see hereticRow's own doc just above).
   if (hereticRow) {
-    chargeHereticFee(state, actionContext, mapId, hereticRow);
+    if (map.feeOwnerId === null) chargeHereticFee(state, actionContext, mapId, hereticRow); // 支配者のいない時だけ(払って捨てる)
     executor.notifyActivation(state, playerId, player.jobCardId, player.jobCardId, 'PASSIVE');
   }
   // 開拓者's own bonus already landed earlier (see preJobBonusSnapshot above) -- not called again here;
@@ -1308,8 +1309,8 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
     // a ☆-wildcarded WHITE die is still a WHITE die underneath.
     countsForTurnOrder: !excludedFromBuildValue && die.kind !== 'WHITE',
   });
-  chargeUsageFeeIfOwed(state, index, map, context.playerId);
-  if (hereticRow) chargeHereticFee(state, actionContext, mapId, hereticRow); // 異端者 (placeDiceと同じ)
+  chargeUsageFeeIfOwed(state, index, map, context.playerId, hereticRow);
+  if (hereticRow && map.feeOwnerId === null) chargeHereticFee(state, actionContext, mapId, hereticRow); // 異端者 (placeDiceと同じ)
 
   executor.emitAndResolve(state, index, actionContext, 'PLACE', mapId);
   // 人生の記録: ☆ダイス(道化師)で孤児院に置いた時の施しも (2026-12-05, 人生のVPと最終点を合わせる -- placeDiceだけ記録していた)。
@@ -1865,13 +1866,19 @@ function hereticDieQualifies(die) {
   return !!die;
 }
 
+// 2026-12-14, per user のエクセル「自分が支配していないエリアにダイスを置いたとき１つ上のレベルとして扱う」: 支配者のいないLV0(A面)は
+// LV1(B面)として(使用料は払って捨てる、chargeHereticFee)、ほかの人が支配するLV1(B面)はLV2(C面)として効果を得て、LV2の使用料を
+// 支配者に払う(ふつうの使用料と同じくエリアに置かれる、chargeUsageFeeIfOwedのfeeRow -- per user「支配者のものになる」)。
+// LV2より上は無いので、LV2のエリアと自分が支配するエリアはいつも通り(null)。
 function hereticBorrowedAreaRow(state, index, context, map) {
   const player = state.players.find((p) => p.id === context.playerId);
   if (!player.jobCardId || getCardRow(index, player.jobCardId).NAME !== '異端者') return null;
-  if (map.feeOwnerId !== null) return null;
+  if (map.feeOwnerId === context.playerId) return null;
   const { physicalId, tier } = splitCardId(map.currentAreaId);
-  if (tier !== 'A') return null;
-  return getAreaRow(index, `${physicalId}B`);
+  const nextTier = tier === 'A' ? 'B' : tier === 'B' ? 'C' : null;
+  if (!nextTier) return null;
+  if (tier === 'A' && map.feeOwnerId !== null) return null;
+  try { return getAreaRow(index, `${physicalId}${nextTier}`); } catch (e) { return null; }
 }
 
 /** Self-charges 異端者's own fee for a borrowed row (see hereticBorrowedAreaRow's own doc) -- confirmed

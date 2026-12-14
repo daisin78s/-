@@ -7335,9 +7335,8 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     noteEl.appendChild(document.createTextNode('ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)。2026-12-14: 白ダイスでも発動になり「ダイス配置時」(per user「かえて」)
     noteEl.appendChild(actionTrigger());
     const iconRow = el('span', 'job-note-icon-row');
-    iconRow.appendChild(document.createTextNode('LV0'));
-    iconRow.appendChild(actionArrow());
-    iconRow.appendChild(document.createTextNode('LV1'));
+    // 2026-12-14: 「自分が支配していないエリアは1つ上のレベルとして扱う」になり、LV0→LV1 から LV+1 に (per user「LV+1 に変える」)。
+    iconRow.appendChild(document.createTextNode('LV+1'));
     noteEl.appendChild(iconRow);
     q('.shop-card__effect').appendChild(noteEl);
   } else if (options.showEffect && facts.name === '権力者') {

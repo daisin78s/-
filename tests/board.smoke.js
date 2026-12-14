@@ -2446,19 +2446,58 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...and no self-charged fee either', p1.pendingFee, null);
 }
 {
-  // Already-upgraded (tier B) AREA: 異端者's own override never fires -- the player just resolves the
-  // real tier-B action normally, no self-charge on top of it (confirmed via hereticBorrowedAreaRow's own
-  // tier==='A' gate).
+  // 2026-12-14 (エクセル「自分が支配していないエリアにダイスを置いたとき１つ上のレベルとして扱う」): ほかの人が支配するLV1(B面)は
+  // LV2(C面)の効果(小麦畑LV2 = 7K)、使用料はLV2の分を支配者に払う(捨てない、per user「支配者のものになる」)。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
   state.maps['MAP001'].currentAreaId = 'AREA001B';
-  state.maps['MAP001'].feeOwnerId = 'P2'; // already has a real owner, same as any genuine tier-B map
-  const d1 = giveDie(state, 'P1', 1); // AREA001B SLOT1=1
+  state.maps['MAP001'].feeOwnerId = 'P2';
+  const d1 = giveDie(state, 'P1', 1); // AREA001B SLOT1=1 (スロットは本当のLV1のまま)
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者 on an already-upgraded AREA: just the real tier-B action (6K), no double effect', p1.resources.K - beforeK, 6);
-  check('...pays the REAL usage fee (owed to P2) instead, same as any non-異端者 visitor', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+  check('異端者 on someone else\'s LV1 AREA: gets the LV2 action (7K)', p1.resources.K - beforeK, 7);
+  check('...and pays the LV2 usage fee to the owner (not discarded)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+}
+{
+  // 使用料がLV1とLV2で違うエリア(農園: LV1 〇1、LV2 〇3)で、LV2の使用料を払うことを確かめる。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  p1.jobCardId = 'JOB012';
+  state.maps['MAP002'].currentAreaId = 'AREA002B';
+  state.maps['MAP002'].feeOwnerId = 'P2';
+  const d1 = giveDie(state, 'P1', 6); // AREA002B SLOT1=6
+  const beforeK = p1.resources.K || 0;
+  const r = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP002', 0);
+  check('異端者 on someone else\'s 農園LV1: placement succeeds', r.success, true);
+  check('...gets 農園LV2\'s ADD(9K)', p1.resources.K - beforeK, 9);
+  check('...and owes 農園LV2\'s fee (3K) to the owner', p1.pendingFee, { mapId: 'MAP002', resource: 'K', amount: 3 });
+}
+{
+  // LV2(C面)より上は無いので、ほかの人が支配するLV2はいつも通り(LV2の効果・LV2の使用料)。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  p1.jobCardId = 'JOB012';
+  state.maps['MAP001'].currentAreaId = 'AREA001C';
+  state.maps['MAP001'].feeOwnerId = 'P2';
+  const d1 = giveDie(state, 'P1', 1);
+  const beforeK = p1.resources.K || 0;
+  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
+  check('異端者 on someone else\'s LV2 AREA: just the LV2 action (7K)', p1.resources.K - beforeK, 7);
+  check('...and the normal LV2 fee to the owner', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
+}
+{
+  // 自分が支配するLV1はいつも通り(LV1の効果、使用料なし)。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  p1.jobCardId = 'JOB012';
+  state.maps['MAP001'].currentAreaId = 'AREA001B';
+  state.maps['MAP001'].feeOwnerId = 'P1';
+  const d1 = giveDie(state, 'P1', 1);
+  const beforeK = p1.resources.K || 0;
+  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
+  check('異端者 on their own LV1 AREA: just the LV1 action (6K)', p1.resources.K - beforeK, 6);
+  check('...and no fee', p1.pendingFee, null);
 }
 {
   // 2026-12-14 (エクセル「支配者のいないエリアにダイスを置いたとき」): 白ダイスでも発動する -- 目3のWHITEダイスでLV1の効果(6K)。
