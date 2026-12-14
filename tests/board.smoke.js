@@ -2302,6 +2302,27 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   });
 }
 {
+  // Real data (2026-12-15, per user「交渉術と土木のLV1 食料1を払うように」): B004A(交渉術LV1)/B006A(土木技術LV1)
+  // TAP = PAY(K);BUILD((A,B,C,M),N) -- 〇0個ではタップできず、〇があれば1個払ってカード獲得の選択に進む。
+  for (const faceId of ['B004A', 'B006A']) {
+    for (const k of [0, 3]) {
+      const state = freshStateWithShops();
+      const p1 = player(state, 'P1');
+      const tapInst = createCardInstance(faceId);
+      tapInst.ownerId = 'P1';
+      state.cards[tapInst.physicalId] = tapInst;
+      p1.ownedCardPhysicalIds.push(tapInst.physicalId);
+      p1.resources.K = k;
+      const result = board.useBareTapAbility(state, index, { playerId: 'P1' }, tapInst.physicalId);
+      if (k === 0) {
+        check(`${faceId} real data: tapping with 0K fails (INSUFFICIENT_RESOURCES K)`, [result.success, result.reason, result.resource], [false, 'INSUFFICIENT_RESOURCES', 'K']);
+      } else {
+        check(`${faceId} real data: tapping with 3K pays 1K and returns a pendingBuild`, [result.success, !!result.pendingBuild, p1.resources.K], [true, true, 2]);
+      }
+    }
+  }
+}
+{
   // No candidate at all: fails with NO_BUILDABLE_CARD, and -- the 2026-08-17 fix under test -- the 1K is
   // never actually spent, since candidate existence is checked before the leading PAY runs. Uses
   // categories (A,B,C,M) rather than U specifically: U's own candidate scope always offers the source

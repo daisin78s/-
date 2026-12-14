@@ -5672,18 +5672,10 @@ const ACTION_ICON_BUILDERS = {
   // LV2/B202B's BUILD(M,12), 移ろいの兆しLV2/B006B's BUILD((M),9) all already render this way with no
   // entry needed here at all). B005A/UPGRADE has no die-value threshold, so it stays a single row ending
   // in "U", untouched by this.
-  'PAY(K);BUILD((A,B,C,M),1)': () => {
-    const stack = el('div', 'action-icons-stack');
-    stack.appendChild(actionRow([actionDot('K'), actionArrow(), actionEmoji('⚒️')]));
-    stack.appendChild(actionRow([actionSuffix('ダイス目　'), el('span', 'action-count action-count--large', '1')]));
-    return stack;
-  },
-  'PAY(K);BUILD((A,B,C,M),4)': () => {
-    const stack = el('div', 'action-icons-stack');
-    stack.appendChild(actionRow([actionDot('K'), actionArrow(), actionEmoji('⚒️')]));
-    stack.appendChild(actionRow([actionSuffix('ダイス目　'), el('span', 'action-count action-count--large', '4')]));
-    return stack;
-  },
+  // 「〇→⚒️目N」の1行 (2026-12-15, 交渉術LV1/土木技術LV1がまた〇1個払うようになったので、今の「目N」の書き方にそろえて〇→を前に足しただけ)。
+  'PAY(K);BUILD((A,B,C,M),1)': () => actionRow([actionDot('K'), actionArrow(), actionEmoji('⚒️'), actionSuffix('目'), el('span', 'action-count action-count--large', '1')]),
+  // 「〇→⚒️目N」の1行 (2026-12-15, 交渉術LV1/土木技術LV1がまた〇1個払うようになったので、今の「目N」の書き方にそろえて〇→を前に足しただけ)。
+  'PAY(K);BUILD((A,B,C,M),4)': () => actionRow([actionDot('K'), actionArrow(), actionEmoji('⚒️'), actionSuffix('目'), el('span', 'action-count action-count--large', '4')]),
   'PAY(K);BUILD(U)': () => actionRow([actionDot('K'), actionArrow(), actionEmoji('⚒️'), actionSuffix('U')]),
   // REPLACE_ADD(D,wD) (confirmed 2026-07-29): a passive that swaps "gain your own die" for "gain a
   // white die" instead -- shown as the source resource turning into the replacement.
