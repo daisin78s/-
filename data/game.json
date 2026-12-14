@@ -595,12 +595,12 @@
       "VP": 0,
       "LEVEL": 1,
       "ONCE": "",
-      "TAP": "BUILD((A,B,C,M),6)",
+      "TAP": "BUILD((A,B,C,M),4)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": "⤵カード一枚を獲得する\nダイス目は6\n通常通り資源は必要"
+      "INST": "⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"
     },
     {
       "ID": "B201A",
@@ -625,12 +625,12 @@
       "VP": 0,
       "LEVEL": 1,
       "ONCE": "",
-      "TAP": "BUILD((A,B,C,M),4)",
+      "TAP": "BUILD((A,B,C,M),6)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "M",
-      "INST": "⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"
+      "INST": "⤵カード一枚を獲得する\nダイス目は6\n通常通り資源は必要"
     },
     {
       "ID": "B301A",
