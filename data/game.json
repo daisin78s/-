@@ -1973,8 +1973,8 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(2ANY,D)",
-      "fee": "K",
+      "ACTION": "CHANGE(1ANY,D)",
+      "fee": "2K",
       "INST": "資源2個を追加色ダイスに変換する（〇以外の資源でもよい）\n色ダイスの上限は5個\nこのエリアにダイスを置くと怠惰の性格は解除される"
     },
     {
