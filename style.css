@@ -9263,3 +9263,5 @@ body.story-pc #round-pass-button { visibility: hidden !important; pointer-events
 }
 .changelog-change--block > .changelog-label { display: block; }
 .changelog-change--block > .changelog-arrow { margin: 0 0 0 12px; line-height: 1.2; }
+.changelog-diff { color: #e01818; font-weight: bold; }
+.changelog-before .changelog-diff { color: #e01818; }

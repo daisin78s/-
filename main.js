@@ -5078,15 +5078,23 @@ function renderCardListChangelog(container) {
       const line = el('div', 'changelog-change');
       const short = has(change.before) && has(change.after) && !/\n/.test(change.before + change.after) && (String(change.before) + String(change.after)).length <= 24;
       if (change.label) line.appendChild(el('span', 'changelog-label', change.label));
+      // 変わった所を赤に (2026-12-14, per user「変わった個所を赤色にして 色ダイス と ダイス を赤色に」)。
+      const diff = has(change.before) && has(change.after) ? changelogDiffSegments(show(change.before), show(change.after)) : null;
+      const part = (tag, cls, text, segs) => {
+        const node = el(tag, cls);
+        if (!segs) { node.textContent = text; return node; }
+        for (const seg of segs) node.appendChild(seg.changed ? el('span', 'changelog-diff', seg.text) : document.createTextNode(seg.text));
+        return node;
+      };
       if (short) {
-        line.appendChild(el('span', 'changelog-before', show(change.before)));
+        line.appendChild(part('span', 'changelog-before', show(change.before), diff && diff[0]));
         line.appendChild(el('span', 'changelog-arrow', '→'));
-        line.appendChild(el('span', 'changelog-after', show(change.after)));
+        line.appendChild(part('span', 'changelog-after', show(change.after), diff && diff[1]));
       } else {
         line.classList.add('changelog-change--block');
-        if (has(change.before)) line.appendChild(el('div', 'changelog-before', show(change.before)));
+        if (has(change.before)) line.appendChild(part('div', 'changelog-before', show(change.before), diff && diff[0]));
         if (has(change.before) && has(change.after)) line.appendChild(el('div', 'changelog-arrow', '↓'));
-        if (has(change.after)) line.appendChild(el('div', 'changelog-after', show(change.after)));
+        if (has(change.after)) line.appendChild(part('div', 'changelog-after', show(change.after), diff && diff[1]));
       }
       textCol.appendChild(line);
     }
@@ -5094,6 +5102,73 @@ function renderCardListChangelog(container) {
     list.appendChild(row);
   }
   container.appendChild(list);
+}
+
+/** 変更履歴の前と後の文で、変わった所を言葉の単位で見つける (renderCardListChangelog参照、2026-12-14)。文字ごとに比べ(最長共通部分列)、
+ * 違う文字を含む「言葉」(ひらがな・記号・空白・改行で区切った、漢字/カタカナ/数字/英字の続き)を丸ごと変わった所にする --
+ * 「色ダイス」→「ダイス」なら、前は「色ダイス」、後は「ダイス」が赤になる。戻り値 [前の区切り, 後の区切り]、区切りは {text, changed}。 */
+function changelogDiffSegments(a, b) {
+  const A = Array.from(a);
+  const B = Array.from(b);
+  let pre = 0;
+  while (pre < A.length && pre < B.length && A[pre] === B[pre]) pre++;
+  let suf = 0;
+  while (suf < A.length - pre && suf < B.length - pre && A[A.length - 1 - suf] === B[B.length - 1 - suf]) suf++;
+  const am = A.slice(pre, A.length - suf);
+  const bm = B.slice(pre, B.length - suf);
+  const changedA = new Array(A.length).fill(false);
+  const changedB = new Array(B.length).fill(false);
+  const insertA = new Set(); // 前には無く後で足された所の、前の文字の位置(この位置の前に足された)
+  const insertB = new Set();
+  if (am.length * bm.length > 250000) {
+    for (let i = 0; i < am.length; i++) changedA[pre + i] = true;
+    for (let j = 0; j < bm.length; j++) changedB[pre + j] = true;
+  } else {
+    const n = am.length;
+    const m = bm.length;
+    const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = am[i] === bm[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    let i = 0;
+    let j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && am[i] === bm[j]) { i++; j++; }
+      else if (j < m && (i >= n || dp[i][j + 1] >= dp[i + 1][j])) { changedB[pre + j] = true; insertA.add(pre + i); j++; }
+      else { changedA[pre + i] = true; insertB.add(pre + j); i++; }
+    }
+  }
+  // 言葉の種類: 'N' = 数字・英字の続き(2VP など)、'K' = 漢字・カタカナの続き(色ダイス など)、null = 区切り(ひらがな・記号・空白)。
+  // 同じ種類の続きだけを1つの言葉にする(「2VP得る」なら 2VP だけが赤になり、得 は赤くならない)。
+  const wordClass = (ch) => {
+    if (!ch || /[\s\u3040-\u309f、。，．,.!！?？「」『』（）()【】・:：;；\/／〜~…\-→↓]/.test(ch)) return null;
+    return /[0-9０-９A-Za-zＡ-Ｚａ-ｚ]/.test(ch) ? 'N' : 'K';
+  };
+  const isWord = (ch) => wordClass(ch) !== null;
+  const segments = (chars, changed, inserts) => {
+    const mark = changed.slice();
+    // 足された所(この文には無い文字)は、隣の言葉を変わった所にする(右、無ければ左)
+    for (const pos of inserts) {
+      if (changed[pos] || (pos > 0 && changed[pos - 1])) continue; // 隣がもう変わった所なら、置き換えなので足さない
+      if (pos < chars.length && isWord(chars[pos])) mark[pos] = true;
+      else if (pos > 0 && isWord(chars[pos - 1])) mark[pos - 1] = true;
+    }
+    // 変わった文字を、言葉の切れ目まで広げる
+    for (let k = 0; k < chars.length; k++) {
+      if (!mark[k] || !isWord(chars[k])) continue;
+      const cls = wordClass(chars[k]);
+      let l = k;
+      while (l > 0 && wordClass(chars[l - 1]) === cls && !mark[l - 1]) { mark[l - 1] = true; l--; }
+      let r = k;
+      while (r + 1 < chars.length && wordClass(chars[r + 1]) === cls && !mark[r + 1]) { mark[r + 1] = true; r++; }
+    }
+    const out = [];
+    for (let k = 0; k < chars.length; k++) {
+      const c = mark[k] && !/\s/.test(chars[k]);
+      if (out.length && out[out.length - 1].changed === c) out[out.length - 1].text += chars[k];
+      else out.push({ text: chars[k], changed: c });
+    }
+    return out;
+  };
+  return [segments(A, changedA, insertA), segments(B, changedB, insertB)];
 }
 
 /** 変更履歴の1行の小さいカードの絵 (renderCardListChangelog参照)。カードリストの1マスと同じ物を小さく見せる。 */
