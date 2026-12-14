@@ -73,7 +73,9 @@ const PURE_GAIN_C_FACES = new Set([
  * なので、LV2の2VPのタップが使えない/アンタップの枠を自分に使うことになる)ので、基本はタップしない (2026-12-11, per user
  * 「皇女LV1は先にタップしても意味がない…基本的にタップせずに ラウンドが変わる直前 アンタップする直前 のみタップするのはどう」
  * + 回答: 皇女LV1だけ(LV2は今まで通りすぐ)・ラウンドの最後の手番(置けるダイスがもう無い)で手番を終える前・カードを起こす手
- * (皇女・軍団長LV2を取る/LVアップする、皇女LV1→LV2も)の直前)。 */
+ * (皇女・軍団長LV2を取る/LVアップする、皇女LV1→LV2も)の直前)。
+ * 2026-12-14: 皇女LV2のタップが1VPになったので、LV1もすぐタップするように戻した(forcedPureGainCTap参照)。待つ決まりは外したが、
+ * 起こす手の前に皇女LV1を先にタップする形(princessLv1PreTapMoves)は残している。 */
 const PRINCESS_LV1_FACE = 'C301A';
 function hasDiceLeftThisRound(player) {
   return (player.dice || []).some((d) => d.placedMapId === null && !d.passed);
@@ -120,18 +122,6 @@ function withoutEarlyLegionTaps(state, player, moves, hasPlacedDieThisTurn) {
   return moves.filter((m) => {
     if (m.preTap && isLegion(m.preTap.physicalId)) return false;
     if (m.type === 'BARE_TAP' && isLegion(m.physicalId) && m.buildCandidateIndex === undefined) return false;
-    return true;
-  });
-}
-
-function withoutEarlyPrincessLv1Taps(state, index, player, moves) {
-  if (!hasDiceLeftThisRound(player)) return moves;
-  const isPrincessLv1 = (id) => !!id && state.cards[id] && state.cards[id].currentFaceId === PRINCESS_LV1_FACE;
-  // この盤面からカードを起こす手が打てるなら、皇女LV1のタップだけの手も残す(先にタップしてから起こす)。
-  const untapAhead = moves.some((m) => acquiresUntapCardKey(index, m.buildCandidateKey));
-  return moves.filter((m) => {
-    if (m.preTap && isPrincessLv1(m.preTap.physicalId)) return acquiresUntapCardKey(index, m.buildCandidateKey);
-    if (m.type === 'BARE_TAP' && isPrincessLv1(m.physicalId) && m.buildCandidateIndex === undefined) return untapAhead;
     return true;
   });
 }
@@ -630,7 +620,6 @@ class MoveGenerator {
       if (farm.length > 0) moves = moves.filter((m) => !(DIE_PLACING_MOVE_TYPES.has(m.type) || m.buildCandidateKey) || farm.includes(m));
     }
     moves.push(...princessLv1PreTapMoves(state, index, player, moves));
-    moves = withoutEarlyPrincessLv1Taps(state, index, player, moves);
     moves = withoutEarlyLegionTaps(state, player, moves, !!(context && context.hasPlacedDieThisTurn));
     return this.policy.mustUseChangedDie && !context.hasPlacedDieThisTurn ? keepChangedDiePlacements(moves, player, state) : moves;
   }
@@ -962,7 +951,9 @@ class MoveGenerator {
         }
         return left === 0 ? plan : null;
       };
-      for (const plan of [fromList([...colored, 'Z']), fromList(['Z', ...colored])]) {
+      // 足りない〇を人脈で払う手は作らない (2026-12-14, per user のナビのバグ報告「料理人は損」→ 直し方の案に「おねがい」--
+      // 料理人などは〇を人脈に換えるタップなので、人脈を〇にしてから人脈に戻すと、払った資源と得た資源が同じになり資源が減るだけ)。
+      for (const plan of [fromList(colored)]) {
         if (plan && !plans.some((p) => JSON.stringify(p) === JSON.stringify(plan))) plans.push(plan);
       }
       for (const preConvert of plans) {
@@ -1584,8 +1575,8 @@ class MoveGenerator {
     for (const physicalId of player.ownedCardPhysicalIds) {
       const cardState = state.cards[physicalId];
       if (!cardState || cardState.tapped || !PURE_GAIN_C_FACES.has(cardState.currentFaceId)) continue;
-      // 皇女LV1は、ラウンドの最後の手番(置けるダイスがもう無い)まで必ずはタップしない(withoutEarlyPrincessLv1Taps参照)。
-      if (cardState.currentFaceId === PRINCESS_LV1_FACE && hasDiceLeftThisRound(player)) continue;
+      // 皇女LV1もLV2と同じく、持ったらすぐタップする (2026-12-14, per user「AIは皇女持った時すぐにタップしてもいいと思う」→「お願い」
+      // -- 皇女LV2のタップが2VPから1VPになり、LV1を先にタップしても損が無くなった。2026-12-11の「ラウンドの最後の手番まで待つ」は外した)。
       // 軍団長は、百人隊長がタップ済みでこのラウンドにまだ手番が残っていれば待つ(withoutEarlyLegionTaps参照)。
       if (LEGION_FACES.has(cardState.currentFaceId) && waitForCenturion(state, player, !!(context && context.hasPlacedDieThisTurn))) continue;
       // 暴食も、ラウンドの最後の手番(置けるダイスがもう無い)では使わないよりは使う(2026-11-26 Ver.1.1754, per user「暴食の時も

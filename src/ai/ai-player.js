@@ -1450,7 +1450,6 @@ class AIPlayer {
     const reps = [...groups.values()].map((arr) => arr[0]); // allRootは点の見積もり順なので、先頭がまとまりの代表
     for (const c of reps) c.f0 = finNow(c.c);
     reps.sort((a, b) => b.f0 - a.f0 || b.h - a.h);
-    const myReps = reps.filter((c, i) => mine(i));
     const rolloutDeadline = t0 + limitMs * 0.6;
     // 手順のこのターン終了後の資源の点(endgameBetter参照、同じ手順は一度だけ計算)
     const teCache = new Map();
@@ -1459,11 +1458,35 @@ class AIPlayer {
       if (!teCache.has(k)) teCache.set(k, this.#planTurnEndValue(root, playerId, plan));
       return teCache.get(k);
     };
-    for (const c of myReps) {
+    // ①の続き: 最初の手がタップ(総督など)の時は、タップした後の盤面の手(どこに置くか)もまとまりごとに同じ列に入れ、
+    // 今ゲームが終わったら何点か、の高い順にまとめて打ってみる (2026-12-14, per user のナビのバグ報告「中央広場が光っているのに
+    // 帝都建設撮りに行こうとする」→ 直し方の案に「おねがい」-- 総督で〇を人脈に換えてから高等学問で帝都建設を取る道が、タップの
+    // 後をいつものAIの手(1手先だけ)で打つと見つからず、ふつうの手を打ってみるだけで時間を使い切っていた)。
+    const queue = reps.map((c) => ({ first: c, second: null, f0: c.f0, h: c.h }));
+    if (!placed0) {
+      for (const c of reps) {
+        if (c.m.type !== 'BARE_TAP') continue;
+        const me1 = c.c.players.find((p) => p.id === playerId);
+        const sub = new Map();
+        for (const g of children(c.c, c.np)) {
+          if (g.m.type === 'BARE_TAP' || g.m.type === 'END_TURN') continue;
+          const d = g.m.dieId ? me1.dice.find((x) => x.id === g.m.dieId) : null;
+          const gk = moveIdeaKey(g.m) + (d ? `|${d.value}` : '');
+          if (!sub.has(gk)) sub.set(gk, g);
+        }
+        for (const g of sub.values()) queue.push({ first: c, second: g, f0: finNow(g.c), h: g.h });
+      }
+      queue.sort((a, b) => b.f0 - a.f0 || b.h - a.h);
+    }
+    const myQueue = queue.filter((q, i) => mine(i));
+    for (const q of myQueue) {
       if (Date.now() > rolloutDeadline) { anyTimedOut = true; break; }
-      const r = this.#endgameRollout(c, playerId);
-      const cPlan = r ? [{ key: rootKey, m: c.m, untap: c.untap }].concat(r.steps) : null;
-      if (r && (!best || endgameBetter(r.v, cPlan, best.v, best.plan, teOf(cPlan), teOf(best.plan)))) {
+      const c = q.first;
+      const r = this.#endgameRollout(q.second || c, playerId);
+      if (!r) continue;
+      const cPlan = [{ key: rootKey, m: c.m, untap: c.untap }]
+        .concat(q.second ? [{ key: null, m: q.second.m, untap: q.second.untap }] : [], r.steps);
+      if (!best || endgameBetter(r.v, cPlan, best.v, best.plan, teOf(cPlan), teOf(best.plan))) {
         best = { v: r.v, move: c.m, untap: c.untap, plan: cPlan, fromRollout: true };
       }
     }
