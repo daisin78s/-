@@ -7146,7 +7146,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     const noteEl = el('div', 'card-note');
     const iconRow = el('span', 'job-note-icon-row');
     if (facts.name === '開拓者') {
-      noteEl.appendChild(document.createTextNode('無人エリアに色D\n▽\n'));
+      noteEl.appendChild(document.createTextNode('無人エリアにD\n▽\n')); // 2026-12-14: 白ダイスでも発動になり「色D」→「D」(per user「かえて」)
       iconRow.appendChild(actionDot('C')); // 2026-11-02: B -> C
     } else if (facts.name === '巫女') {
       // 2026-11-02 new ability -- icon per user「⤵〇/〇→青〇」; 2026-11-03 TAP=IF(RESOURCE(K)<=5,ADD(K),CHANGE(2K,B)) -> 〇2→青〇.
@@ -7177,7 +7177,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     // board.hereticBorrowedAreaRow's own doc).
     tall = true;
     const noteEl = el('div', 'card-note');
-    noteEl.appendChild(document.createTextNode('色ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)
+    noteEl.appendChild(document.createTextNode('ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)。2026-12-14: 白ダイスでも発動になり「ダイス配置時」(per user「かえて」)
     noteEl.appendChild(actionTrigger());
     const iconRow = el('span', 'job-note-icon-row');
     iconRow.appendChild(document.createTextNode('LV0'));
