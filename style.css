@@ -9171,3 +9171,95 @@ body.story-pc #round-pass-button { visibility: hidden !important; pointer-events
 .turn-end-order-actions > button { flex: 1 1 0; min-width: 140px; padding: 10px 12px; }
 .turn-end-order__label { font-weight: bold; font-size: 15px; }
 .turn-end-order__result { margin-top: 4px; font-size: 13px; }
+
+/* カードリストの変更履歴 (2026-12-14, per user「カードリストのクエストの右に 変更履歴」「絵付きでお願い」) --
+ * 左に小さいカードの絵、右に日付・Ver・強化/弱体化・前→後の文。renderCardListChangelog参照。 */
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 4px 8px 16px;
+}
+.changelog-empty { text-align: center; padding: 24px; color: #666; }
+.changelog-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #222;
+  text-align: left;
+}
+.changelog-thumb {
+  flex: 0 0 72px;
+  width: 72px;
+  min-height: 72px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}
+.changelog-thumb--card > * {
+  zoom: 0.6;
+  pointer-events: auto;
+}
+.changelog-thumb__name {
+  width: 72px;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  font-weight: bold;
+  border: 2px solid #999;
+  border-radius: 6px;
+  background: #f3f0e6;
+  padding: 2px;
+  box-sizing: border-box;
+}
+.changelog-text { flex: 1 1 auto; min-width: 0; }
+.changelog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 4px;
+}
+.changelog-date { font-size: 13px; color: #555; }
+.changelog-ver { font-size: 13px; color: #555; }
+.changelog-name { font-size: 16px; font-weight: bold; }
+.changelog-kind {
+  font-size: 12px;
+  font-weight: bold;
+  padding: 1px 8px;
+  border-radius: 10px;
+  color: #fff;
+  background: #777;
+}
+.changelog-kind[data-kind="強化"] { background: #d23b3b; }
+.changelog-kind[data-kind="弱体化"] { background: #2f6fd0; }
+.changelog-kind[data-kind="追加"] { background: #2e9a4e; }
+.changelog-kind[data-kind="削除"] { background: #444; }
+.changelog-change {
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.changelog-label { font-weight: bold; margin-right: 6px; }
+.changelog-before { color: #888; text-decoration: line-through; }
+.changelog-arrow { margin: 0 6px; color: #555; }
+.changelog-after { color: #111; font-weight: bold; }
+@media (max-width: 760px), (max-height: 500px) {
+  .changelog-row { padding: 6px 8px; gap: 8px; }
+  .changelog-thumb, .changelog-thumb__name { flex-basis: 56px; width: 56px; min-height: 56px; }
+  .changelog-thumb--card > * { zoom: 0.47; }
+  .changelog-name { font-size: 14px; }
+  .changelog-change { font-size: 12px; }
+}
+.changelog-change--block > .changelog-label { display: block; }
+.changelog-change--block > .changelog-arrow { margin: 0 0 0 12px; line-height: 1.2; }

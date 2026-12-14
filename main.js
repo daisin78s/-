@@ -4563,6 +4563,7 @@ const CARD_LIST_NAV = [
   { key: 'C', label: '人材カード[一覧]' },
   { key: 'monument', label: 'モニュメント[カード一覧]' },
   { key: 'qst', label: 'クエスト[一覧]' },
+  { key: 'changelog', label: '変更履歴' }, // 2026-12-14, per user「カードリストのクエストの右に 変更履歴 を作りたい」
   { key: null, label: 'ゲームに戻る' },
 ];
 /** カードリストをフリックで移動 (2026-10-28, per user request: "カードリスト フリックで移動できるようにして") --
@@ -5035,6 +5036,82 @@ function showCardListTermModal(title, instId) {
 /** Renders #card-list-overlay -- hidden entirely while cardListView is null. Dispatches to the flat
  * grid / A-B-C / resource-glossary renderers above based on the current view, then rebuilds the
  * persistent bottom nav (CARD_LIST_NAV) every time so its --active highlight always matches. */
+/** カードリストの「変更履歴」 (2026-12-14, per user「カードリストのクエストの右に 変更履歴 を作りたい そこに カードの強化や
+ * 弱体化を日にちとバージョンとともに描いていきたい」→「可能な限り過去分も」「絵付きでお願い」)。中身は data/card-changelog.data.js
+ * (window.CARD_CHANGELOG、新しい順)。カードの変更をExcelから反映するたびに、Claudeが1行足す。
+ * 1行 = 左に小さいカードの絵(今の絵。古い絵は残っていない)、右に日付・Ver・強化/弱体化/変更・カード名・前→後の文。
+ * 絵が作れないカード(エリア・今は無いカード)は名前だけの箱。行が多いので、絵は画面に入った時に作る。 */
+function renderCardListChangelog(container) {
+  const list = el('div', 'changelog-list');
+  const entries = Array.isArray(window.CARD_CHANGELOG) ? window.CARD_CHANGELOG : [];
+  if (entries.length === 0) list.appendChild(el('div', 'changelog-empty', 'まだ変更履歴はありません'));
+  const observer = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((items) => {
+      for (const item of items) {
+        if (!item.isIntersecting) continue;
+        observer.unobserve(item.target);
+        fillChangelogThumb(item.target);
+      }
+    }, { root: null, rootMargin: '400px 0px' })
+    : null;
+  for (const entry of entries) {
+    const row = el('div', 'changelog-row');
+    const thumb = el('div', 'changelog-thumb');
+    thumb.dataset.faceId = entry.id || '';
+    thumb.dataset.name = entry.name || '';
+    row.appendChild(thumb);
+    if (observer) observer.observe(thumb); else fillChangelogThumb(thumb);
+    const textCol = el('div', 'changelog-text');
+    const head = el('div', 'changelog-head');
+    head.appendChild(el('span', 'changelog-date', entry.date || ''));
+    if (entry.ver) head.appendChild(el('span', 'changelog-ver', `Ver.${entry.ver}`));
+    const kind = entry.kind || '変更';
+    const kindEl = el('span', 'changelog-kind', kind);
+    kindEl.dataset.kind = kind;
+    head.appendChild(kindEl);
+    head.appendChild(el('span', 'changelog-name', entry.name || entry.id || ''));
+    textCol.appendChild(head);
+    for (const change of entry.changes || []) {
+      // 前と後は別の行に(説明文は複数行あるので、同じ行に並べると読みにくい)。短い数字の変化(VP 11→15など)だけ1行。
+      const has = (v) => v !== undefined && v !== null && v !== '';
+      const show = (v) => (String(v) === 'NONE' ? 'なし' : String(v));
+      const line = el('div', 'changelog-change');
+      const short = has(change.before) && has(change.after) && !/\n/.test(change.before + change.after) && (String(change.before) + String(change.after)).length <= 24;
+      if (change.label) line.appendChild(el('span', 'changelog-label', change.label));
+      if (short) {
+        line.appendChild(el('span', 'changelog-before', show(change.before)));
+        line.appendChild(el('span', 'changelog-arrow', '→'));
+        line.appendChild(el('span', 'changelog-after', show(change.after)));
+      } else {
+        line.classList.add('changelog-change--block');
+        if (has(change.before)) line.appendChild(el('div', 'changelog-before', show(change.before)));
+        if (has(change.before) && has(change.after)) line.appendChild(el('div', 'changelog-arrow', '↓'));
+        if (has(change.after)) line.appendChild(el('div', 'changelog-after', show(change.after)));
+      }
+      textCol.appendChild(line);
+    }
+    row.appendChild(textCol);
+    list.appendChild(row);
+  }
+  container.appendChild(list);
+}
+
+/** 変更履歴の1行の小さいカードの絵 (renderCardListChangelog参照)。カードリストの1マスと同じ物を小さく見せる。 */
+function fillChangelogThumb(thumb) {
+  const faceId = thumb.dataset.faceId;
+  let node = null;
+  try {
+    if (faceId && /^Q\d/.test(faceId)) node = buildCardListCell(faceId, true);
+    else if (faceId && !/^AREA/.test(faceId) && dataLoaderMod.getCardRow(INDEX, faceId)) node = buildCardListCell(faceId, false); // 無いカードはgetCardRowが投げる
+  } catch (e) { node = null; }
+  if (node) {
+    thumb.appendChild(node);
+    thumb.classList.add('changelog-thumb--card');
+  } else {
+    thumb.appendChild(el('div', 'changelog-thumb__name', thumb.dataset.name || faceId || ''));
+  }
+}
+
 function renderCardListOverlay() {
   const overlay = document.getElementById('card-list-overlay');
   if (!cardListView) {
@@ -5057,6 +5134,9 @@ function renderCardListOverlay() {
   } else if (cardListView === 'monument') {
     document.getElementById('card-list-title').textContent = CARD_LIST_FLAT_CATEGORIES.monument.label;
     renderCardListMonumentCategory(body);
+  } else if (cardListView === 'changelog') {
+    document.getElementById('card-list-title').textContent = '変更履歴';
+    renderCardListChangelog(body);
   } else {
     const config = CARD_LIST_FLAT_CATEGORIES[cardListView];
     document.getElementById('card-list-title').textContent = config.label;
