@@ -1334,7 +1334,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const die = giveDie(state, 'P2', 1); // SLOT1=1 (SLOT2 is ANY, but the numbered slot is preferred)
   const result = board.placeDice(state, index, { playerId: 'P2' }, die.id, 'MAP001', 0);
   check('Placement succeeds when the AREA\'s own action grants enough to cover the fee, even from 0 starting K', result.success, true);
-  check('...P2 actually has the 6K from ADD(6K)', player(state, 'P2').resources.K, 6);
+  check('...P2 actually has the 7K from ADD(7K)', player(state, 'P2').resources.K, 7);
 }
 {
   // BARE_TAP is allowed even while a usage fee is owed (2026-08-10, per user request: "使用料の支払いが
@@ -2217,7 +2217,7 @@ function giveJob009(state, playerId) {
   const beforeThirdB = p1.resources.C || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d3.id, 'MAP001', 0);
   // AREA001B.ACTION=ADD(6K) (2026-08-27 data edit, was ADD(5K)) + 1B from the 宣教師 bonus.
-  check('宣教師: the trigger condition re-fires after the LVUP and grants again (6K + 1B)', [p1.resources.K - beforeThirdK, (p1.resources.C || 0) - beforeThirdB], [6, 1]);
+  check('宣教師: the trigger condition re-fires after the LVUP and grants again (7K + 1B)', [p1.resources.K - beforeThirdK, (p1.resources.C || 0) - beforeThirdB], [7, 1]);
 
   // A 4th, unrelated fresh-empty-AREA placement (a different map entirely) grants normally too.
   const d4 = giveDie(state, 'P1', 4); // AREA002A (MAP002, still untouched) SLOT1=4
@@ -2390,7 +2390,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   state.maps['MAP001'].currentAreaId = 'AREA001B';
   const d1 = giveDie(state, 'P1', 1); // AREA001B SLOT1=1 (SLOT2 is ANY, but the numbered slot is preferred)
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('A player without 地主 gets only the AREA\'s own 6K, no bonus on top', p1.resources.K, 6);
+  check('A player without 地主 gets only the AREA\'s own 7K, no bonus on top', p1.resources.K, 7);
 }
 {
   // A white die placement still triggers the bonus -- JOB011's own text has no wD exclusion, unlike
@@ -2405,7 +2405,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 0);
-  check('地主: a white die placement still grants the bonus (6K area + 1K 地主)', p1.resources.K - beforeK, 7);
+  check('地主: a white die placement still grants the bonus (7K area + 1K 地主)', p1.resources.K - beforeK, 8);
 }
 
 // ---------------------------------------------------------------------------
@@ -2426,12 +2426,12 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K || 0;
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
   check('異端者: placement on an unowned, still-base-tier AREA succeeds', result.success, true);
-  check('...grants AREA001B\'s own ADD(6K) (the borrowed LV1 action), not AREA001A\'s own ADD(3K)', p1.resources.K - beforeK, 6);
+  check('...grants AREA001B\'s own ADD(7K) (the borrowed LV1 action), not AREA001A\'s own ADD(3K)', p1.resources.K - beforeK, 7);
   check('...self-charges AREA001B\'s own fee (2K) via pendingFee, not an immediate deduction', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
   check('...map.accumulatedFee is untouched until TURNEND actually pays it', state.maps['MAP001'].accumulatedFee, 0);
 
   executor.applyTurnEnd(state, index, 'P1');
-  check('TURNEND: pendingFee is paid from K (6-2=4) and cleared', p1.resources.K, 4);
+  check('TURNEND: pendingFee is paid from K (7-2=5) and cleared', p1.resources.K, 5);
   // 2026-12-13: 異端者の使用料は捨てる(エリアに置かない)。
   check('...but discarded, NOT credited into map.accumulatedFee', state.maps['MAP001'].accumulatedFee, 0);
   check('...pendingFee itself is cleared', p1.pendingFee, null);
@@ -2456,7 +2456,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 1); // AREA001B SLOT1=1 (スロットは本当のLV1のまま)
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者 on someone else\'s LV1 AREA: gets the LV2 action (7K)', p1.resources.K - beforeK, 7);
+  check('異端者 on someone else\'s LV1 AREA: gets the LV2 action (8K)', p1.resources.K - beforeK, 8);
   check('...and pays the LV2 usage fee to the owner (not discarded)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
@@ -2483,7 +2483,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 1);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者 on someone else\'s LV2 AREA: just the LV2 action (7K)', p1.resources.K - beforeK, 7);
+  check('異端者 on someone else\'s LV2 AREA: just the LV2 action (8K)', p1.resources.K - beforeK, 8);
   check('...and the normal LV2 fee to the owner', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
@@ -2496,7 +2496,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 1);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者 on their own LV1 AREA: just the LV1 action (6K)', p1.resources.K - beforeK, 6);
+  check('異端者 on their own LV1 AREA: just the LV1 action (7K)', p1.resources.K - beforeK, 7);
   check('...and no fee', p1.pendingFee, null);
 }
 {
@@ -2509,7 +2509,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 2);
-  check('異端者: a WHITE die (value 3) gets the LV1 effect (6K)', p1.resources.K - beforeK, 6);
+  check('異端者: a WHITE die (value 3) gets the LV1 effect (7K)', p1.resources.K - beforeK, 7);
   check('...and self-charges the LV1 fee (discarded)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
@@ -2520,7 +2520,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 1); // AREA001A SLOT1=1
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者: a COLOR die showing 1 now gets the LV1 override (6K)', p1.resources.K - beforeK, 6);
+  check('異端者: a COLOR die showing 1 now gets the LV1 override (7K)', p1.resources.K - beforeK, 7);
   check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
@@ -2533,7 +2533,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K || 0;
   const result = board.placeWildcardDie(state, index, { playerId: 'P1' }, d1.id, 'MAP001');
   check('異端者: a ☆ die placement succeeds', result.success, true);
-  check('...gets the LV1 override (6K) even though the die showed 1', p1.resources.K - beforeK, 6);
+  check('...gets the LV1 override (7K) even though the die showed 1', p1.resources.K - beforeK, 7);
   check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
@@ -2593,7 +2593,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 3); // AREA001A SLOT3=3
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
   executor.applyTurnEnd(state, index, 'P1');
-  check('異端者: fee paid (6K granted - 2K fee = 4K)', p1.resources.K, 4);
+  check('異端者: fee paid (7K granted - 2K fee = 5K)', p1.resources.K, 5);
   check('...and discarded -- nothing banked in the area', state.maps['MAP001'].accumulatedFee, 0);
   executor.runCommand(state, index, { playerId: 'P2' }, { type: 'SET_CURRENT_AREA', mapId: 'MAP001', value: 'AREA001B' });
   const collectResult = executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP001');
