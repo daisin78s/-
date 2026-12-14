@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "8f80a53791722b29",
- "generatedAt": "2026-12-14T10:27:41.375Z",
+ "gameDataVersion": "c6b911686ba24f83",
+ "generatedAt": "2026-12-14T11:07:14.730Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -527,8 +527,8 @@
    "VP": 0,
    "LEVEL": 1,
    "AUTO": "A",
-   "TAP": "ADD(3K)",
-   "inst": "タップすると〇３個を得る\nラテン名アグリコラ"
+   "TAP": "ADD(4K)",
+   "inst": "タップすると〇4個を得る"
   },
   "C202A": {
    "sheet": "C",
@@ -1140,8 +1140,8 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "K",
-   "ACTION": "CHANGE(2ANY,5Z)",
-   "inst": "資源2個を人脈5個に変換する\n〇以外の資源でもよい"
+   "ACTION": "CHANGE(3ANY,5Z)",
+   "inst": "資源3個を人脈5個に変換する\n〇以外の資源でもよい"
   },
   "AREA007B": {
    "sheet": "AREA",
@@ -1251,8 +1251,8 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2K",
-   "ACTION": "CHANGE(2ANY,7Z)",
-   "inst": "資源2個を人脈7個に変換する\n〇以外の資源でもよい"
+   "ACTION": "CHANGE(3ANY,7Z)",
+   "inst": "資源3個を人脈7個に変換する\n〇以外の資源でもよい"
   },
   "AREA007C": {
    "sheet": "AREA",

@@ -949,11 +949,12 @@ index.raw.QST = [
   // AREA006C's real ACTION (CHANGE(2K,7Z), not the old wrong "2K per unit" assumption) and only
   // requires funding unitCount-1 via conversion (per user spec: "15単位必要 14もあれば まず獲得できる
   // ので 2K→7Z 2回で十分") -- ceil((15-1)/7)*2 = 4K, not the old formula's 30K.
+  // 2026-12-14: 酒場LV2が CHANGE(3ANY,7Z) になり(Excelの変更)、ceil((15-1)/7)*3 = 6K。
   const state = freshState(3);
   giveCard(state, 'A006B', 'P1');
-  state.players[0].resources.K = 4;
+  state.players[0].resources.K = 6;
   const plainScore = evaluator.score(state, 'P1');
-  check('monumentIncentiveAware credits 歓楽街LV2+王都建設 (round3=500) with exactly 4K held', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 500);
+  check('monumentIncentiveAware credits 歓楽街LV2+王都建設 (round3=500) with exactly 6K held', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 500);
 }
 {
   // Same setup, but only 1K -- below even the group's cheapest threshold (凱旋門/円形闘技場, both now
@@ -990,12 +991,12 @@ index.raw.QST = [
   // other by K amount alone the way the old, differently-valued thresholds allowed). Exactly 2K reaches
   // ONLY 凱旋門 and 円形闘技場 (both 2K), not 王都建設/中央広場/聖王城 (all 4K) -- of the two reachable
   // ones, 凱旋門 is earlier in priority order (王都建設 > 中央広場 > 凱旋門 > 聖王城 > 円形闘技場), so it
-  // credits, not 円形闘技場.
+  // credits, not 円形闘技場. 2026-12-14: 酒場LV2が3個払いになり、2K/4K -> 3K/6K。
   const state = freshState(3);
   giveCard(state, 'A006B', 'P1');
-  state.players[0].resources.K = 2;
+  state.players[0].resources.K = 3;
   const plainScore = evaluator.score(state, 'P1');
-  check('With exactly 2K (only 凱旋門/円形闘技場 reachable), credits 凱旋門 (round3=200) by priority order', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 200);
+  check('With exactly 3K (only 凱旋門/円形闘技場 reachable), credits 凱旋門 (round3=200) by priority order', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 200);
 }
 {
   // 18K clears every target's threshold (all are now 2K or 4K), and the opponent's die is 9 -- meets

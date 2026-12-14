@@ -882,12 +882,12 @@
       "VP": 0,
       "LEVEL": 1,
       "ONCE": "",
-      "TAP": "ADD(3K)",
+      "TAP": "ADD(4K)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると〇３個を得る\nラテン名アグリコラ"
+      "INST": "タップすると〇4個を得る"
     },
     {
       "ID": "C202A",
@@ -1960,9 +1960,9 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(2ANY,5Z)",
+      "ACTION": "CHANGE(3ANY,5Z)",
       "fee": "K",
-      "INST": "資源2個を人脈5個に変換する\n〇以外の資源でもよい"
+      "INST": "資源3個を人脈5個に変換する\n〇以外の資源でもよい"
     },
     {
       "ID": "AREA007B",
@@ -2077,9 +2077,9 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(2ANY,7Z)",
+      "ACTION": "CHANGE(3ANY,7Z)",
       "fee": "2K",
-      "INST": "資源2個を人脈7個に変換する\n〇以外の資源でもよい"
+      "INST": "資源3個を人脈7個に変換する\n〇以外の資源でもよい"
     },
     {
       "ID": "AREA007C",
