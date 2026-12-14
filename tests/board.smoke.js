@@ -2302,22 +2302,24 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   });
 }
 {
-  // Real data (2026-12-15, per user「交渉術と土木のLV1 食料1を払うように」): B004A(交渉術LV1)/B006A(土木技術LV1)
-  // TAP = PAY(K);BUILD((A,B,C,M),N) -- 〇0個ではタップできず、〇があれば1個払ってカード獲得の選択に進む。
+  // Real data (2026-12-15, per user「交渉術と土木のLV1 食料1を払うように」→「内部的には 資源一つ にしておいて」):
+  // B004A(交渉術LV1)/B006A(土木技術LV1) TAP = PAY(ANY);BUILD((A,B,C,M),N) -- どの資源でも1個(〇から先、無ければ一番多い資源)。
+  // 資源が1個も無ければタップできない。
   for (const faceId of ['B004A', 'B006A']) {
-    for (const k of [0, 3]) {
+    for (const [res, want] of [[{}, null], [{ K: 3 }, { K: 2 }], [{ B: 1, C: 2 }, { B: 1, C: 1 }], [{ Z: 1 }, { Z: 0 }]]) {
       const state = freshStateWithShops();
       const p1 = player(state, 'P1');
       const tapInst = createCardInstance(faceId);
       tapInst.ownerId = 'P1';
       state.cards[tapInst.physicalId] = tapInst;
       p1.ownedCardPhysicalIds.push(tapInst.physicalId);
-      p1.resources.K = k;
+      for (const r of ['K', 'A', 'B', 'C', 'Z']) p1.resources[r] = res[r] || 0;
       const result = board.useBareTapAbility(state, index, { playerId: 'P1' }, tapInst.physicalId);
-      if (k === 0) {
-        check(`${faceId} real data: tapping with 0K fails (INSUFFICIENT_RESOURCES K)`, [result.success, result.reason, result.resource], [false, 'INSUFFICIENT_RESOURCES', 'K']);
+      if (!want) {
+        check(`${faceId} real data: tapping with no resources fails (INSUFFICIENT_RESOURCES)`, [result.success, result.reason], [false, 'INSUFFICIENT_RESOURCES']);
       } else {
-        check(`${faceId} real data: tapping with 3K pays 1K and returns a pendingBuild`, [result.success, !!result.pendingBuild, p1.resources.K], [true, true, 2]);
+        const after = {}; for (const r of Object.keys(want)) after[r] = p1.resources[r];
+        check(`${faceId} real data: tapping with ${JSON.stringify(res)} pays 1 resource -> ${JSON.stringify(want)} and returns a pendingBuild`, [result.success, !!result.pendingBuild, after], [true, true, want]);
       }
     }
   }

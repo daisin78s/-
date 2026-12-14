@@ -1070,7 +1070,25 @@ function runAdd(state, index, context, cmd) {
  * than a bespoke check, so e.g. Z-substitution for K works identically here too. */
 function runPay(state, index, context, cmd) {
   const items = cmd.items.map((item) => ({ resource: item.resource, count: evalCountNode(state, index, context.playerId, item.count) }));
-  return payCostList(state, index, context.playerId, items);
+  // PAY(ANY) = どの資源でも1個払う (2026-12-15, per user 交渉術LV1/土木技術LV1「内部的には 資源一つ にしておいて」)。
+  // 払い方はCHANGE(ANY,...)と同じ(resolveAnyPayment: 選んだ内訳があればそれ、無ければ〇から先・足りない分は一番多い資源から)。
+  // ANY以外の分を先に確かめて、両方払える時だけ払う(片方だけ払われないように)。
+  const anyCount = items.filter((it) => it.resource === 'ANY').reduce((s, it) => s + it.count, 0);
+  if (anyCount === 0) return payCostList(state, index, context.playerId, items);
+  const fixed = items.filter((it) => it.resource !== 'ANY');
+  const player = getPlayer(state, context.playerId);
+  const fixedResolution = resolvePayment(state, index, context.playerId, fixed);
+  if (!fixedResolution.ok) { player.anyPaymentChoice = null; return { success: false, reason: 'INSUFFICIENT_RESOURCES', resource: fixedResolution.resource }; }
+  const rest = { ...player.resources };
+  for (const it of fixedResolution.items) rest[it.resource] = (rest[it.resource] || 0) - it.count;
+  const saved = player.resources;
+  player.resources = rest;
+  const anyPay = resolveAnyPayment(player, anyCount, anyPayPrimary(state, index, context.playerId));
+  player.resources = saved;
+  if (!anyPay) return { success: false, reason: 'INSUFFICIENT_RESOURCES', resource: 'ANY' };
+  for (const it of fixedResolution.items) tryPay(state, context.playerId, it.resource, it.count);
+  for (const r of Object.keys(anyPay)) if (anyPay[r] > 0) tryPay(state, context.playerId, r, anyPay[r]);
+  return { success: true };
 }
 
 /* どの資源でも払える支払い (CHANGE(ANY,...)) (2026-11-25, per user「パンとサーカス 孤児院 食料だけじゃなくて どんな資源でも払えるようにした方が」+ 回答: 〇から先・足りない分は一番多い資源から / 人もAIも選べる / 支払いは強制)。

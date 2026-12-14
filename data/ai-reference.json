@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "e2821556d67c14c1",
- "generatedAt": "2026-12-14T15:00:32.409Z",
+ "gameDataVersion": "669c1b1ed5d5c90a",
+ "generatedAt": "2026-12-14T15:07:12.795Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -323,7 +323,7 @@
    "VP": 0,
    "LEVEL": 1,
    "AUTO": "M",
-   "TAP": "PAY(K);BUILD((A,B,C,M),1)",
+   "TAP": "PAY(ANY);BUILD((A,B,C,M),1)",
    "inst": "〇1個を払って⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要"
   },
   "B005A": {
@@ -342,7 +342,7 @@
    "COST": "2B,1C",
    "VP": 0,
    "LEVEL": 1,
-   "TAP": "PAY(K);BUILD((A,B,C,M),4)",
+   "TAP": "PAY(ANY);BUILD((A,B,C,M),4)",
    "inst": "〇1個を払って⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"
   },
   "B201A": {
