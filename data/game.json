@@ -1031,13 +1031,13 @@
       "COST": "1A,2C",
       "VP": 1,
       "LEVEL": 2,
-      "ONCE": "UNTAP_CHOICE(SELF,3)",
+      "ONCE": "UNTAP_CHOICE(SELF,2)",
       "TAP": "ADD(wD)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "即座にカードを3枚選んでアンタップする\nタップすると🎲を得る"
+      "INST": "即座にカードを2枚選んでアンタップする\nタップすると🎲を得る"
     },
     {
       "ID": "C301B",
