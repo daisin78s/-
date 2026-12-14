@@ -1,8 +1,8 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
-{"date":"2026-12-14","ver":"1.3846","id":"AREA001C","name":"エリア 小麦畑LV2","kind":"変更","changes":[{"label":"スロット4","before":"EX","after":"NONE"},{"label":"効果","before":"〇7個を得る","after":"〇8個を得る"}]},
-{"date":"2026-12-14","ver":"1.3846","id":"AREA001B","name":"エリア 小麦畑LV1","kind":"変更","changes":[{"label":"スロット4","before":"EX","after":"NONE"},{"label":"効果","before":"〇6個を得る","after":"〇7個を得る"}]},
+{"date":"2026-12-14","ver":"1.3846","id":"AREA001C","name":"エリア 小麦畑LV2","kind":"強化","changes":[{"label":"スロット4","before":"EX","after":"NONE"},{"label":"効果","before":"〇7個を得る","after":"〇8個を得る"}]},
+{"date":"2026-12-14","ver":"1.3846","id":"AREA001B","name":"エリア 小麦畑LV1","kind":"強化","changes":[{"label":"スロット4","before":"EX","after":"NONE"},{"label":"効果","before":"〇6個を得る","after":"〇7個を得る"}]},
 {"date":"2026-12-14","ver":"1.3844","id":"B202A","name":"測量術LV1","kind":"強化","changes":[{"label":"効果","before":"⤵カード一枚を獲得する\nダイス目は6\n通常通り資源は必要","after":"⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"}]},
 {"date":"2026-12-14","ver":"1.3844","id":"B006A","name":"土木技術LV1","kind":"弱体化","changes":[{"label":"効果","before":"⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要","after":"⤵カード一枚を獲得する\nダイス目は6\n通常通り資源は必要"}]},
 {"date":"2026-12-14","ver":"1.3843","id":"JOB012","name":"異端者","kind":"強化","changes":[{"label":"効果","before":"支配者のいないエリアにダイスを置いたとき\nそのエリアがレベル１であるように効果を得て、使用料は捨てられる","after":"自分が支配していないエリアにダイスを置いたとき１つ上のレベルとして扱う"}]},
