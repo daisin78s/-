@@ -221,9 +221,17 @@ function storySayThen(id, next, extraMs, textOverride) {
 }
 function storySayMore(id, lines, k, next) {
   if (k >= lines.length) { next(); return; }
-  const go = () => storySayMore(id, lines, k + 1, next);
-  storySay(`${id}#${k + 2}`, (text) => (text ? storyWaitNext(go) : go()), lines[k], true);
+  const lineId = `${id}#${k + 2}`;
+  const glow = STORY_MORE_LINE_GLOW[lineId];
+  if (glow) storySetGlow(glow());
+  const go = () => { if (glow) storySetGlow([]); storySayMore(id, lines, k + 1, next); };
+  storySay(lineId, (text) => (text ? storyWaitNext(go) : go()), lines[k], true);
 }
+/** 続きのセリフ(「S006#3」= S006の3文目)の間だけ光らせる物 (2026-12-15, per user「農園なら食料３つもらえるってわけさ の時
+ * 農園の効果の部分を光らせて」)。 */
+const STORY_MORE_LINE_GLOW = {
+  'S006#3': () => [storyTileSelector(STORY_FARM_MAP_ID, '.map-tile__action')],
+};
 
 /** 全文が出たセリフで「次へ」を待つ。高速スキップ中はすぐ進む。 */
 function storyWaitNext(next) {
@@ -1008,8 +1016,19 @@ function storyStartAsks(asks, hooks) {
       if (!run.log.some((entry) => entry.id === logId)) run.log.push({ id: logId, text: ask.label, speaker: 'あなた' });
       const lines = ask.answers || [];
       let i = 0;
+      // 答えごとの見た目 (2026-12-15, per user「ここが皇帝宮殿だよ のとき キャラとセリフがかぶるので この時だけ セリフを上段に」
+      // 「その時皇帝宮殿光らせて」): ask.dialogTop[i] ならセリフ枠を上に、ask.glowAt[i]() の要素を光らせる(次の答えで元に戻す)。
+      let savedGlow = null;
+      const applyLineLook = (k) => {
+        const glow = ask.glowAt && ask.glowAt[k];
+        if (glow) { if (savedGlow === null) savedGlow = (run.glowSelectors || []).slice(); storySetGlow(glow()); }
+        else if (savedGlow !== null) { storySetGlow(savedGlow); savedGlow = null; }
+        run.dom.dialog.classList.toggle('story-dialog--top', !!(ask.dialogTop && ask.dialogTop[k]));
+      };
+      run.askLookReset = () => applyLineLook(-1);
       const step = () => {
         if (stopped || storyRun !== run) return;
+        applyLineLook(i);
         if (i >= lines.length) {
           storyHidePointer();
           storyHideDialog();
@@ -1065,8 +1084,14 @@ function storyStartAsks(asks, hooks) {
     wrap.remove();
     storyHidePointer();
     if (run.narratorOverlay) { run.narratorOverlay.remove(); run.narratorOverlay = null; }
+    if (run.askLookReset) { run.askLookReset(); run.askLookReset = null; }
     if (busy) { run.waitingNext = null; run.typeFinish = null; run.dom.nextHint.hidden = true; }
   };
+}
+
+/** selector に合う物のうち、画面に見えている(大きさのある)最初の物。 */
+function storyVisibleNode(selector) {
+  return [...document.querySelectorAll(selector)].find((n) => n.getBoundingClientRect().width > 0) || null;
 }
 
 /** 選んでいる手元のダイスの目(1個だけ選んでいる時)。選んでいなければ null。 */
@@ -1210,7 +1235,12 @@ function storySceneCastle() {
         dieValues: remaining,
         goalText: '「皇帝宮殿」にダイスを置く',
         // S016はセリフから、あなたのセリフ「皇帝宮殿とは」に(2026-12-15 ストーリー.xlsx)。「ここが皇帝宮殿だよ」で皇帝宮殿を指す。
-        asks: storyAsksOf('S016').map((ask) => ({ ...ask, pointAt: [() => storyTileNode(STORY_CASTLE_MAP_ID)] })),
+        asks: storyAsksOf('S016').map((ask) => ({
+          ...ask,
+          pointAt: [() => storyTileNode(STORY_CASTLE_MAP_ID)],
+          dialogTop: [true], // 指さすアレクとセリフ枠が重なるので、この答えだけセリフを上に
+          glowAt: [() => [storyTileSelector(STORY_CASTLE_MAP_ID)]],
+        })),
         extraDetect: () => typeof pendingBuildChoice !== 'undefined' && !!pendingBuildChoice,
         onPlaced: storySceneAcquire,
       });
@@ -1225,12 +1255,17 @@ function storySceneAcquire() {
     // S018とS019が入れ替わった)。
     storySayThen('S018', () => {
       storySetGlow(['#build-choice-overlay .shop-card__cost']);
+      // S019の間はちびキャラアレクがコストを、S020の間はカードを指さす (2026-12-15, per user「いれて」-- ChatGPTの案
+      // 「ちびキャラがカードのコスト部分を指す」「ちびキャラがカードを指す」)。
+      storyShowPointer(storyVisibleNode('#build-choice-overlay .shop-card__cost'));
       storySayThen('S019', () => {
         storySetGlow([]);
+        storyShowPointer(storyVisibleNode('#build-choice-overlay .shop-card'));
         storySay('S020', () => {
           run.blockBuildChoice = false;
           storyShowGoal('カードをクリックする');
           storyWhenVisualsIdle(() => {
+            storyHidePointer();
             storyShowGoal('');
             storyLater(() => {
               storySetGlow([storyTileSelector(STORY_CITY_MAP_ID)]);
