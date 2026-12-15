@@ -1,9 +1,6 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
-{"date":"2026-12-15","ver":"1.3854","id":"AREA009C","name":"エリア 元老院LV2","kind":"弱体化","changes":[{"label":"スロット5","before":"ANY","after":"EX"},{"label":"スロット6","before":"EX","after":"NONE"}]},
-{"date":"2026-12-15","ver":"1.3854","id":"AREA009B","name":"エリア 元老院LV1","kind":"弱体化","changes":[{"label":"スロット5","before":"ANY","after":"EX"},{"label":"スロット6","before":"EX","after":"NONE"}]},
-{"date":"2026-12-15","ver":"1.3854","id":"AREA009A","name":"エリア 元老院","kind":"弱体化","changes":[{"label":"スロット6","before":"ANY","after":"NONE"}]},
 {"date":"2026-12-15","ver":"1.3852","id":"B006A","name":"土木技術LV1","kind":"弱体化","changes":[{"label":"効果","before":"⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要","after":"〇1個を払って⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"}]},
 {"date":"2026-12-15","ver":"1.3852","id":"B004A","name":"交渉術LV1","kind":"弱体化","changes":[{"label":"効果","before":"⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要","after":"〇1個を払って⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要"}]},
 {"date":"2026-12-14","ver":"1.3848","id":"AREA007B","name":"エリア 訓練場LV1","kind":"強化","changes":[{"label":"効果","before":"資源2個を追加色ダイスに変換する","after":"資源1個を追加色ダイスに変換する"},{"label":"使用料","before":"〇1個","after":"〇2個"}]},

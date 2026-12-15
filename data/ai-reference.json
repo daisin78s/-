@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "1d04c79cb19c2b29",
- "generatedAt": "2026-12-15T01:01:15.229Z",
+ "gameDataVersion": "f7aa763160d53db3",
+ "generatedAt": "2026-12-15T10:03:51.932Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1055,7 +1055,7 @@
    "SLOT3": "ANY",
    "SLOT4": "ANY",
    "SLOT5": "ANY",
-   "SLOT6": "NONE",
+   "SLOT6": "ANY",
    "ACTION": "BUILD()"
   },
   "AREA010A": {
@@ -1163,8 +1163,8 @@
    "SLOT2": "ANY",
    "SLOT3": "ANY",
    "SLOT4": "ANY",
-   "SLOT5": "EX",
-   "SLOT6": "NONE",
+   "SLOT5": "ANY",
+   "SLOT6": "EX",
    "fee": "K",
    "ACTION": "BUILD();ADD(2K)"
   },
@@ -1274,8 +1274,8 @@
    "SLOT2": "ANY",
    "SLOT3": "ANY",
    "SLOT4": "ANY",
-   "SLOT5": "EX",
-   "SLOT6": "NONE",
+   "SLOT5": "ANY",
+   "SLOT6": "EX",
    "fee": "2K",
    "ACTION": "BUILD();ADD(2K,BZ)"
   },
