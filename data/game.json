@@ -1868,7 +1868,7 @@
       "SLOT3": "ANY",
       "SLOT4": "ANY",
       "SLOT5": "ANY",
-      "SLOT6": "ANY",
+      "SLOT6": "NONE",
       "ACTION": "BUILD()",
       "fee": "",
       "INST": ""
@@ -1984,8 +1984,8 @@
       "SLOT2": "ANY",
       "SLOT3": "ANY",
       "SLOT4": "ANY",
-      "SLOT5": "ANY",
-      "SLOT6": "EX",
+      "SLOT5": "EX",
+      "SLOT6": "NONE",
       "ACTION": "BUILD();ADD(2K)",
       "fee": "K",
       "INST": ""
@@ -2101,8 +2101,8 @@
       "SLOT2": "ANY",
       "SLOT3": "ANY",
       "SLOT4": "ANY",
-      "SLOT5": "ANY",
-      "SLOT6": "EX",
+      "SLOT5": "EX",
+      "SLOT6": "NONE",
       "ACTION": "BUILD();ADD(2K,BZ)",
       "fee": "2K",
       "INST": ""
