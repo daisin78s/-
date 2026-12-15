@@ -687,7 +687,10 @@ function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintId
   // 見逃さないように(このあとのrender()ですぐ「置いた」と判定される)。
   const beforeByMap = Object.fromEntries(targets.map((m) => [m, run.placementBaseline[m] || 0]));
   let placed = false;
-  let stopHint = hintLineId ? storyStartHint(hintLineId, hintIdleMs, hintText) : () => {};
+  // あなたのセリフ(質問)が出ている間は、アレクのセリフ(5秒ごとのヒントも)は出さない (2026-12-15, per user「あなた の
+  // セリフが出てるときは アレクのセリフは出ないようにして」)。質問がある場面ではヒントを始めず、質問が出たらセリフ欄も消す。
+  const hasAsks = !!(asks && asks.length > 0);
+  let stopHint = hintLineId && !hasAsks ? storyStartHint(hintLineId, hintIdleMs, hintText) : () => {};
   // あなたのセリフ(質問)。答えている間はヒントを止め、答え終わったら戻す。
   let stopAsks = () => {};
   run.onRender = (state) => {
@@ -713,9 +716,9 @@ function storyWaitForPlacement({ mapIds, dieValues, goalText, hintLineId, hintId
   storyShowGoal(goalText);
   if (!placed && asks && asks.length > 0) {
     stopAsks = storyStartAsks(asks, {
-      hideDialog: !!hideDialogOnAsk,
+      hideDialog: true, // hideDialogOnAsk は今はいつも(上の「あなたのセリフが出ている間は…」)
       onStart: () => { stopHint(); stopHint = () => {}; },
-      onEnd: () => { if (!placed && hintLineId) stopHint = storyStartHint(hintLineId, hintIdleMs, hintText); },
+      onEnd: () => {},
     });
   }
 }
@@ -1193,7 +1196,9 @@ function storySceneCity() {
         mapIds: [STORY_CITY_MAP_ID],
         dieValues: [1, 3],
         goalText: '「ローマ市街」にダイスを置く',
-        hintLineId: 'S010',
+        // S010のアレクのセリフ(5秒ごとのヒント)は無くなった。あなたのセリフ「ダイスはどこにでも置けるの？」が出たら、
+        // セリフ欄も消す (2026-12-15, per user「ダイスはどこにでも置けるの？ の時は アレクのセリフはなし」)。
+        hideDialogOnAsk: true,
         // あなたのセリフ「ANYとは」(2026-12-12)。ダイス目のスロット → ANYスロットの順に指さす。
         asks: storyAsksOf('S010').map((ask) => ({
           ...ask,
