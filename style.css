@@ -7438,12 +7438,15 @@ body.story-hide-dice #players .player-panel .die {
   white-space: pre-wrap;
   font-weight: 600;
 }
+/* 今やることの帯: 右上に (2026-12-16, per user「農園にダイスを置く などの 帯 これのせいで エリアが狭くなるので エリアを
+   狭くしないように 左上 ではなく もう少し 右側に」)。前は左上に出してエリアの盤を帯の高さぶん下げていたが、下げるのをやめ、
+   第1章で使わない右側の列の上に出す。 */
 .story-goal {
   position: absolute;
   top: 2px;
-  left: 0;
-  padding: 5px 18px 5px 14px;
-  border-radius: 0 10px 10px 0;
+  right: 0;
+  padding: 5px 14px 5px 18px;
+  border-radius: 10px 0 0 10px;
   background: var(--accent);
   color: #fff;
   font-size: 15px;
@@ -7452,9 +7455,6 @@ body.story-hide-dice #players .player-panel .die {
   z-index: 4;
 }
 .story-goal[hidden] { display: none; }
-@media (max-width: 760px), (max-height: 500px) {
-  body.story-mode.story-goal-shown #board-area > #board { padding-top: 38px; }
-}
 .story-close {
   position: absolute;
   bottom: 6px;

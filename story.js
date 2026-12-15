@@ -309,7 +309,11 @@ function storyShowGoal(text) {
   // (2026-12-12, per user「農園にダイスを置く が 「農園」の文字を隠していて わからない」)。
   document.body.classList.toggle('story-goal-shown', !!text);
   if (text) {
-    goal.animate([{ transform: 'translateX(-110%)' }, { transform: 'translateX(0)' }],
+    // 右端はエリアの盤の右端にそろえる(右の手元のダイスの欄を隠さない)。
+    const board = document.getElementById('board-area');
+    const rect = board ? board.getBoundingClientRect() : null;
+    goal.style.right = rect && rect.width ? `${Math.max(0, window.innerWidth - rect.right)}px` : '';
+    goal.animate([{ transform: 'translateX(110%)' }, { transform: 'translateX(0)' }],
       { duration: 380, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
   }
 }
