@@ -86,6 +86,11 @@ def main():
                 last_ask["answers"].append({"text": voice, "by": "天の声"})
             if chibi:
                 last_ask["answers"].append({"text": chibi, "by": chibi_name or "ちびキャラ"})
+        # IDの無い行のセリフ (2026-12-15, per user「ファンファーレの後に ありがとう」): 直前のIDのセリフの続き。
+        # more: [文, ...] として付け、story.js の storySayThen がそのIDのセリフの後に「次へ」で順に出す。
+        if not row_id and text and last_id is not None and last_ask is None:
+            script.setdefault(last_id, {}).setdefault("more", []).append(text)
+            continue
         if not row_id or not text:
             continue
         entry = script.setdefault(row_id, {})

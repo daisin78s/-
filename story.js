@@ -214,7 +214,15 @@ function storySay(id, onTyped, textOverride, waitsForNext) {
 
 /** セリフを出して、「次へ」(セリフ枠のタップ)でnext()。extraMsは昔の自動送りの待ちの延長で、今は使わない。 */
 function storySayThen(id, next, extraMs, textOverride) {
-  storySay(id, (text) => (text ? storyWaitNext(next) : next()), textOverride, true);
+  // IDの無い行の続きのセリフ(storyLine(id).more、2026-12-15)は、そのセリフの後に「次へ」で順に出す。
+  const more = textOverride === undefined ? (storyLine(id).more || []) : [];
+  const after = more.length ? () => storySayMore(id, more, 0, next) : next;
+  storySay(id, (text) => (text ? storyWaitNext(after) : after()), textOverride, true);
+}
+function storySayMore(id, lines, k, next) {
+  if (k >= lines.length) { next(); return; }
+  const go = () => storySayMore(id, lines, k + 1, next);
+  storySay(`${id}#${k + 2}`, (text) => (text ? storyWaitNext(go) : go()), lines[k], true);
 }
 
 /** 全文が出たセリフで「次へ」を待つ。高速スキップ中はすぐ進む。 */
@@ -753,8 +761,9 @@ function storyResourceBadge(resource) {
 }
 
 /** 表示を止めていた資源の変化を見せる: fromの資源が光って、toの資源の所へ飛んでいき、本当の数に変わる。 */
-function storyShowResourceChange(from, to, onDone) {
+function storyShowResourceChange(from, to, onDone, viaMapId) {
   const run = storyRun;
+  if (viaMapId) { storyShowResourceChangeVia(from, to, onDone, viaMapId); return; }
   const fromBadge = storyResourceBadge(from);
   if (fromBadge) fromBadge.classList.add('change-highlight');
   storyLater(() => {
@@ -781,6 +790,66 @@ function storyShowResourceChange(from, to, onDone) {
         storyLater(() => target.classList.remove('change-highlight'), 900);
       }
       onDone();
+    };
+  }, 600);
+}
+
+/** 資源が変わる演出・エリア経由 (2026-12-15, per user「お礼に君の「食料」を全部「権力」に変えてあげるよ の時 食料3が 左にとんで
+ * ローマ市街 のあたりで 権力に代わり 戻る アクションが欲しい」): from の資源が viaMapId のエリアまで飛んで、そこで to の資源に
+ * 変わり、to の資源の場所へ戻る。 */
+function storyShowResourceChangeVia(from, to, onDone, viaMapId) {
+  const run = storyRun;
+  const fromBadge = storyResourceBadge(from);
+  if (fromBadge) fromBadge.classList.add('change-highlight');
+  storyLater(() => {
+    const a = fromBadge ? fromBadge.getBoundingClientRect() : null;
+    run.resourceOverride = null;
+    render(STATE);
+    const toBadge = storyResourceBadge(to);
+    const tile = storyTileNode(viaMapId);
+    if (!a || !toBadge || !tile) { onDone(); return; }
+    const b = toBadge.getBoundingClientRect();
+    const t = tile.getBoundingClientRect();
+    const cx = t.left + t.width / 2;
+    const cy = t.top + t.height / 2;
+    const place = (node, rect) => {
+      node.classList.remove('change-highlight');
+      node.classList.add('resource-exchange-flyer');
+      node.style.visibility = '';
+      Object.assign(node.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+      document.body.appendChild(node);
+      return node;
+    };
+    const flyer = place(fromBadge.cloneNode(true), a);
+    const back = toBadge.cloneNode(true);
+    toBadge.style.visibility = 'hidden';
+    const ease = 'cubic-bezier(0.4, 0, 0.2, 1)';
+    const toTile = { x: cx - (a.left + a.width / 2), y: cy - (a.top + a.height / 2) };
+    // 1. 食料がエリアまで飛ぶ
+    const go = flyer.animate([{ transform: 'translate(0, 0) scale(1)' }, { transform: `translate(${toTile.x}px, ${toTile.y}px) scale(1.4)` }],
+      { duration: 650, easing: ease, fill: 'forwards' });
+    go.onfinish = () => {
+      // 2. エリアの上で権力に変わる
+      flyer.remove();
+      const changed = place(back, { left: cx - b.width / 2, top: cy - b.height / 2, width: b.width, height: b.height });
+      const pop = changed.animate([{ transform: 'scale(0.6)', opacity: 0.3 }, { transform: 'scale(1.7)', opacity: 1 }, { transform: 'scale(1.4)', opacity: 1 }],
+        { duration: 420, easing: 'ease-out', fill: 'forwards' });
+      pop.onfinish = () => storyLater(() => {
+        // 3. 権力の場所へ戻る
+        const home = { x: b.left - (cx - b.width / 2), y: b.top - (cy - b.height / 2) };
+        const ret = changed.animate([{ transform: 'translate(0, 0) scale(1.4)' }, { transform: `translate(${home.x}px, ${home.y}px) scale(1)` }],
+          { duration: 650, easing: ease, fill: 'forwards' });
+        ret.onfinish = () => {
+          changed.remove();
+          const target = storyResourceBadge(to);
+          if (target) {
+            target.style.visibility = '';
+            target.classList.add('change-highlight');
+            storyLater(() => target.classList.remove('change-highlight'), 900);
+          }
+          onDone();
+        };
+      }, 250);
     };
   }, 600);
 }
@@ -967,6 +1036,20 @@ function storyStartAsks(asks, hooks) {
         if (speakerKey) storySetSpeaker(speakerKey);
         storyShowPointer(line.by === 'アレク' && pointAt ? pointAt() : null);
         storySayThen(id, step, undefined, line.text);
+        // ask.advanceWhen[i]: その答えの間に条件が満たされたら(例: 光っているダイスを選んだ)、「次へ」を押さなくても次の答えへ
+        // (2026-12-15, per user「まずは光っているダイスを選んでみてよ。の時 … ダイスをクリックしたら 次のセリフが出るように」)。
+        // 出した時にもう満たされていれば、いつも通り「次へ」で進む。
+        const advanceWhen = ask.advanceWhen && ask.advanceWhen[i - 1];
+        if (advanceWhen && !advanceWhen()) {
+          const seq = run.dialogSeq;
+          const timer = setInterval(() => {
+            if (stopped || storyRun !== run || run.dialogSeq !== seq) { clearInterval(timer); return; }
+            if (run.paused || !advanceWhen()) return;
+            clearInterval(timer);
+            if (run.typeFinish) run.typeFinish();
+            if (run.waitingNext) storyAdvance();
+          }, 150);
+        }
       };
       step();
     });
@@ -984,6 +1067,13 @@ function storyStartAsks(asks, hooks) {
     if (run.narratorOverlay) { run.narratorOverlay.remove(); run.narratorOverlay = null; }
     if (busy) { run.waitingNext = null; run.typeFinish = null; run.dom.nextHint.hidden = true; }
   };
+}
+
+/** 選んでいる手元のダイスの目(1個だけ選んでいる時)。選んでいなければ null。 */
+function storySelectedHandDieValue() {
+  if (typeof selectedDieIds === 'undefined' || selectedDieIds.length !== 1) return null;
+  const die = storyPlayer('P1').dice.find((d) => d.id === selectedDieIds[0]);
+  return die && !die.placedMapId && !die.passed ? die.value : null;
 }
 
 /** 光っているダイス(手元)。value を指定すればその目の物。 */
@@ -1046,7 +1136,9 @@ function storySceneFarm() {
           // S005: 5秒ごとのアレクのヒントはやめて、あなたのセリフ「ダイスの置き方を教えて」に(2026-12-12)。S007は台本から消えた。
           asks: storyAsksOf('S005').map((ask) => ({
             ...ask,
-            pointAt: [() => storyGlowingHandDie(6), () => storyEmptySlot(STORY_FARM_MAP_ID, 6)],
+            // 答え: 「このゲームでは…」(指さし無し)→「まずは光っているダイスを…」(ダイスを指す。選んだら次へ)→「次に農園の…スロット」。
+            pointAt: [null, () => storyGlowingHandDie(6), () => storyEmptySlot(STORY_FARM_MAP_ID, 6)],
+            advanceWhen: [null, () => storySelectedHandDieValue() === 6],
           })),
           hideDialogOnAsk: true,
           onPlaced: () => storyFanfare(STORY_FARM_MAP_ID, () => storySaySeq(['S006'], storySceneCity)),
@@ -1089,7 +1181,7 @@ function storySceneCity() {
               // S013とS014の間「１秒間がある」(ストーリー.xlsx、2026-11-14)。
               storyHideDialog();
               storyLater(storySceneCastle, 1000);
-            })));
+            })), STORY_CITY_MAP_ID); // 食料がローマ市街まで飛んで権力に変わって戻る(2026-12-15)
             }, undefined, true);
           }));
         },
@@ -1117,7 +1209,8 @@ function storySceneCastle() {
         mapIds: [STORY_CASTLE_MAP_ID],
         dieValues: remaining,
         goalText: '「皇帝宮殿」にダイスを置く',
-        hintLineId: 'S016',
+        // S016はセリフから、あなたのセリフ「皇帝宮殿とは」に(2026-12-15 ストーリー.xlsx)。「ここが皇帝宮殿だよ」で皇帝宮殿を指す。
+        asks: storyAsksOf('S016').map((ask) => ({ ...ask, pointAt: [() => storyTileNode(STORY_CASTLE_MAP_ID)] })),
         extraDetect: () => typeof pendingBuildChoice !== 'undefined' && !!pendingBuildChoice,
         onPlaced: storySceneAcquire,
       });
