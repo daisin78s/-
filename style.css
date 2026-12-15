@@ -7334,7 +7334,7 @@ body.story-hide-dice #players .player-panel .die {
 }
 .story-dialog[hidden] { display: none; }
 /* セリフ枠を上に (story.jsのask.dialogTop、2026-12-15「ここが皇帝宮殿だよ」の時だけ) */
-.story-dialog.story-dialog--top { top: 3%; bottom: auto; }
+.story-dialog.story-dialog--top { top: 40px; bottom: auto; } /* 右上の今やることの帯(高さ約32px)の下 (2026-12-16) */
 /* あなたのセリフ(質問): 右から小さく出る。見た目(立ち絵・名前)なし。 */
 .story-asks {
   position: absolute;

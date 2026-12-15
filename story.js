@@ -968,7 +968,7 @@ function storyAsksOf(id) {
 }
 
 /** 指さすアレクを target のそばに出す(左から指す。左に場所が無ければ左右反転して右から指す)。 */
-function storyShowPointer(target) {
+function storyShowPointer(target, forceFlip) {
   const run = storyRun;
   storyHidePointer();
   if (!run || !target) return;
@@ -980,7 +980,8 @@ function storyShowPointer(target) {
   const fingerY = h * STORY_POINT_FINGER.y;
   let left = rect.left - 2 - fingerX;
   let flip = false;
-  if (left < 0) { flip = true; left = rect.right + 2 - (w - fingerX); }
+  // forceFlip: いつも左右反転して右から指す (2026-12-16、S025)。
+  if (forceFlip || left < 0) { flip = true; left = rect.right + 2 - (w - fingerX); }
   const top = Math.max(0, Math.min(window.innerHeight - h, rect.top + rect.height / 2 - fingerY));
   const img = document.createElement('img');
   img.className = 'story-point';
@@ -1246,8 +1247,10 @@ function storySceneCastle() {
         // S016はセリフから、あなたのセリフ「皇帝宮殿とは」に(2026-12-15 ストーリー.xlsx)。「ここが皇帝宮殿だよ」で皇帝宮殿を指す。
         asks: storyAsksOf('S016').map((ask) => ({
           ...ask,
-          pointAt: [() => storyTileNode(STORY_CASTLE_MAP_ID)],
-          dialogTop: [true], // 指さすアレクとセリフ枠が重なるので、この答えだけセリフを上に
+          // 2つの答えとも、ちびキャラアレクが皇帝宮殿を指さしたまま、セリフは上に (2026-12-16, per user「ここでは資源を使って
+          // カードを獲得できるんだ のセリフの時も ちびキャラのままで セリフは上段」)。
+          pointAt: [() => storyTileNode(STORY_CASTLE_MAP_ID), () => storyTileNode(STORY_CASTLE_MAP_ID)],
+          dialogTop: [true, true], // 指さすアレクとセリフ枠が重なるので、セリフを上に
           glowAt: [() => [storyTileSelector(STORY_CASTLE_MAP_ID)]],
         })),
         extraDetect: () => typeof pendingBuildChoice !== 'undefined' && !!pendingBuildChoice,
@@ -1311,7 +1314,11 @@ function storySceneCardsTab() {
       applyMobileCardsPlayer('P1');
       render(STATE);
       storySetGlow(['#player-cards [data-physical-id="A001"] .shop-card']);
+      // S025の間はちびキャラアレクが左右反転して獲得したカードを指さす (2026-12-16, per user「獲得カードを押すと獲得したカードが
+      // 確認できるんだ のセリフの時 ちびキャラアレクで 左右反転して指さす」)。
+      storyShowPointer(storyVisibleNode('#player-cards [data-physical-id="A001"] .shop-card'), true);
       storySayThen('S025', () => {
+        storyHidePointer();
         storySetGlow(['.mobile-tab-switcher__btn[data-tab-target="board"]']);
         // 資源タブは許さない(フリックで戻る時は資源タブを飛ばしてエリアへ -- main.jsのスワイプ処理)。
         storySetAllowedTabs(['board', 'cards']);
