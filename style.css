@@ -1391,6 +1391,21 @@ body.tutorial-mode .change-highlight {
   50% { box-shadow: 0 0 0 5px var(--change-highlight), 0 0 26px 12px var(--change-highlight); }
 }
 
+/* ストーリー中の「光る」をもっと目立たせる (2026-12-16, per user「ストーリー 黄色く光るのが意外と目立たない もう少し目立つように
+   光らせて」): ストーリーの画面(body.story-mode、第4章の対戦中は外れる)だけ。チュートリアルより枠を太く、光を大きく、
+   明るい黄色の外枠も足して1秒ごとに強く脈打つ。box-shadow/outlineだけなのでレイアウトは崩さない。 */
+body.story-mode .change-highlight {
+  border-color: #ffb300;
+  outline: 3px solid #ffe066;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #ffb300, 0 0 18px 8px rgba(255, 193, 7, 0.9);
+  animation: story-highlight-pulse 1s ease-in-out infinite;
+}
+@keyframes story-highlight-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px #ffb300, 0 0 14px 6px rgba(255, 193, 7, 0.85); outline-color: #ffe066; }
+  50% { box-shadow: 0 0 0 7px #ffb300, 0 0 36px 18px rgba(255, 213, 0, 1); outline-color: #fff3b0; }
+}
+
 /* 「1手ずつ」ペースの事前ハイライト (2026-08-16) -- AIが置こうとしている手札のダイス自体に付く。見た目は
    .change-highlightと同じパルスを流用(box-shadowのみなのでダイスの丸い形を崩さない)。 */
 .change-highlight--pending {
