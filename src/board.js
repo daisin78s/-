@@ -2152,11 +2152,24 @@ function resolveUpgrade(state, index, context, candidate) {
 }
 
 /** Commits a candidate returned by getBuildCandidates(). */
+// 食料長官(JOB002)が反応する、カードに書かれた「数えるだけ」のVP (2026-12-16, per user「食料長官の能力発動する」→
+// 属州を獲得した時も、属州を持っていてあとからエリアを獲得した時も「両方」): 属州(M405)の VP_MODIFIER(AREA_COUNT*3) は
+// player.resources.VP に入らないので、獲得の前後で属州の分のVPが増えた分を「得たVP」として食料長官に渡す。
+const CHEF_COUNTED_LIVE_VP_FACE_IDS = new Set(['M405']);
+function chefCountedLiveVp(state, index, playerId) {
+  return executor.collectVpModifiers(state, index, playerId) - executor.collectVpModifiers(state, index, playerId, CHEF_COUNTED_LIVE_VP_FACE_IDS);
+}
+
 function resolveBuild(state, index, context, candidate) {
   let result;
+  const liveVpBefore = chefCountedLiveVp(state, index, context.playerId);
   if (candidate.type === 'BUILD_NEW') result = resolveBuildNew(state, index, context, candidate);
   else if (candidate.type === 'UPGRADE') result = resolveUpgrade(state, index, context, candidate);
   else throw new executor.ExecutionError(`Unknown build candidate type: ${candidate.type}`);
+  if (result.success) {
+    const liveVpGain = chefCountedLiveVp(state, index, context.playerId) - liveVpBefore;
+    if (liveVpGain > 0) executor.grantChefBonusIfEarned(state, index, context, liveVpGain);
+  }
   // PlayerState.lifeStoryLog (2026-10-19, see its own doc in game-state.js): recorded here rather than
   // inside resolveBuildNew/resolveUpgrade separately, since this is the single point both already funnel
   // through regardless of which path triggered the build (AREA action, bare TAP, QST reward).

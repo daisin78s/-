@@ -202,6 +202,32 @@ function giveJob002(state, playerId) {
   check('Building M001 (記念碑) succeeds', result.success, true);
   check('食料長官: building a monument grants half its printed VP (rounded up)', (p1.resources.K || 0) - beforeK, Math.ceil(getCardRow(index, 'M001').VP / 2));
 }
+// 食料長官 x 属州(M405, VP_MODIFIER(AREA_COUNT*3)) (2026-12-16, per user「両方」): 属州を獲得した時はその時のエリア数x3VP、
+// 属州を持っていてあとからエリアを獲得した時は+3VPを「得たVP」として数える。
+{
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  giveJob002(state, 'P1');
+  for (const faceId of ['A001A', 'A002A']) {
+    const inst = createCardInstance(faceId);
+    inst.ownerId = 'P1';
+    state.cards[inst.physicalId] = inst;
+    p1.ownedCardPhysicalIds.push(inst.physicalId);
+  }
+  state.shops.M.slots.SHOP001 = 'M405';
+  p1.resources.A = 3;
+  const beforeK = p1.resources.K || 0;
+  const result = board.resolveBuild(state, index, { playerId: 'P1' }, { type: 'BUILD_NEW', faceId: 'M405', shopKey: 'M', slotId: 'SHOP001' });
+  check('Building M405 (属州) succeeds', result.success, true);
+  check('食料長官: building 属州 with 2 areas (6VP) grants 3K', (p1.resources.K || 0) - beforeK, 3);
+  p1.resources.A = 2;
+  p1.resources.B = 1;
+  state.shops.NORMAL.slots.SHOP101 = 'A004A';
+  const beforeK2 = p1.resources.K || 0;
+  const result2 = board.resolveBuild(state, index, { playerId: 'P1' }, { type: 'BUILD_NEW', faceId: 'A004A', shopKey: 'NORMAL', slotId: 'SHOP101' });
+  check('Building an area while holding 属州 succeeds', result2.success, true);
+  check('食料長官: a new area while holding 属州 (+3VP) grants 2K', (p1.resources.K || 0) - beforeK2, 2);
+}
 {
   // Initial-RESOURCE-card printed VP is now a LIVE grant (2026-09-23, per user request: "初期資源のVPも
   // バッジで表示されるように" -- see setup.receiveInitialResources' own doc for the full design/tradeoff).
