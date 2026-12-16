@@ -1,6 +1,7 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-16","ver":"1.3868","id":"B301B","name":"パンとサーカスLV2","kind":"強化","changes":[{"label":"効果","before":"ターン終了時、資源2個を2VPに変換する","after":"ターン終了時、資源3個を3VPに変換する"}]},
 {"date":"2026-12-16","ver":"1.3867","id":"JOB008","name":"食料長官","kind":"変更","changes":[{"label":"効果","before":"〇を得ることができるもの：…皇女　孤児院","after":"〇を得ることができるもの：…皇女　孤児院　属州（属州を持っていてエリアを獲得した時も）"}]},
 {"date":"2026-12-16","ver":"1.3864","id":"M405","name":"属州","kind":"変更","changes":[{"label":"名前","before":"巨神像","after":"属州"},{"label":"ダイス","before":">=3","after":">=9"},{"label":"費用","before":"18A/18B/18C","after":"3A"},{"label":"VP","before":"10","after":"なし"},{"label":"効果","before":"なし","after":"支配しているエリア１つにつき3VP"}]},
 {"date":"2026-12-16","ver":"1.3864","id":"M401","name":"宝物庫","kind":"弱体化","changes":[{"label":"ダイス","before":">=9","after":">=10"}]},
