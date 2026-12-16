@@ -13,6 +13,7 @@
  *   group        := '(' arg_list ')'                      // e.g. the inner "(A,B,C)" of "((A,B,C))"
  *   quantity     := NUMBER IDENT ident_suffix?             // e.g. 2A, 3K (literal count)
  *                 | arg '*' ident_tail                     // e.g. COUNT(天)*wD (dynamic/expression count)
+ *   (multiply)    | arg '*' NUMBER                         // e.g. AREA_COUNT*3 (that count times 3)
  *   arith_tail   := SIGNED_NUMBER+                         // e.g. (COUNT(天)-1) -- offsets a dynamic
  *                                                           //   count expression, not a general expression
  *                                                           //   language; not valid on a bare Number/Quantity
@@ -264,9 +265,16 @@ class Parser {
         throw new DslParseError("Cannot use '*' after a literal quantity (e.g. '2A*wD')", this.peek().pos);
       }
       this.consume();
-      const identTok = this.expect('IDENT');
-      const resource = this.parseIdentTail(identTok);
-      node = { type: 'Quantity', count: node, resource };
+      // 掛け算 (2026-12-16, M405/巨神像「ゲーム終了時支配しているエリア1につき3VP」 = VP_MODIFIER_FINAL(AREA_COUNT*3)):
+      // EXPR '*' NUMBER は「その数×N」。'*'の後ろが資源名なら今まで通り EXPR個のその資源。
+      if (this.peek().type === 'NUMBER') {
+        if (node.type === 'Number') throw new DslParseError("Cannot multiply a literal number", this.peek().pos);
+        node = { type: 'BinaryOp', op: '*', left: node, right: { type: 'Number', value: Number(this.consume().value) } };
+      } else {
+        const identTok = this.expect('IDENT');
+        const resource = this.parseIdentTail(identTok);
+        node = { type: 'Quantity', count: node, resource };
+      }
     }
 
     if (this.peek().type === 'COMPARATOR') {

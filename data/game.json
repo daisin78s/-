@@ -171,7 +171,7 @@
     {
       "ID": "M401",
       "NAME": "宝物庫",
-      "DICE": ">=9",
+      "DICE": ">=10",
       "COST": "A",
       "VP": "",
       "ONCE": "",
@@ -226,17 +226,17 @@
     },
     {
       "ID": "M405",
-      "NAME": "巨神像",
-      "DICE": ">=3",
-      "COST": "18A/18B/18C",
-      "VP": 10,
+      "NAME": "属州",
+      "DICE": ">=9",
+      "COST": "3A",
+      "VP": "",
       "ONCE": "",
       "TAP": "",
-      "PASSIVE": "",
+      "PASSIVE": "VP_MODIFIER_FINAL(AREA_COUNT*3)",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": ""
+      "INST": "ゲーム終了時支配しているエリア１つにつき3VP"
     }
   ],
   "A": [

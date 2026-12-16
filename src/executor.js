@@ -728,7 +728,7 @@ function evalCountExprNode(state, index, playerId, node) {
   if (node.type === 'BinaryOp') {
     const left = evalCountExprNode(state, index, playerId, node.left);
     const right = evalCountExprNode(state, index, playerId, node.right);
-    const result = node.op === '+' ? left + right : left - right;
+    const result = node.op === '*' ? left * right : node.op === '+' ? left + right : left - right;
     // A count can't go negative (e.g. COUNT(天)=0 with a "-1" nerf just means "grant nothing", not
     // a debt) -- clamp here rather than relying on callers to guard against it.
     return Math.max(0, result);
