@@ -232,11 +232,11 @@
       "VP": "",
       "ONCE": "",
       "TAP": "",
-      "PASSIVE": "VP_MODIFIER_FINAL(AREA_COUNT*3)",
+      "PASSIVE": "VP_MODIFIER(AREA_COUNT*3)",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": "ゲーム終了時支配しているエリア１つにつき3VP"
+      "INST": "支配しているエリア１つにつき3VP"
     }
   ],
   "A": [

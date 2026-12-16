@@ -74,7 +74,7 @@ function giveCard(state, faceCardId, ownerId) {
   check('At the real GAME_END: 8K -> 8VP added (exactly at the cap)', scoring.computeFinalScore(state, index, 'P1'), 8);
 }
 
-// 属州(M405, 2026-12-16): VP_MODIFIER_FINAL(AREA_COUNT*3) -- ゲーム終了時、支配しているエリア1つにつき3VP(LV2のエリアも1つ)。
+// 属州(M405, 2026-12-16): VP_MODIFIER(AREA_COUNT*3) -- 支配しているエリア1つにつき3VP(LV2のエリアも1つ)、ゲーム中もずっと数える。
 {
   const state = createEmptyGameState('scoring-smoke-M405');
   state.players.push(createPlayer('P1', 'Alice'));
@@ -84,7 +84,7 @@ function giveCard(state, faceCardId, ownerId) {
   giveCard(state, 'A002B', 'P1');
   const areaVp = Number(getCardRow(index, 'A001A').VP || 0) + Number(getCardRow(index, 'A002B').VP || 0);
   state.phase = 'ROUND';
-  check('属州: mid-game adds nothing yet', scoring.computeFinalScore(state, index, 'P1'), areaVp);
+  check('属州: 2 areas (one LV2) -> +6VP mid-game too', scoring.computeFinalScore(state, index, 'P1'), areaVp + 6);
   state.phase = 'GAME_END';
   check('属州: 2 areas (one LV2) -> +6VP at GAME_END', scoring.computeFinalScore(state, index, 'P1'), areaVp + 6);
 }

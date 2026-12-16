@@ -1,7 +1,7 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
-{"date":"2026-12-16","ver":"1.3864","id":"M405","name":"属州","kind":"変更","changes":[{"label":"名前","before":"巨神像","after":"属州"},{"label":"ダイス","before":">=3","after":">=9"},{"label":"費用","before":"18A/18B/18C","after":"3A"},{"label":"VP","before":"10","after":"なし"},{"label":"効果","before":"なし","after":"ゲーム終了時支配しているエリア１つにつき3VP"}]},
+{"date":"2026-12-16","ver":"1.3864","id":"M405","name":"属州","kind":"変更","changes":[{"label":"名前","before":"巨神像","after":"属州"},{"label":"ダイス","before":">=3","after":">=9"},{"label":"費用","before":"18A/18B/18C","after":"3A"},{"label":"VP","before":"10","after":"なし"},{"label":"効果","before":"なし","after":"支配しているエリア１つにつき3VP"}]},
 {"date":"2026-12-16","ver":"1.3864","id":"M401","name":"宝物庫","kind":"弱体化","changes":[{"label":"ダイス","before":">=9","after":">=10"}]},
 {"date":"2026-12-15","ver":"1.3852","id":"B006A","name":"土木技術LV1","kind":"弱体化","changes":[{"label":"効果","before":"⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要","after":"〇1個を払って⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"}]},
 {"date":"2026-12-15","ver":"1.3852","id":"B004A","name":"交渉術LV1","kind":"弱体化","changes":[{"label":"効果","before":"⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要","after":"〇1個を払って⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要"}]},
