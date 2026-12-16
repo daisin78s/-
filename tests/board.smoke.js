@@ -1436,7 +1436,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
 
   const result = board.placeDice(state, index, { playerId: 'P1' }, die.id, 'MAP009', 0); // SLOT1=ANY
   check('Placing on AREA009C succeeds (the BZ it grants covers the otherwise-unaffordable A001A)', result.success, true);
-  check('...the 2K/1BZ grant already landed before the candidate list was built', { K: p1.resources.K, BZ: p1.resources.BZ }, { K: 2, BZ: 1 });
+  check('...the 2BZ grant already landed before the candidate list was built (2026-12-16: ADD(2K,BZ)→ADD(2BZ))', { K: p1.resources.K || 0, BZ: p1.resources.BZ }, { K: 0, BZ: 2 });
   check('...remainingCommands is now empty (the ADD ran eagerly, nothing deferred)', result.actionResult.pendingBuild.remainingCommands, []);
   const a001Candidate = result.actionResult.pendingBuild.candidates.find((c) => c.faceId === 'A001A');
   check('...A001A is present among the candidates', !!a001Candidate, true);
@@ -2005,7 +2005,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const d2 = giveDie(state, 'P1', 4);
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [d1.id, d2.id], 'MAP009');
   check('Group placement (6+4=10) on AREA009C succeeds', result.success, true);
-  check('...the 2K/1BZ grant already landed before the candidate list was built', { K: p1.resources.K, BZ: p1.resources.BZ }, { K: 2, BZ: 1 });
+  check('...the 2BZ grant already landed before the candidate list was built (2026-12-16: ADD(2K,BZ)→ADD(2BZ))', { K: p1.resources.K || 0, BZ: p1.resources.BZ }, { K: 0, BZ: 2 });
   const m004Candidate = result.actionResult.pendingBuild.candidates.find((c) => c.faceId === 'M004');
   check('...M004 is present among the candidates', !!m004Candidate, true);
   check('...and is affordable using the real 2A+1B+2Z plus the newly-granted BZ', board.isCandidateAffordable(state, index, 'P1', m004Candidate), true);
@@ -2766,7 +2766,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K;
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [die1.id, die2.id], 'MAP009');
   check('地主: group placement at 元老院 succeeds (M006 reachable via the combined 3+4=7 buildValue)', result.success, true);
-  check('地主: bonus applies here too -- 2K (AREA009C\'s own ADD(2K,BZ)) + 1K (地主, no prior own color die here) = 3', p1.resources.K - beforeK, 3);
+  check('地主: bonus applies here too -- AREA009C\'s own ADD(2BZ) gives no K (2026-12-16) + 1K (地主, no prior own color die here) = 1', p1.resources.K - beforeK, 1);
   check('...and no VP either (no prior own color die there)', p1.resources.VP || 0, 0);
 }
 

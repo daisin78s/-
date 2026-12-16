@@ -33,6 +33,8 @@ raw['評価値ALL'] = [
   { NAME: '訓練場の支配', 基礎学問: 25 }, // one triangle only -- read symmetrically
   { NAME: '道化師', 訓練場の支配: 12 },
 ];
+// 評価値ALL_LV も進化AIが自動で書きかえるので、ここでは空にする (2026-12-16: 訓練場の支配LV2の数がLV1の組み合わせに混ざってテストがずれた)。
+raw['評価値ALL_LV'] = [];
 // monument-incentive.js's COMBO_TARGETS rows (2026-09-03, per user request: "大いなる導きLV2 や 運命の
 // 導きLV1 2 宮廷人 などの複合でもAIが判断できるように") don't exist in the real 評価値_戦略 sheet yet (the
 // user still needs to add them in game.xlsx with real per-round point values) -- synthetic placeholder
