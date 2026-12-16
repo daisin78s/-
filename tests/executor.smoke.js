@@ -1533,7 +1533,7 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   check('巫女 turn end with 〇5 pays 〇2 for 青〇', run('JOB002', 5), [3, 1, 0]);
   check('パンとサーカスLV1 turn end converts 〇 to VP', run('B301A', 3), [2, 0, 1]);
   check('パンとサーカスLV1 turn end with no 〇 does nothing', run('B301A', 0), [0, 0, 0]);
-  check('パンとサーカスLV2 turn end converts 2〇 to 2VP', run('B301B', 3), [1, 0, 2]);
+  check('パンとサーカスLV2 turn end converts 3〇 to 3VP (2026-12-16: 2個→3個)', run('B301B', 4), [1, 0, 3]);
   check('パンとサーカスLV2 turn end with 1〇 converts 1', run('B301B', 1), [0, 0, 1]);
 }
 
