@@ -79,10 +79,13 @@ function siblingFaceId(faceId) {
 /** 宝物庫(M401)・晩餐会(M403) (2026-12-02, per user「宝物庫と 晩餐会 使用回数の欄に 最終的に獲得したVPを記載」):
  * 「使用回数」の欄は、ゲーム終了時にそのカードで得たVP(VP_MODIFIER_FINAL、上限込み)の平均。 */
 const FINAL_VP_FACES = new Set(['M401', 'M403']);
+/** 属州(M405, VP_MODIFIER(AREA_COUNT*3)) (2026-12-16, per user「属州で 何点取ったか平均が欲しい」): 「使用回数」の欄は、
+ * ゲーム終了時に属州で得たVP(支配しているエリア数x3)の平均。宝物庫・晩餐会と同じく、全部 − 属州を除いた分。 */
+const LIVE_MODIFIER_VP_FACES = new Set(['M405']);
 
 function isUsageEligible(index, id) {
   if (AREA_FEE_FACES.has(id) || id === 'B301A' || id === 'B301B') return true;
-  if (FINAL_VP_FACES.has(id)) return true;
+  if (FINAL_VP_FACES.has(id) || LIVE_MODIFIER_VP_FACES.has(id)) return true;
   if (!/^[BC]\d{3}[AB]$/.test(id)) return false; // only B/C-deck faces can reach the TAP-field check
   return !!getCardRow(index, id).TAP;
 }
@@ -274,6 +277,10 @@ function createAggregate(index, highScoreThreshold, saved) {
           if (FINAL_VP_FACES.has(faceId)) {
             e.usageSum += executor.collectFinalOnlyVpModifiers(state, index, playerId)
               - executor.collectFinalOnlyVpModifiers(state, index, playerId, false, new Set([faceId]));
+          }
+          if (LIVE_MODIFIER_VP_FACES.has(faceId)) {
+            e.usageSum += executor.collectVpModifiers(state, index, playerId)
+              - executor.collectVpModifiers(state, index, playerId, new Set([faceId]));
           }
           const feeForThisCard = (detail.areaFeeByRoundAndCard[round] || {})[faceId];
           if (feeForThisCard !== undefined) e.usageSum += feeForThisCard;
