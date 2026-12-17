@@ -1,7 +1,7 @@
 window.STORY_SENECA_SCRIPT = [
  {
   "text": "",
-  "event": "ダイス３個食料５個でスタート"
+  "event": "ダイス３個食料６個でスタート"
  },
  {
   "text": "",
