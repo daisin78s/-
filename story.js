@@ -882,14 +882,10 @@ function storyWhenVisualsIdle(fn) {
 
 // 天の声 (2026-12-12, per user「ストーリーに 天の声を追加しようと思います」→「セリフとちがう新しい表示方法にしたい」
 // 「初回のみ」)。登場人物ではない語り手の案内を、立ち絵・名前なしで画面の真ん中の枠に出し、タップで次へ。文は
-// ストーリー.xlsxの天の声の列(window.STORY_NARRATOR、tools/story_xlsx_to_js.py)。一度出した文はこの端末では
-// もう出さない。「スマホ版のみ」の文(横向き・全画面のすすめ)はスマホとiPad(タッチの端末)で、ブラウザで開いている
-// 時だけ出す(ホーム画面のアイコンから全画面で開いている時は出さない。その時は「出した」にもしない)。
-const STORY_NARRATOR_SEEN_KEY = 'storyNarratorSeen';
-
-function storyNarratorSeen() {
-  try { const v = JSON.parse(localStorage.getItem(STORY_NARRATOR_SEEN_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
-}
+// ストーリー.xlsxの天の声の列(window.STORY_NARRATOR、tools/story_xlsx_to_js.py)。「スマホ版のみ」の文(横向き・
+// 全画面のすすめ)はスマホとiPad(タッチの端末)で、ブラウザで開いている時だけ出す(ホーム画面のアイコンから全画面で
+// 開いている時は出さない)。ほかの文(「初めに」)は2026-12-19から、下の簡易ルールの選択肢の「初めに」で出す
+// (「初回のみ」はやめた: 選択肢なので何回でも見られる)。
 function storyNarratorIsTouchBrowser() {
   const touch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const standalone = window.navigator.standalone === true
@@ -899,22 +895,67 @@ function storyNarratorIsTouchBrowser() {
 
 function storyHeavenVoice(onDone) {
   const run = storyRun;
-  const seen = storyNarratorSeen();
   // 「スマホ版のみ」の文(横向き・全画面のすすめ)は、全画面にしていない間は何回でも出す(出したことを覚えない)
-  // (2026-12-13, per user「全画面にしてない場合 何回でも出るように」)。ほかの文は初回のみ。
-  const lines = (window.STORY_NARRATOR || [])
-    .filter((line) => (line.mobileOnly ? storyNarratorIsTouchBrowser() : !seen.includes(line.text)));
-  if (!run || lines.length === 0) { onDone(); return; }
+  // (2026-12-13, per user「全画面にしてない場合 何回でも出るように」)。ほかの文(「初めに」)は始まってすぐには
+  // 出さず、下の簡易ルールの選択肢の「初めに」で出す (2026-12-19, per user「冒頭には出てこずに 選択肢に初めにを出す」)。
+  const guide = (window.STORY_NARRATOR || []).some((line) => line.mobileOnly) && storyNarratorIsTouchBrowser()
+    && typeof openFullscreenGuide === 'function';
+  if (!run || !guide) { onDone(); return; }
   // 全画面のすすめは、トップ画面のバナーと同じ画像とちびキャラの説明(main.jsのopenFullscreenGuide)で出す (2026-12-13, per user)。
-  const plain = lines.filter((line) => !line.mobileOnly);
-  const guide = lines.some((line) => line.mobileOnly) && typeof openFullscreenGuide === 'function';
-  const afterPlain = () => {
-    if (!guide) { onDone(); return; }
-    openFullscreenGuide(() => { if (storyRun === run) onDone(); });
+  openFullscreenGuide(() => { if (storyRun === run) onDone(); });
+}
+
+/* 簡易ルールの選択肢 (2026-12-19, per user「はじめに ゲームの流れ の選択肢を作り」→「「全画面の案内」のあとに」
+ * 「ゲームの流れは 見たら選択肢が消える」→「(初めにが)一度見たら見れなくなるので確認がむつかしい そのため 冒頭には
+ * 出てこずに 選択肢に初めにを出す」)。第1章の全画面の案内のあとに「初めに」「ゲームの流れ」「物語を始める」を出す。
+ * 「初めに」は天の声の列の文(window.STORY_NARRATOR のスマホ版のみでない文)、「ゲームの流れ」は簡易ルールシートの
+ * 【ゲームの流れ】の文(window.STORY_RULES、tools/story_xlsx_to_js.py)を天の声の枠で出し、終わったら選択肢に戻る
+ * (見た選択肢はその回の中では消える)。端末には覚えないので、第1章を始めるたびに選択肢が出る。 */
+const STORY_RULES_CH1_TITLES = ['ゲームの流れ'];
+
+function storyRulesMenu(titles, onDone) {
+  const run = storyRun;
+  const intro = (window.STORY_NARRATOR || []).filter((line) => !line.mobileOnly).map((line) => line.text);
+  const sections = [
+    ...(intro.length > 0 ? [{ title: '初めに', lines: intro }] : []),
+    ...(window.STORY_RULES || []).filter((s) => titles.includes(s.title) && s.lines.length > 0),
+  ];
+  const seen = [];
+  const unseen = () => sections.filter((s) => !seen.includes(s.title));
+  if (!run || sections.length === 0) { onDone(); return; }
+  const showMenu = () => {
+    if (storyRun !== run) return;
+    const overlay = el('div', 'story-narrator story-rules-menu');
+    const box = el('div', 'story-narrator__box');
+    const list = el('div', 'story-rules-menu__list');
+    const choose = (fn) => (e) => {
+      e.stopPropagation();
+      overlay.remove();
+      if (run.narratorOverlay === overlay) run.narratorOverlay = null;
+      if (storyRun === run) fn();
+    };
+    for (const section of unseen()) {
+      const btn = el('button', 'story-rules-menu__button', section.title);
+      btn.type = 'button';
+      btn.addEventListener('click', choose(() => {
+        seen.push(section.title);
+        storyNarratorBox(section.lines, showMenu);
+      }));
+      list.appendChild(btn);
+    }
+    const start = el('button', 'story-rules-menu__button story-rules-menu__button--start', '物語を始める');
+    start.type = 'button';
+    start.addEventListener('click', choose(onDone));
+    list.appendChild(start);
+    box.appendChild(list);
+    overlay.appendChild(box);
+    // 枠の外を押しても進まない(選択肢を選ぶまで待つ)。
+    overlay.addEventListener('click', (e) => e.stopPropagation());
+    run.dom.root.appendChild(overlay);
+    run.narratorOverlay = overlay;
+    box.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 350, easing: 'ease-out' });
   };
-  storyNarratorBox(plain.map((line) => line.text), afterPlain, (text) => {
-    try { localStorage.setItem(STORY_NARRATOR_SEEN_KEY, JSON.stringify([...storyNarratorSeen(), text])); } catch (e) { /* 保存できなくても続ける */ }
-  });
+  showMenu();
 }
 
 /** 天の声の枠(画面の真ん中、タップで次へ)に texts を順に出し、終わったら onDone()。onShow(text): 1文出すたびに。 */
@@ -1159,7 +1200,7 @@ function storySceneFarm() {
   storyApplyVisibleMaps();
   applyMobileActiveTab('board');
   render(STATE);
-  storyHeavenVoice(() => storySaySeq(['S001', 'S002', 'S003'], () => {
+  storyHeavenVoice(() => storyRulesMenu(STORY_RULES_CH1_TITLES, () => storySaySeq(['S001', 'S002', 'S003'], () => {
     storySay('S004', (text) => {
       storyLater(() => storyRollHandDice(() => {
         storyWaitForPlacement({
@@ -1178,7 +1219,7 @@ function storySceneFarm() {
         });
       }), Math.min(900, storyHoldMs(text)));
     });
-  }));
+  })));
 }
 
 /* ---------- 場面2: ローマ市街 (S008〜S013) ---------- */

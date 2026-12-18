@@ -7419,7 +7419,24 @@ body.story-hide-dice #players .player-panel .die {
 }
 .story-narrator__heading { margin-top: 6px; font-weight: bold; color: #ffd98a; }
 .story-narrator__next { margin-top: 14px; font-size: 16px; color: rgba(255, 255, 255, 0.85); text-align: right; }
+/* 簡易ルールの選択肢 (2026-12-19): 天の声の枠に縦に並べたボタン。 */
+.story-rules-menu { cursor: default; }
+.story-rules-menu__list { display: flex; flex-direction: column; gap: 14px; min-width: min(420px, 80vw); padding-bottom: 10px; }
+.story-rules-menu__button {
+  padding: 12px 24px;
+  border: 1px solid rgba(255, 226, 150, 0.7);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.story-rules-menu__button:hover { background: rgba(255, 226, 150, 0.22); }
+.story-rules-menu__button--start { background: rgba(255, 214, 120, 0.28); }
 @media (max-width: 760px), (max-height: 500px) {
+  .story-rules-menu__list { gap: 10px; padding-bottom: 8px; }
+  .story-rules-menu__button { padding: 8px 18px; }
   .story-narrator__box { max-width: 94vw; max-height: 94vh; padding: 12px 18px 8px; font-size: 16px; line-height: 1.55; }
   .story-narrator__next { margin-top: 6px; font-size: 13px; }
 }
