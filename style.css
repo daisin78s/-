@@ -7419,6 +7419,28 @@ body.story-hide-dice #players .player-panel .die {
 }
 .story-narrator__heading { margin-top: 6px; font-weight: bold; color: #ffd98a; }
 .story-narrator__next { margin-top: 14px; font-size: 16px; color: rgba(255, 255, 255, 0.85); text-align: right; }
+/* 簡易ルール「ゲームの流れ」の演出中 (2026-12-19): 盤面が見えるよう暗くせず、枠は画面の上に小さく。 */
+.story-narrator--demo { align-items: flex-end; padding-bottom: 56px; background: rgba(8, 6, 14, 0.08); z-index: 100001; }
+.story-narrator--demo .story-narrator__box { max-width: min(760px, 86vw); padding: 12px 22px 8px; font-size: 18px; line-height: 1.5; }
+.story-narrator--demo .story-narrator__next { margin-top: 4px; font-size: 13px; }
+.story-flow-ranking {
+  position: fixed; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 100000;
+  min-width: min(380px, 80vw); padding: 14px 20px; border-radius: 14px;
+  border: 1px solid rgba(255, 226, 150, 0.6); background: rgba(44, 36, 70, 0.95); color: #fff;
+  display: flex; flex-direction: column; gap: 6px; box-shadow: 0 0 28px rgba(255, 214, 120, 0.25);
+}
+.story-flow-ranking__title { text-align: center; font-weight: bold; color: #ffd98a; font-size: 18px; margin-bottom: 4px; }
+.story-flow-ranking__row { display: flex; gap: 14px; align-items: center; padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); font-size: 17px; }
+.story-flow-ranking__row--top { background: rgba(255, 214, 120, 0.35); font-weight: bold; box-shadow: 0 0 14px rgba(255, 214, 120, 0.6); }
+.story-flow-ranking__rank { width: 3em; }
+.story-flow-ranking__name { flex: 1; }
+@media (max-width: 760px), (max-height: 500px) {
+  .story-narrator--demo { padding-bottom: 40px; }
+  .story-narrator--demo .story-narrator__box { padding: 6px 14px 4px; font-size: 14px; line-height: 1.4; }
+  .story-narrator--demo .story-narrator__next { font-size: 11px; margin-top: 2px; }
+  .story-flow-ranking { padding: 8px 14px; gap: 4px; }
+  .story-flow-ranking__row { font-size: 14px; padding: 2px 8px; }
+}
 /* 簡易ルールの選択肢 (2026-12-19): 天の声の枠に縦に並べたボタン。 */
 .story-rules-menu { cursor: default; }
 .story-rules-menu__list { display: flex; flex-direction: column; gap: 14px; min-width: min(420px, 80vw); padding-bottom: 10px; }

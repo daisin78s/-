@@ -939,7 +939,10 @@ function storyRulesMenu(titles, onDone) {
       btn.type = 'button';
       btn.addEventListener('click', choose(() => {
         seen.push(section.title);
-        storyNarratorBox(section.lines, showMenu);
+        if (section.title === 'ゲームの流れ') {
+          storyFlowDemoBegin();
+          storyNarratorBox(section.lines, () => { storyFlowDemoEnd(); showMenu(); }, null, { demo: true, onLine: storyFlowDemoLine });
+        } else storyNarratorBox(section.lines, showMenu);
       }));
       list.appendChild(btn);
     }
@@ -959,10 +962,13 @@ function storyRulesMenu(titles, onDone) {
 }
 
 /** 天の声の枠(画面の真ん中、タップで次へ)に texts を順に出し、終わったら onDone()。onShow(text): 1文出すたびに。 */
-function storyNarratorBox(texts, onDone, onShow) {
+function storyNarratorBox(texts, onDone, onShow, opts) {
   const run = storyRun;
   if (!run || texts.length === 0) { onDone(); return; }
-  const overlay = el('div', 'story-narrator');
+  // opts.demo: 盤面の演出を見せる(暗くせず、枠を画面の上に寄せる)。opts.onLine(line, i, done): 1文出すたびに演出を
+  // 始め、done()を呼ぶまでは次へ進めない(「タップで次へ」も出さない)。
+  const demo = opts && opts.demo;
+  const overlay = el('div', demo ? 'story-narrator story-narrator--demo' : 'story-narrator');
   const box = el('div', 'story-narrator__box');
   const text = el('div', 'story-narrator__text');
   const next = el('div', 'story-narrator__next', 'タップで次へ▷');
@@ -971,6 +977,7 @@ function storyNarratorBox(texts, onDone, onShow) {
   run.dom.root.appendChild(overlay);
   run.narratorOverlay = overlay;
   let i = 0;
+  let busy = false;
   const show = () => {
     const line = texts[i];
     text.textContent = '';
@@ -981,9 +988,20 @@ function storyNarratorBox(texts, onDone, onShow) {
     }
     box.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 350, easing: 'ease-out' });
     if (onShow) onShow(line);
+    if (opts && opts.onLine) {
+      busy = true;
+      next.style.visibility = 'hidden';
+      const index = i;
+      opts.onLine(line, index, () => {
+        if (index !== i || storyRun !== run) return;
+        busy = false;
+        next.style.visibility = '';
+      });
+    }
   };
   overlay.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (busy) return;
     i += 1;
     if (i < texts.length) { show(); return; }
     overlay.remove();
@@ -991,6 +1009,181 @@ function storyNarratorBox(texts, onDone, onShow) {
     if (storyRun === run) onDone();
   });
   show();
+}
+
+/* ---------- 簡易ルール「ゲームの流れ」の演出 (2026-12-19, per user「アニメーション いれて」+ 回答「小さくせずに
+ * そのまま動かせばいいのでは」) ----------
+ * 「ゲームの流れ」を見ている間だけ、本物の盤面を4人のお手本のゲームに入れ替えて、文ごとに本物の演出で動かす:
+ *   ダイスを3個持ってスタート → 全員のダイスを振る(普段のゲームの始めと同じrollAllHandDice、スマホはプレイヤー画面で)
+ *   エリアに置くと効果が発動 → あなたのダイスがエリアへ飛んで置かれ(board.placeDice)、もらえる物が飛び出す(storyFanfare)
+ *   ターン終了で次の人に → 次の人の「○○ ターン1」(普段の手番の表示)
+ *   全員が置くかパスしたらラウンド終了 → 残りのダイスを順に置いて「ラウンド終了」
+ *   回収して次のラウンド → 置いたダイスが手元に戻り(turn-flowのendRound/startRound)、振り直して「ラウンド2」
+ *   4ラウンド繰り返し、VPがいちばん多い人の勝ち → VPの順に並ぶ
+ * どの文の演出かは文の言葉で決める(簡易ルールシートの文を書き直しても、同じ言葉があれば動く)。見終わったら元の
+ * 第1章の盤面に戻す(お手本のゲームは何も残さない)。AIは動かさない(holdAi)。 */
+const STORY_FLOW_DEMO_MAPS = ['MAP001', 'MAP002', 'MAP003', 'MAP004', 'MAP005', 'MAP010'];
+
+function storyFlowDemoBegin() {
+  const run = storyRun;
+  run.flowDemo = {
+    snap: gameStateMod.cloneState(STATE),
+    visibleMapIds: (run.visibleMapIds || []).slice(),
+    diceShown: run.diceShown,
+    shownPlayers: run.shownPlayers ? new Set(run.shownPlayers) : null,
+    holdAi: run.holdAi,
+    onRender: run.onRender,
+  };
+  const state = storyBuildState(story2DiceValues());
+  // お手本では4人とも色ダイス3個で、全員が置ける(普段のゲームと同じ)。
+  for (const player of state.players) {
+    player.dice = player.dice.filter((d) => d.kind === 'COLOR');
+    player.dice.forEach((d) => { d.passed = false; });
+  }
+  storyUseState(state);
+  run.holdAi = true;
+  run.onRender = null;
+  run.diceShown = true;
+  run.shownPlayers = new Set(state.players.map((p) => p.id));
+  run.visibleMapIds = STORY_FLOW_DEMO_MAPS.slice();
+  storyApplyVisibleMaps();
+  render(STATE);
+}
+
+function storyFlowDemoEnd() {
+  const run = storyRun;
+  const saved = run && run.flowDemo;
+  if (!saved) return;
+  run.flowDemo = null;
+  document.querySelectorAll('.round-banner, .die--flying, .story-flow-ranking, .story-reward').forEach((n) => n.remove());
+  if (typeof clearDiceFlyers === 'function') clearDiceFlyers();
+  storyUseState(saved.snap);
+  run.visibleMapIds = saved.visibleMapIds;
+  run.diceShown = saved.diceShown;
+  run.shownPlayers = saved.shownPlayers;
+  run.holdAi = saved.holdAi;
+  run.onRender = saved.onRender;
+  storyApplyVisibleMaps();
+  applyMobileActiveTab('board');
+  render(STATE);
+}
+
+/** 置ける所(お手本で見せているエリアの中)の最初の枠にダイスを置き、手元(または画面の右)から枠へ飛ばす。置けなければパス。 */
+function storyFlowDemoPlace(playerId, die) {
+  const before = storyHandDiceNodes(playerId).find((n) => n.dataset.dieKey && n.dataset.dieKey.endsWith(`:${die.id}`));
+  const from = before ? before.getBoundingClientRect() : { left: window.innerWidth - 40, top: window.innerHeight / 2, width: 30, height: 30 };
+  const spot = storyPlaceableSlots(playerId, die.id, STORY_FLOW_DEMO_MAPS)[0];
+  if (!spot) { die.passed = true; render(STATE); return null; }
+  boardMod.placeDice(STATE, INDEX, { playerId }, die.id, spot.mapId, spot.slotIndex);
+  render(STATE);
+  const target = [...document.querySelectorAll('#board .slot .die[data-die-key]')].find((n) => n.dataset.dieKey.split(':')[0] === playerId && n.dataset.dieKey.endsWith(`:${die.id}`));
+  if (target) {
+    const to = target.getBoundingClientRect();
+    if (to.width > 0) {
+      const flyer = target.cloneNode(true);
+      flyer.classList.add('die--flying');
+      Object.assign(flyer.style, { position: 'fixed', left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, margin: '0' });
+      document.body.appendChild(flyer);
+      target.style.visibility = 'hidden';
+      const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+      const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+      flyer.animate([{ transform: `translate(${dx}px, ${dy}px) scale(1.2)` }, { transform: 'translate(0, 0) scale(1)' }],
+        { duration: 450, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' }).onfinish = () => { flyer.remove(); target.style.visibility = ''; };
+    }
+  }
+  if (window.Sfx) Sfx.play('dice-place');
+  return spot.mapId;
+}
+
+function storyFlowDemoRoll(done) {
+  if (isMobileLayout()) applyMobileActiveTab('players');
+  nextFrames(2, () => rollAllHandDice(STATE, () => storyLater(() => {
+    applyMobileActiveTab('board');
+    render(STATE);
+    done();
+  }, 500)));
+}
+
+function storyFlowDemoLine(line, index, done) {
+  const run = storyRun;
+  if (!run || !run.flowDemo) { done(); return; }
+  const t = String(line);
+  const p1 = storyPlayer('P1');
+  if (/3個|３個/.test(t) && /ダイス/.test(t)) {
+    storyFlowDemoRoll(done);
+  } else if (/置く/.test(t) && /効果/.test(t)) {
+    const die = p1.dice.find((d) => !d.placedMapId && !d.passed);
+    const mapId = die && storyFlowDemoPlace('P1', die);
+    if (!mapId) { done(); return; }
+    storyLater(() => storyFanfare(mapId, () => done()), 600);
+  } else if (/ターン終了/.test(t)) {
+    STATE.currentPlayerIndex = 1;
+    render(STATE);
+    const next = STATE.players.find((p) => p.id === STATE.turnOrder[1]);
+    playRoundBanner(STATE.round, `${next.name} ターン1`, 'round-banner--turn');
+    storyLater(done, ROUND_BANNER_MS);
+  } else if (/ラウンド終了/.test(t)) {
+    // 2番目の人から順に、残りのダイスを1個ずつ置く(置ける所がなければパス)。
+    const order = STATE.turnOrder.slice(1).concat(STATE.turnOrder[0]);
+    const steps = [];
+    for (let k = 0; k < 3; k++) {
+      for (const id of order) {
+        const pl = storyPlayer(id);
+        if (pl.dice.filter((d) => !d.placedMapId && !d.passed).length > 0) steps.push(id);
+      }
+    }
+    const runStep = (k) => {
+      if (!run.flowDemo || storyRun !== run) return;
+      if (k >= steps.length) {
+        playRoundBanner(STATE.round, 'ラウンド終了');
+        storyLater(done, ROUND_BANNER_MS);
+        return;
+      }
+      const pl = storyPlayer(steps[k]);
+      STATE.currentPlayerIndex = STATE.turnOrder.indexOf(pl.id);
+      const die = pl.dice.find((d) => !d.placedMapId && !d.passed);
+      if (die) storyFlowDemoPlace(pl.id, die);
+      storyLater(() => runStep(k + 1), 420);
+    };
+    runStep(0);
+  } else if (/回収/.test(t)) {
+    turnFlowMod.endRound(STATE, INDEX);
+    turnFlowMod.startRound(STATE);
+    render(STATE);
+    storyLater(() => storyFlowDemoRoll(() => {
+      playRoundBanner(STATE.round, `ラウンド${STATE.round}`);
+      storyLater(done, ROUND_BANNER_MS);
+    }), 400);
+  } else if (/VP/.test(t) && /勝ち/.test(t)) {
+    storyFlowDemoRanking(done);
+  } else {
+    done();
+  }
+}
+
+/** 「VPがいちばん多い人の勝ち」: お手本の4人を、VPの少ない順に下から1人ずつ並べ、最後に1位を光らせる。 */
+function storyFlowDemoRanking(done) {
+  const run = storyRun;
+  const vps = [38, 31, 27, 22].sort(() => Math.random() - 0.5);
+  const rows = STATE.players.map((p, k) => ({ name: p.name, vp: vps[k] })).sort((a, b) => b.vp - a.vp);
+  const box = el('div', 'story-flow-ranking');
+  box.appendChild(el('div', 'story-flow-ranking__title', 'ゲーム終了'));
+  const items = rows.map((r, k) => {
+    const item = el('div', `story-flow-ranking__row${k === 0 ? ' story-flow-ranking__row--top' : ''}`);
+    item.append(el('span', 'story-flow-ranking__rank', `${k + 1}位`), el('span', 'story-flow-ranking__name', r.name), el('span', 'story-flow-ranking__vp', `${r.vp}VP`));
+    item.style.opacity = '0';
+    box.appendChild(item);
+    return item;
+  });
+  run.dom.root.appendChild(box);
+  items.slice().reverse().forEach((item, k) => {
+    storyLater(() => {
+      item.style.opacity = '';
+      item.animate([{ opacity: 0, transform: 'translateX(-40px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 380, easing: 'ease-out' });
+      if (item.classList.contains('story-flow-ranking__row--top') && window.Sfx) Sfx.play('monument');
+    }, 300 + k * 450);
+  });
+  storyLater(done, 300 + items.length * 450 + 300);
 }
 
 /* ---------- あなたのセリフ(質問)と、指さすアレク ---------- */
