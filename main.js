@@ -9546,6 +9546,48 @@ function showTurnEndOrderPicker(state, playerId, opts, onPick) {
   document.body.appendChild(overlay);
 }
 
+/* 使っていないタップアクションの警告 (2026-12-20, per user「ラウンド最後のターン終了 あるいは ラウンドパスの時に 使っていない
+ * タップアクションがあれば警告文が出るように」+ 回答「それで」: 今タップして何か起きるものだけ(A案) / 警告文 / ラウンドパスは確認画面に
+ * 一緒に出す)。ラウンドの終わりにカードはすべてアンタップされるので、最後の手番で使わずに残したタップはむだになる。
+ * 数えるのは、アンタップの⤵カードのうち、写しの盤面で実際にタップして何かが変わるもの(獲得するタップは、払えるカードがある時だけ)。
+ * ダイスの目を変えるタップは、置くダイスが残っていない(最後の手番)ので数えない。人の手番だけ(AIは通らない)。ストーリー
+ * (第4章・第5章の普段の対戦は除く)とチュートリアルでは出さない。 */
+let unusedTapWarningAcked = null; // { playerId, round } -- そのラウンドの警告に「はい」と答えた(同じ警告を2度出さない)
+function unusedTapWarningEnabled() {
+  if (tutorialModeActive) return false;
+  if (typeof storyRun !== 'undefined' && storyRun && !storyRun.normalGame) return false;
+  return true;
+}
+function unusedRoundTapCardNames(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return [];
+  const names = [];
+  for (const physicalId of player.ownedCardPhysicalIds) {
+    const card = state.cards[physicalId];
+    if (!card || card.tapped) continue;
+    const kind = bareTapKind(card.currentFaceId);
+    if (!kind || (kind.kind !== 'IMMEDIATE' && kind.kind !== 'BUILD')) continue;
+    const clone = gameStateMod.cloneState(state);
+    let result;
+    try { result = boardMod.useBareTapAbility(clone, INDEX, { playerId }, physicalId); } catch (e) { continue; }
+    if (!result || !result.success) continue;
+    if (kind.kind === 'BUILD') {
+      const pb = result.pendingBuild;
+      if (!pb || !pb.candidates.some((c) => bzOutcomesForCandidateAll(c, playerId, clone).length > 0)) continue;
+    } else {
+      clone.cards[physicalId] = { ...clone.cards[physicalId], tapped: state.cards[physicalId].tapped };
+      if (JSON.stringify(clone.players) === JSON.stringify(state.players) && JSON.stringify(clone.cards) === JSON.stringify(state.cards)) continue;
+    }
+    let name = card.currentFaceId;
+    try { name = dataLoaderMod.getCardRow(INDEX, card.currentFaceId).NAME || name; } catch (e) { /* 名前が無ければidのまま */ }
+    names.push(name);
+  }
+  return names;
+}
+function unusedTapWarningText(names) {
+  return `まだ使っていないタップアクションがあります：${names.join('、')}\nラウンドが終わるとアンタップされます。`;
+}
+
 function attemptAdvanceTurn(state, playerId) {
   if (!(turnEndOrderChosen && turnEndOrderChosen.playerId === playerId)) {
     turnEndOrderChosen = null;
@@ -9560,6 +9602,14 @@ function attemptAdvanceTurn(state, playerId) {
     }
   }
   const warnings = turnEndWarnings(state, playerId);
+  // このラウンド最後の手番(置く/パスするダイスがもう残っていない)で、使っていないタップがあれば警告(上のunusedRoundTapCardNames)。
+  const endingPlayer = state.players.find((p) => p.id === playerId);
+  const lastTurnOfRound = !!endingPlayer && !endingPlayer.dice.some((d) => d.placedMapId === null && !d.passed);
+  const tapAcked = unusedTapWarningAcked && unusedTapWarningAcked.playerId === playerId && unusedTapWarningAcked.round === state.round;
+  if (lastTurnOfRound && !tapAcked && unusedTapWarningEnabled()) {
+    const names = unusedRoundTapCardNames(state, playerId);
+    if (names.length > 0) warnings.push({ kind: 'UNUSED_TAP', warningText: `${unusedTapWarningText(names)}\nターンを終了しますか？` });
+  }
   const feeConversionPlan = feeConversionPlanForTurnEnd(state, playerId);
   // パンとサーカス(どの資源でも払える): 変換がある時は「2A→2K→2VP 資源を自動変換して支払います よろしいですか？」(turnEndAnyPaymentPick参照)。
   // 「いいえ」(戻る)なら手番に戻る。
@@ -9700,10 +9750,10 @@ function withoutDominatedBzOutcomes(outcomes, playerId) {
   const rests = outcomes.map(remainderOf);
   return outcomes.filter((o, i) => !rests.some((r, j) => j !== i && executorMod.paymentRemainderDominates(r, rests[i], powerBroker)));
 }
-function bzOutcomesForCandidateAll(candidate, playerId) {
+function bzOutcomesForCandidateAll(candidate, playerId, st = STATE) {
   const costFaceId = candidate.type === 'UPGRADE' ? candidate.fromFaceId : candidate.faceId;
   const row = dataLoaderMod.getCardRow(INDEX, costFaceId);
-  const player = STATE.players.find((p) => p.id === playerId);
+  const player = st.players.find((p) => p.id === playerId);
   const bzAvailable = player.resources.BZ || 0;
   // Choice-COST (2026-10-15, "15A/15B/15C" -- see src/command-builder.isChoiceCost's own doc, M405/
   // 巨大石像): lowerCostList can't parse this directly (it isn't a normal comma-separated cost) --
@@ -9713,13 +9763,13 @@ function bzOutcomesForCandidateAll(candidate, playerId) {
   if (commandBuilderMod.isChoiceCost(row.COST)) {
     const options = commandBuilderMod.lowerChoiceCostOptions(row.COST);
     for (const opt of options) {
-      const outcomes = executorMod.enumerateBzOutcomes(STATE, INDEX, playerId, [opt], bzAvailable);
+      const outcomes = executorMod.enumerateBzOutcomes(st, INDEX, playerId, [opt], bzAvailable);
       if (outcomes.length > 0) return outcomes;
     }
     return [];
   }
   const items = commandBuilderMod.lowerCostList(row.COST);
-  return executorMod.enumerateBzOutcomes(STATE, INDEX, playerId, items, bzAvailable);
+  return executorMod.enumerateBzOutcomes(st, INDEX, playerId, items, bzAvailable);
 }
 
 /** Whether playerId can currently pay candidate's COST (real + Z + auto-maxed BZ combined). Used to
@@ -20747,6 +20797,12 @@ function handleRoundPassClick() {
 
 function renderRoundPassConfirmModal() {
   document.getElementById('round-pass-confirm-overlay').hidden = !pendingRoundPassConfirm;
+  // 使っていないタップアクションの警告も、この確認画面に一緒に出す(パスしたあとに出すと「いいえ」でもパスが戻らないため)。
+  const tapsEl = document.getElementById('round-pass-confirm-taps');
+  if (!tapsEl) return;
+  const names = pendingRoundPassConfirm && unusedTapWarningEnabled() ? unusedRoundTapCardNames(STATE, pendingRoundPassConfirm.playerId) : [];
+  tapsEl.textContent = names.length > 0 ? unusedTapWarningText(names) : '';
+  tapsEl.hidden = names.length === 0;
 }
 
 /** Passes every remaining unplaced-and-unpassed die this player is holding in one shot (2026-08-02,
@@ -22649,6 +22705,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('round-pass-confirm-yes').addEventListener('click', () => {
     const { playerId } = pendingRoundPassConfirm;
     pendingRoundPassConfirm = null;
+    unusedTapWarningAcked = { playerId, round: STATE.round }; // 確認画面で警告を見たので、ターン終了でもう一度は出さない
     handleRoundPassConfirmed(STATE, playerId);
     render(STATE);
   });

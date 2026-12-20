@@ -9321,3 +9321,5 @@ body.story-pc #round-pass-button { visibility: hidden !important; pointer-events
 .changelog-change--block > .changelog-arrow { margin: 0 0 0 12px; line-height: 1.2; }
 .changelog-diff { color: #e01818; font-weight: bold; }
 .changelog-before .changelog-diff { color: #e01818; }
+/* 使っていないタップアクションの警告 (2026-12-20): ラウンドパスの確認画面に足す行。 */
+.round-pass-confirm__taps { margin-top: 10px; color: #c0392b; font-weight: bold; }
