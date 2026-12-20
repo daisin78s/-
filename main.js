@@ -6365,6 +6365,22 @@ function buildTreasuryFinalVpModifierIcon(actionText) {
   return stack;
 }
 
+/** VP_MODIFIER(AREA_COUNT*n): 属州(M405、2026-12-16)自身のPASSIVE -- INST「支配しているエリア１つにつき3VP」。
+ * 2026-12-20, per user「属州のアイコンがない」: 宝物庫・晩餐会と同じ大きい字の2行(「支配エリア」/「1つにつき3VP」)。
+ * 3VPの数はDSLから読む(数が変わってもアイコンが消えないように)。 */
+function buildProvinceVpModifierIcon(actionText) {
+  const match = /^VP_MODIFIER\(AREA_COUNT\*(\d+)\)$/.exec(actionText || '');
+  if (!match) return null;
+  const stack = el('div', 'action-icons-stack');
+  const row1 = actionRow([el('span', 'action-suffix action-suffix--large', '支配エリア')]);
+  row1.classList.add('action-icons--nowrap');
+  stack.appendChild(row1);
+  const row2 = actionRow([el('span', 'action-suffix action-suffix--large', `1つにつき${match[1]}VP`)]);
+  row2.style.marginTop = '-5px';
+  stack.appendChild(row2);
+  return stack;
+}
+
 /** IF(CARD_COUNT<=n,VP_MODIFIER(m)): a scoring penalty/bonus if the player's total card count is at
  * most n -- shown as 🃏<=n on one row, the VP modifier on the row below (confirmed 2026-07-29). */
 function buildCardCountVpModifierIcon(actionText) {
@@ -6594,6 +6610,8 @@ function buildActionIcons(actionText) {
   if (banquetFinalVpModifierIcon) return banquetFinalVpModifierIcon;
   const treasuryFinalVpModifierIcon = buildTreasuryFinalVpModifierIcon(actionText);
   if (treasuryFinalVpModifierIcon) return treasuryFinalVpModifierIcon;
+  const provinceVpModifierIcon = buildProvinceVpModifierIcon(actionText);
+  if (provinceVpModifierIcon) return provinceVpModifierIcon;
   const cardCountVpModifierIcon = buildCardCountVpModifierIcon(actionText);
   if (cardCountVpModifierIcon) return cardCountVpModifierIcon;
   const emblemSetVpModifierIcon = buildEmblemSetVpModifierIcon(actionText);
