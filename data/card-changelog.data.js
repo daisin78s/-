@@ -1,6 +1,7 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-20","ver":"1.4205","id":"CON004B","name":"裏切","kind":"弱体化","changes":[{"label":"効果","before":"選んだ時に7VP・黄〇2個・🎲1個を得る\nクエストからVPを得ることができない","after":"選んだ時に6VP・黄〇2個・🎲1個を得る\nクエストからVPを得ることができない"}]},
 {"date":"2026-12-16","ver":"1.3869","id":"AREA009C","name":"エリア 元老院LV2","kind":"弱体化","changes":[{"label":"スロット5","before":"ANY","after":"EX"},{"label":"効果","before":"カードを1枚獲得する\n〇2個と軽減1個を得る","after":"カードを1枚獲得する\n軽減2個を得る"},{"label":"使用料","before":"〇2個","after":"人脈1個"}]},
 {"date":"2026-12-16","ver":"1.3869","id":"AREA009B","name":"エリア 元老院LV1","kind":"弱体化","changes":[{"label":"スロット5","before":"ANY","after":"EX"}]},
 {"date":"2026-12-16","ver":"1.3868","id":"B301B","name":"パンとサーカスLV2","kind":"強化","changes":[{"label":"効果","before":"ターン終了時、資源2個を2VPに変換する","after":"ターン終了時、資源3個を3VPに変換する"}]},
