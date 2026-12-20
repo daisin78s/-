@@ -1129,7 +1129,7 @@
     {
       "ID": "CON006A",
       "NAME": "心配",
-      "ONCE": "ADD(Z,K,wD)",
+      "ONCE": "ADD(3VP,Z,K,wD)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",
@@ -1185,7 +1185,7 @@
     {
       "ID": "CON004B",
       "NAME": "裏切",
-      "ONCE": "ADD(6VP,2C,wD)",
+      "ONCE": "ADD(5VP,2C,wD)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",
