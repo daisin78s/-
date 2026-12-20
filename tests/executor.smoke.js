@@ -1027,6 +1027,26 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   executor.payCostList(state, index, 'P1', [{ resource: 'B', count: 2 }]);
   check('With 色欲, Z is auto-drained first (real B untouched)', getPlayerRef(state, 'P1').resources, { K: 0, A: 0, B: 5, C: 0, Z: 3, VP: 0, BZ: 0 });
 }
+{
+  // 2026-12-20 バグ報告「孤児院が買えない」: 色欲でA5・B0・Z1の時、孤児院の支配(2A,B)が払える。2Aの分に先にZ〇を
+  // 使い切らず、本物が足りないBの分にZ〇を残す。
+  const state = freshState();
+  giveCard(state, 'CON001B', 'P1');
+  getPlayerRef(state, 'P1').resources.A = 5;
+  getPlayerRef(state, 'P1').resources.Z = 1;
+  const result = executor.payCostList(state, index, 'P1', [{ resource: 'A', count: 2 }, { resource: 'B', count: 1 }]);
+  check('色欲 A5 Z1: 2A,B is affordable (Z kept for B)', result.success !== false, true);
+  check('色欲 A5 Z1: pays 2A + Z(for B)', getPlayerRef(state, 'P1').resources, { K: 0, A: 3, B: 0, C: 0, Z: 0, VP: 0, BZ: 0 });
+}
+{
+  // 色欲でZ〇が余る時は、今まで通りZ〇から先に使う(A5・Z3で2A,B → Z〇2をAに、Z〇1をBに)。
+  const state = freshState();
+  giveCard(state, 'CON001B', 'P1');
+  getPlayerRef(state, 'P1').resources.A = 5;
+  getPlayerRef(state, 'P1').resources.Z = 3;
+  executor.payCostList(state, index, 'P1', [{ resource: 'A', count: 2 }, { resource: 'B', count: 1 }]);
+  check('色欲 A5 Z3: 2A,B still drains Z first', getPlayerRef(state, 'P1').resources, { K: 0, A: 5, B: 0, C: 0, Z: 0, VP: 0, BZ: 0 });
+}
 
 // ---------------------------------------------------------------------------
 // 20. AREA007's ACTION=CHANGE((A,B,C),D) ("ABC→色D") -- Z substitution applies equally to CHANGE's

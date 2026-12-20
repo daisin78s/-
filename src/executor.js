@@ -452,7 +452,8 @@ function applyPowerBrokerGameEndTopUp(state, index) {
  * colorPreference choice the player made each time; per user request, 色欲 now always auto-prefers Z, no
  * choice presented at all -- see main.js's own removal of the "支払いに使う資源を選択" toggle). Either
  * way affordability is identical (real+Z combined must cover the count) -- this only changes *which* is
- * drained first, never whether the payment succeeds.
+ * drained first, never whether the payment succeeds. (2026-12-20: for a multi-item cost that only holds
+ * because 色欲 keeps back the Z a LATER color item's real-resource shortfall needs -- see the COLOR branch.)
  *
  * A items get an analogous substitution for 権力者/hasPowerBrokerAbility owners (2026-10-20 redesign,
  * see that function's own doc; direction corrected same day -- the ability is "A's shortfall may be
@@ -495,7 +496,8 @@ function resolvePayment(state, index, playerId, items) {
   const payOrder = powerBroker
     ? [...items.filter((it) => it.resource !== 'A'), ...items.filter((it) => it.resource === 'A')]
     : items;
-  for (const item of payOrder) {
+  for (let itemIdx = 0; itemIdx < payOrder.length; itemIdx += 1) {
+    const item = payOrder[itemIdx];
     if (item.resource === 'K') {
       const kUsed = Math.min(kPool, item.count);
       kPool -= kUsed;
@@ -551,8 +553,21 @@ function resolvePayment(state, index, playerId, items) {
       let realUsed;
       let zUsed;
       if (preferZ) {
-        zUsed = Math.min(zPool, item.count);
+        // 色欲でも、あとの色の支払いで本物が足りない分のZ〇は残しておく (2026-12-20, バグ報告「孤児院が買えない」:
+        // A5・B0・Z1の色欲で孤児院の支配(2A,B)を買う時、2Aの分に先にZ〇を使い切ってBが払えない扱いになっていた)。
+        // 残した分を使っても今の支払いが足りない時だけ、残す分を削って今の支払いに回す(前と同じ結果)。
+        let reserve = 0;
+        for (const later of payOrder.slice(itemIdx + 1)) {
+          if (COLOR_RESOURCES.has(later.resource) && later.resource !== item.resource) {
+            reserve += Math.max(0, later.count - colorPool[later.resource]());
+          }
+        }
+        zUsed = Math.min(Math.max(0, zPool - reserve), item.count);
         realUsed = item.count - zUsed;
+        if (realUsed > haveReal) {
+          zUsed += realUsed - haveReal;
+          realUsed = haveReal;
+        }
       } else {
         realUsed = Math.min(haveReal, item.count);
         zUsed = item.count - realUsed;
