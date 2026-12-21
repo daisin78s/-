@@ -28,6 +28,21 @@ var MAX_ENTRIES = 50; // 2026-09-07: 20->50 per user request, to keep more repla
  * @returns {Promise<{playerId,name,rawScore,qstScore,totalScore,conFaceId,jobCardId,opponents,playerColor,savedAt,hasReplay,id}[]>}
  *   sorted totalScore descending (OnlineSync.listRanking already sorts+caps). */
 function list(category, weekId) {
+  // 1分以内に読んだ一覧は、もう一度読まずに使う (2026-12-22, per user「ランキングで、読む量を減らす」-- 週を行き来した時や
+  // 開き直した時)。この端末で登録・削除・印をつけた時は、すぐ読み直す(forgetLists)。
+  var key = category + '|' + (weekId === undefined ? '' : weekId);
+  var cached = listCache[key];
+  if (cached && Date.now() - cached.at < LIST_CACHE_MS) return cached.promise.then(function (entries) { return entries.slice(); });
+  var promise = readList(category, weekId);
+  listCache[key] = { at: Date.now(), promise: promise };
+  promise.catch(function () { if (listCache[key] && listCache[key].promise === promise) delete listCache[key]; });
+  return promise.then(function (entries) { return entries.slice(); });
+}
+var LIST_CACHE_MS = 60000;
+var listCache = {};
+function forgetLists() { listCache = {}; }
+
+function readList(category, weekId) {
   // ウィークリーは同じ組み合わせを1つにまとめてから上位を切る(先に切ると、まとめた分だけ順位が空く)。
   if (category === 'weekly' && weekId !== undefined) {
     return window.OnlineSync.listAllRankingSorted(category, weekId).then(function (entries) {
@@ -123,6 +138,7 @@ function saveNew(entryWithoutId, replayHistory) {
         .then(function () { return window.OnlineSync.deleteReplay(e.id).catch(function () {}); });
     }));
   }).then(function () {
+    forgetLists();
     return entry;
   });
 }
@@ -134,7 +150,7 @@ function saveNew(entryWithoutId, replayHistory) {
  * catch for the defensive side of the same issue). Not wired to any UI button any more -- see
  * online-sync.js's own clearAllRanking doc. */
 function clearAll(category) {
-  return window.OnlineSync.clearAllRanking(category);
+  return window.OnlineSync.clearAllRanking(category).then(function (r) { forgetLists(); return r; });
 }
 
 /** Deletes a single ranking entry (and its replay, if any) rather than clearAll's whole-list wipe
@@ -149,6 +165,7 @@ function clearAll(category) {
  *   always knows this already, since it's whichever tab is currently showing. */
 function deleteOne(id, category) {
   return window.OnlineSync.deleteRankingEntry(id, category).then(function () {
+    forgetLists();
     return window.OnlineSync.deleteReplay(id).catch(function () {});
   });
 }
@@ -160,7 +177,7 @@ function deleteOne(id, category) {
  * @param {string} id
  * @param {string} [category] - see list()'s own doc. */
 function markOutdated(id, category) {
-  return window.OnlineSync.markRankingEntryOutdated(id, category);
+  return window.OnlineSync.markRankingEntryOutdated(id, category).then(function (r) { forgetLists(); return r; });
 }
 
 /** Deletes the replay BLOB (not the ranking entry/score row) for every 'weekly' entry older than

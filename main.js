@@ -15080,13 +15080,21 @@ function openRankingOverlay() {
   document.getElementById('ranking-overlay').hidden = false;
   renderRankingOverlay(STATE);
   // Best-effort, fire-and-forget capacity cleanup (2026-09-14, see KEEP_REPLAY_WEEKS's own doc) -- runs
-  // once per overlay open rather than on some separate schedule (this app has no server/cron, "zero
-  // server dependency" per this project's own architecture) -- low-traffic enough that re-running this
-  // check on every open costs a negligible number of Firestore reads. Never awaited/surfaced to the user:
+  // from the overlay open rather than on some separate schedule (this app has no server/cron, "zero
+  // server dependency" per this project's own architecture). Never awaited/surfaced to the user:
   // a failed prune attempt (offline, etc.) just means the cleanup is retried next time the overlay opens,
   // not a real failure the user needs to see.
-  RankingStorage.pruneOldWeeklyReplays(weeklyRankingIdForOffset(KEEP_REPLAY_WEEKS)).catch(() => {});
+  // 2026-12-22 (per user「ランキングで、読む量を減らす」): 消す対象が増えるのは週が替わった時だけなので、端末ごとに
+  // 週に1回、成功したらその週はもう行わない(以前は開くたびに、リプレイのある記録を全部読んでいた)。
+  const pruneCutoff = weeklyRankingIdForOffset(KEEP_REPLAY_WEEKS);
+  let prunedFor = null;
+  try { prunedFor = localStorage.getItem(WEEKLY_PRUNE_DONE_KEY); } catch (e) { /* ignore */ }
+  if (prunedFor === pruneCutoff) return;
+  RankingStorage.pruneOldWeeklyReplays(pruneCutoff).then(() => {
+    try { localStorage.setItem(WEEKLY_PRUNE_DONE_KEY, pruneCutoff); } catch (e) { /* ignore */ }
+  }).catch(() => {});
 }
+const WEEKLY_PRUNE_DONE_KEY = 'diceWpWeeklyPruneDone';
 
 // ---------------------------------------------------------------------------
 // オンライン対戦ロビー (2026-08-29) -- see this file's own top-of-file doc (near onlineRoomCode) for the
@@ -15139,12 +15147,13 @@ function handleCreateRoomClick() {
   });
 }
 
-/** ランダムマッチ (2026-10-29、OnlineSync.listPublicRooms参照) -- 待っている公開部屋を、設定(人数・持ち時間・観戦)
+/** ランダムマッチ (2026-10-29、OnlineSync.subscribePublicRooms参照) -- 待っている公開部屋を、設定(人数・持ち時間・観戦)
  * つきで一覧にし、よければ「入る」、無ければ/いやなら設定を決めてから自分で公開部屋を作る。公開部屋の設定は
- * 作った後は変えない(入った人が見た設定のまま始まるように)。一覧は開いている間5秒ごとに読み直す。 */
+ * 作った後は変えない(入った人が見た設定のまま始まるように)。一覧は開いている間、変わった時だけ届く
+ * (2026-12-22 -- 以前は5秒ごとに全部読み直していた)。 */
 const ONLINE_PUBLIC_MATCH_LABEL = 'ランダムマッチ';
 let onlinePublicRooms = null; // null=読み込み中
-let onlinePublicRefreshTimer = null;
+let onlinePublicStop = null; // 一覧を受け取るのをやめる関数(受け取っていなければnull)
 let onlinePublicBusy = false;
 let onlinePublicDraft = { spectatorsAllowed: true, timeControl: null, navAllowed: true };
 
@@ -15153,22 +15162,22 @@ function openPublicMatchList() {
   onlineLobbyError = null;
   onlinePublicRooms = null;
   renderOnlineLobbyOverlay();
-  refreshPublicRooms();
-  if (!onlinePublicRefreshTimer) onlinePublicRefreshTimer = setInterval(refreshPublicRooms, 5000);
+  watchPublicRooms();
 }
 
 function stopPublicRoomsRefresh() {
-  if (onlinePublicRefreshTimer) clearInterval(onlinePublicRefreshTimer);
-  onlinePublicRefreshTimer = null;
+  if (onlinePublicStop) onlinePublicStop();
+  onlinePublicStop = null;
 }
 
-function refreshPublicRooms() {
-  if (onlineLobbyView !== 'public') { stopPublicRoomsRefresh(); return; }
-  OnlineSync.listPublicRooms(appVersionLabel()).then((rooms) => {
-    if (onlineLobbyView !== 'public') return;
+function watchPublicRooms() {
+  stopPublicRoomsRefresh();
+  onlinePublicStop = OnlineSync.subscribePublicRooms(appVersionLabel(), (rooms) => {
+    if (onlineLobbyView !== 'public') { stopPublicRoomsRefresh(); return; }
     onlinePublicRooms = rooms;
     renderOnlineLobbyOverlay();
-  }).catch((e) => {
+  }, (e) => {
+    stopPublicRoomsRefresh();
     if (onlineLobbyView !== 'public') return;
     onlinePublicRooms = [];
     onlineLobbyError = `部屋を読めませんでした（${e.message}）`;
@@ -15197,7 +15206,7 @@ function handlePublicRoomJoin(code) {
   }).catch((e) => {
     onlinePublicBusy = false;
     onlineLobbyError = ONLINE_LOBBY_ERROR_MESSAGES[e.message] || e.message;
-    refreshPublicRooms();
+    if (onlineLobbyView === 'public') { renderOnlineLobbyOverlay(); if (!onlinePublicStop) watchPublicRooms(); }
   });
 }
 

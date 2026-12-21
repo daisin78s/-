@@ -63,22 +63,14 @@ function storage() { return firebase.storage(); }
  *   sorted totalScore descending, capped at MAX_ENTRIES.
  *   Deliberately NOT `.where('weekId','==',weekId).orderBy('totalScore','desc')` -- combining an equality
  *   filter on one field with orderBy on a DIFFERENT field needs a Firestore composite index that doesn't
- *   exist for this collection and can't be created from client code (only via a console link a developer
- *   would have to click once, which would leave the ranking silently broken -- "an index is required for
- *   this query" -- until someone did). Fetching the whole (small: MAX_ENTRIES-per-week-capped, see save()'s
- *   own per-week eviction) collection with just `.orderBy('totalScore','desc')` and filtering/limiting in
- *   JS avoids that entirely at negligible cost. */
+ *   exist for this collection. 週の指定がある時は、whereだけで(索引が要らない)その週の分だけを読み、並べ替えは
+ *   読んだ後に行う (2026-12-22, per user「公開部屋の一覧とランキングで、読む量を減らす」-- 以前は全部の週を読んで
+ *   からその週だけを選んでいた)。 */
 function listRanking(category, weekId) {
   var query = db().collection(rankingCollectionName(category)).orderBy('totalScore', 'desc');
-  // Only 'weekly' ever passes weekId -- ultimate/standard keep the original server-side .limit(), cheaper
-  // for the two categories actually queried on every ranking-overlay open. 'weekly' can't limit server-side
-  // once a weekId filter is layered on top (see this function's own doc on why the filter itself is
-  // client-side), so it fetches the whole collection and slices after filtering instead.
-  if (weekId === undefined) query = query.limit(MAX_ENTRIES);
-  return query.get().then(function (snapshot) {
-    var entries = snapshot.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
-    if (weekId !== undefined) entries = entries.filter(function (e) { return e.weekId === weekId; }).slice(0, MAX_ENTRIES);
-    return entries;
+  if (weekId !== undefined) return listAllRankingSorted(category, weekId).then(function (entries) { return entries.slice(0, MAX_ENTRIES); });
+  return query.limit(MAX_ENTRIES).get().then(function (snapshot) {
+    return snapshot.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
   });
 }
 
@@ -110,12 +102,18 @@ function markRankingEntryOutdated(id, category) {
  *   that week's own entries first -- see save()'s own doc on why eviction must be scoped per-week rather
  *   than across the whole 'weekly' collection at once (otherwise an old week's top scores could get pushed
  *   out purely by a newer week's activity, once the collection's total across every week ever played
- *   passed MAX_ENTRIES). Client-side filter, same rationale as listRanking's own doc. */
+ *   passed MAX_ENTRIES). その週の分だけを読む(listRanking参照)。 */
 function listAllRankingSorted(category, weekId) {
-  return db().collection(rankingCollectionName(category)).orderBy('totalScore', 'desc').get().then(function (snapshot) {
+  var collection = db().collection(rankingCollectionName(category));
+  var query = weekId === undefined ? collection.orderBy('totalScore', 'desc') : collection.where('weekId', '==', weekId);
+  return query.get().then(function (snapshot) {
     var entries = snapshot.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
-    return weekId === undefined ? entries : entries.filter(function (e) { return e.weekId === weekId; });
+    return weekId === undefined ? entries : sortByScoreDesc(entries);
   });
+}
+/** 点の高い順。同じ点は、FirestoreのorderBy('totalScore','desc')と同じくidの大きい順。 */
+function sortByScoreDesc(entries) {
+  return entries.sort(function (a, b) { return b.totalScore - a.totalScore || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0); });
 }
 
 /** Deletes every ranking entry AND its replay blob (2026-08-18 policy, "データが一新されたので..." -- see
@@ -233,6 +231,22 @@ var ROOM_COLLECTION = 'rooms';
 var SEAT_IDS = ['P1', 'P2', 'P3', 'P4'];
 var ROOM_CODE_CHARS = '0123456789'; // 2026-08-30, per user request: "部屋番号　数字4桁にして"
 
+/* 部屋の「合図」だけを入れる小さな記録 rooms/{合言葉}-live (2026-12-22, per user「対戦中の『接続の合図』を軽くする」) --
+ * { presence.{席}, animating.{席}, clock }。Firestoreは、記録の一部が変わっただけでも記録の全部を全端末に送り直す。
+ * 盤面(state、約50KB)と同じ記録に合図を書くと、10秒ごとに人数分の盤面が送り直されていたので、よく変わって小さい
+ * ものだけを分けた。subscribeToRoomが2つをまとめて、以前と同じ形で渡すので、main.jsの側は気にしなくてよい。
+ * 部屋の記録に live:true がある部屋だけ使う(この仕組みより前に作られた部屋は、以前と同じく部屋の記録に書く)。 */
+var LIVE_DOC_SUFFIX = '-live';
+function liveRef(code) { return db().collection(ROOM_COLLECTION).doc(code + LIVE_DOC_SUFFIX); }
+// この端末が最後に見た部屋の中身(live:trueか、公開部屋の開始前か、を合図を書く時に知るため)。
+var knownRooms = {};
+function noteRoom(code, data) { if (data) knownRooms[code] = data; }
+/** 合図の書き先(liveの記録か、古い部屋なら部屋の記録)。部屋をまだ見ていなければ1回だけ読む。 */
+function signalRef(code) {
+  var known = knownRooms[code] ? Promise.resolve(knownRooms[code]) : getRoom(code);
+  return known.then(function (data) { return data && data.live ? liveRef(code) : db().collection(ROOM_COLLECTION).doc(code); });
+}
+
 function randomRoomCode() {
   var code = '';
   for (var i = 0; i < 4; i++) code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
@@ -259,8 +273,12 @@ function createRoom(appVersion, extraFields, profile) {
     var seats = {};
     SEAT_IDS.forEach(function (id) { seats[id] = null; });
     seats.P1 = seatEntry(profile);
-    var data = Object.assign({ hostSeatId: 'P1', seats: seats, phase: 'lobby', createdAt: Date.now(), appVersion: appVersion || null }, extraFields || {});
-    return ref.set(data).then(function () {
+    var data = Object.assign({ hostSeatId: 'P1', seats: seats, phase: 'lobby', createdAt: Date.now(), appVersion: appVersion || null, live: true }, extraFields || {});
+    var batch = db().batch();
+    batch.set(ref, data);
+    batch.set(liveRef(ref.id), { presence: {}, animating: {}, clock: null });
+    return batch.commit().then(function () {
+      noteRoom(ref.id, data);
       return { code: ref.id, seatId: 'P1' };
     });
   });
@@ -292,6 +310,7 @@ function joinRoom(code, appVersion, profile) {
       var seats = Object.assign({}, data.seats);
       seats[openSeatId] = seatEntry(profile);
       tx.update(ref, { seats: seats });
+      noteRoom(normalizedCode, data);
       return openSeatId;
     });
   }).then(function (seatId) {
@@ -307,18 +326,83 @@ function joinRoom(code, appVersion, profile) {
 var PUBLIC_LOBBY_DOC = 'PUBLIC_LOBBY';
 var PUBLIC_LOBBY_KEEP_MS = 30 * 60 * 1000;
 
-/** 入れる公開部屋: 開始前で同じバージョン、空席があり、部屋を作った人(ホスト)が今もつながっている(60秒以内に
- * 合図がある)部屋。人の多い順。
- * @returns {Promise<{code:string, occupied:number, timeControl:Object|null, spectatorsAllowed:boolean}[]>} */
-function listPublicRooms(appVersion) {
+// 開始前の公開部屋で、部屋を作った人(ホスト)が「まだいる」と部屋の記録に書く間隔(hostAliveAt)と、一覧から外すまでの時間。
+var PUBLIC_HOST_BEAT_MS = 30000;
+var PUBLIC_HOST_GONE_MS = 75000;
+var lastPublicBeatAt = {};
+function beatPublicRoom(code, seatId) {
+  var data = knownRooms[code];
+  if (!data || !data.live || !data.isPublic || data.phase !== 'lobby' || (data.hostSeatId || 'P1') !== seatId) return;
+  // 合図のタイマー(10秒ごと)のずれで1回飛ばして40秒にならないよう、少し短く見る。
+  if (Date.now() - (lastPublicBeatAt[code] || 0) < PUBLIC_HOST_BEAT_MS - 2000) return;
+  lastPublicBeatAt[code] = Date.now();
+  db().collection(ROOM_COLLECTION).doc(code).update({ hostAliveAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(function () {});
+}
+/** 始まった・閉じた公開部屋を一覧から外す(失敗しても、見る側が部屋の中身を見て外すので困らない)。 */
+function unlistPublicRoom(code) {
+  var data = knownRooms[code];
+  if (!data || !data.isPublic) return Promise.resolve();
   var lobbyRef = db().collection(ROOM_COLLECTION).doc(PUBLIC_LOBBY_DOC);
-  return lobbyRef.get().then(function (lobbySnap) {
-    var listed = (lobbySnap.exists && lobbySnap.data().rooms) || [];
-    var fresh = listed.filter(function (r) { return r && r.code && Date.now() - (r.at || 0) < PUBLIC_LOBBY_KEEP_MS; });
-    return Promise.all(fresh.map(function (r) {
-      return db().collection(ROOM_COLLECTION).doc(r.code).get().then(function (snap) { return snap.exists ? { code: r.code, data: snap.data() } : null; }).catch(function () { return null; });
-    }));
-  }).then(function (rooms) {
+  return db().runTransaction(function (tx) {
+    return tx.get(lobbyRef).then(function (snap) {
+      var list = (snap.exists && snap.data().rooms) || [];
+      if (list.some(function (x) { return x && x.code === code; })) tx.set(lobbyRef, { rooms: list.filter(function (x) { return x && x.code !== code; }) });
+    });
+  }).catch(function () {});
+}
+
+/** 入れる公開部屋: 開始前で同じバージョン、空席があり、部屋を作った人(ホスト)が今もつながっている部屋。人の多い順。
+ * 変わった時だけ知らせてもらう形 (2026-12-22, per user「公開部屋の一覧…読む量を減らす」-- 以前は見ている人全員が
+ * 5秒ごとに全部の部屋を読み直していた)。始まった・閉じた部屋は、もう見ない(対局中の盤面が届き続けないように)。
+ * onRooms({code, occupied, timeControl, spectatorsAllowed, ...}[]) は、一覧の中身が変わった時に呼ぶ。
+ * @returns {function()} やめる時に呼ぶ関数 */
+function subscribePublicRooms(appVersion, onRooms, onError) {
+  var listed = null;  // 一覧に載っている合言葉(まだ届いていなければnull)
+  var rooms = {};     // 合言葉 -> 部屋の中身(まだ届いていない間はundefined、無ければnull)
+  var stops = {};
+  var done = {};      // 始まった・閉じた部屋
+  var lastJson = null;
+  var stopped = false;
+  var drop = function (code) { if (stops[code]) { stops[code](); delete stops[code]; } delete rooms[code]; };
+  var emit = function () {
+    if (stopped || !listed) return;
+    var codes = listed.filter(function (code) { return !done[code]; });
+    if (codes.some(function (code) { return rooms[code] === undefined; })) return; // まだ全部は届いていない
+    var result = publicRoomEntries(codes.map(function (code) { return rooms[code] && { code: code, data: rooms[code] }; }), appVersion);
+    var json = JSON.stringify(result);
+    if (json === lastJson) return;
+    lastJson = json;
+    onRooms(result);
+  };
+  var watch = function (code) {
+    stops[code] = db().collection(ROOM_COLLECTION).doc(code).onSnapshot(function (snap) {
+      rooms[code] = snap.exists ? snap.data({ serverTimestamps: 'estimate' }) : null;
+      if (!rooms[code] || rooms[code].phase !== 'lobby') {
+        done[code] = true;
+        // onSnapshotが戻る前に呼ばれることは無いが、念のため後で外す。
+        setTimeout(function () { drop(code); }, 0);
+      }
+      emit();
+    }, function () { rooms[code] = null; emit(); });
+  };
+  var stopLobby = db().collection(ROOM_COLLECTION).doc(PUBLIC_LOBBY_DOC).onSnapshot(function (snap) {
+    listed = ((snap.exists && snap.data().rooms) || [])
+      .filter(function (r) { return r && r.code && Date.now() - (r.at || 0) < PUBLIC_LOBBY_KEEP_MS; })
+      .map(function (r) { return r.code; });
+    Object.keys(stops).forEach(function (code) { if (listed.indexOf(code) < 0) drop(code); });
+    listed.forEach(function (code) { if (!stops[code] && !done[code]) watch(code); });
+    emit();
+  }, function (e) { if (!stopped && onError) onError(e); });
+  // ホストがいなくなった部屋を外すため、手元の中身だけで見直す(通信しない)。
+  var timer = setInterval(emit, 5000);
+  return function () {
+    stopped = true;
+    clearInterval(timer);
+    stopLobby();
+    Object.keys(stops).forEach(drop);
+  };
+}
+function publicRoomEntries(rooms, appVersion) {
     var now = Date.now();
     var result = [];
     rooms.forEach(function (room) {
@@ -328,23 +412,22 @@ function listPublicRooms(appVersion) {
       var seats = data.seats || {};
       var occupied = SEAT_IDS.filter(function (id) { return !!seats[id]; }).length;
       if (occupied >= SEAT_IDS.length) return;
-      var hostBeat = data.presence && data.presence[data.hostSeatId || 'P1'];
+      var hostBeat = data.hostAliveAt;
       var hostMs = hostBeat && typeof hostBeat.toMillis === 'function' ? hostBeat.toMillis() : 0;
-      if (now - hostMs > 60000) return; // 部屋を作った人がもういない
+      if (now - hostMs > PUBLIC_HOST_GONE_MS) return; // 部屋を作った人がもういない
       // バージョンが違う部屋も「入れない部屋」として返す(一覧に出して理由を見せる)。
       var otherVersion = (data.appVersion || null) !== (appVersion || null) ? (data.appVersion || '?') : null;
       result.push({ code: room.code, occupied: occupied, createdAt: data.createdAt || 0, timeControl: data.timeControl || null, spectatorsAllowed: !!data.spectatorsAllowed, navAllowed: data.navAllowed !== false, otherVersion: otherVersion });
     });
     result.sort(function (a, b) { return (a.otherVersion ? 1 : 0) - (b.otherVersion ? 1 : 0) || b.occupied - a.occupied || a.createdAt - b.createdAt; });
     return result;
-  });
 }
 
 /** 設定(持ち時間・観戦)を決めた公開部屋を作り、一覧に載せる。
  * @returns {Promise<{code:string, seatId:'P1'}>} */
 function createPublicRoom(appVersion, settings, profile) {
   var lobbyRef = db().collection(ROOM_COLLECTION).doc(PUBLIC_LOBBY_DOC);
-  var extra = { isPublic: true, spectatorsAllowed: !!(settings && settings.spectatorsAllowed), timeControl: (settings && settings.timeControl) || null, navAllowed: !(settings && settings.navAllowed === false) };
+  var extra = { isPublic: true, hostAliveAt: firebase.firestore.FieldValue.serverTimestamp(), spectatorsAllowed: !!(settings && settings.spectatorsAllowed), timeControl: (settings && settings.timeControl) || null, navAllowed: !(settings && settings.navAllowed === false) };
   return createRoom(appVersion, extra, profile).then(function (r) {
     return db().runTransaction(function (tx) {
       return tx.get(lobbyRef).then(function (snap) {
@@ -370,8 +453,9 @@ function leaveRoom(code, seatId) {
       update['seats.' + seatId] = null;
       if ((data.hostSeatId || 'P1') === seatId) update.phase = 'closed';
       tx.update(ref, update);
+      return update.phase === 'closed';
     });
-  });
+  }).then(function (closed) { return closed ? unlistPublicRoom(code) : undefined; });
 }
 
 /** アバター (2026-11-15, main.js/avatar.js): 開始前の部屋で、自分の席のアバターを選ぶ。ほかの席が同じ人(セネカと
@@ -400,8 +484,36 @@ function setSeatAvatar(code, seatId, avatarId) {
  * thereafter (roomData is null if the room doc doesn't exist -- e.g. never created, or somehow deleted).
  * @returns {function()} unsubscribe */
 function subscribeToRoom(code, onUpdate) {
-  return db().collection(ROOM_COLLECTION).doc(code).onSnapshot(function (snap) {
+  var room = null; // 部屋の記録の、届いた最新の中身
+  var live = null; // 合図の記録(liveRef参照)の、届いた最新の中身
+  var stopLive = null;
+  var stopped = false;
+  var emit = function () {
+    // 合図の記録がまだ届いていない間は渡さない(全員の合図が無い=全員の回線が落ちた、と見なされてしまうため)。
+    if (stopped || !room || (room.live && !live)) return;
+    onUpdate(Object.assign({}, room, live || {}));
+  };
+  var stopRoom = db().collection(ROOM_COLLECTION).doc(code).onSnapshot(function (snap) {
     if (!snap.exists) { onUpdate(null); return; }
+    room = readRoomSnapshot(snap);
+    noteRoom(code, room);
+    if (room.live && !stopLive) {
+      stopLive = liveRef(code).onSnapshot({ includeMetadataChanges: true }, function (liveSnap) {
+        // 最初の1回は、サーバーから届いたものを待つ(この端末が書いた分だけの途中の中身を使わない)。
+        if (!liveSnap.exists || (!live && liveSnap.metadata.fromCache)) return;
+        live = readRoomSnapshot(liveSnap);
+        emit();
+      });
+    }
+    emit();
+  });
+  return function () {
+    stopped = true;
+    stopRoom();
+    if (stopLive) stopLive();
+  };
+}
+function readRoomSnapshot(snap) {
     // presence(接続の合図、heartbeat参照)はサーバーの時刻(Timestamp)で入っているので、比べやすいようミリ秒の数に
     // 直して渡す。自分が書いた直後でまだサーバーの時刻が決まっていない時は推定値('estimate')。
     var data = snap.data({ serverTimestamps: 'estimate' });
@@ -414,9 +526,8 @@ function subscribeToRoom(code, onUpdate) {
       });
       data[field] = converted;
     });
-    data.__hasPendingWrites = snap.metadata.hasPendingWrites;
-    onUpdate(data);
-  });
+    data.__hasPendingWrites = snap.metadata.hasPendingWrites; // live:trueの部屋では、合図の記録の方の値になる
+    return data;
 }
 
 /** Host-only: marks the room "playing", fixes which seats are human (the rest default to AI on every
@@ -429,7 +540,7 @@ function startRoom(code, initialStateJson, seatIsHuman) {
     seatIsHuman: seatIsHuman,
     state: initialStateJson,
     stateRev: 1,
-  });
+  }).then(function () { return unlistPublicRoom(code); });
 }
 
 /** Overwrites the room's current state (2026-08-29, "state まるごと同期方式" -- see the plan's own doc on
@@ -464,7 +575,10 @@ function pushRoomState(code, stateJson, baseRev) {
 function heartbeat(code, seatId) {
   var update = {};
   update['presence.' + seatId] = firebase.firestore.FieldValue.serverTimestamp();
-  return db().collection(ROOM_COLLECTION).doc(code).update(update);
+  return signalRef(code).then(function (ref) {
+    beatPublicRoom(code, seatId);
+    return ref.update(update);
+  });
 }
 /** その席を今AIが代わりにプレイしているか(全端末がこれを見て、その席をAI扱いにする)。書くのはホストだけ。 */
 function setAiTakeover(code, seatId, on) {
@@ -497,7 +611,7 @@ function setNavAllowed(code, allowed) {
   return db().collection(ROOM_COLLECTION).doc(code).update({ navAllowed: !!allowed });
 }
 function setClock(code, clock) {
-  return db().collection(ROOM_COLLECTION).doc(code).update({ clock: clock });
+  return signalRef(code).then(function (ref) { return ref.update({ clock: clock }); });
 }
 /** 時間切れの後に本人が操作した (2026-10-29) -- clock.idle.{席}の値をそのまま返す(ホストがそれを見てAIを下ろす)。 */
 function setTimeoutAck(code, seatId, token) {
@@ -510,12 +624,16 @@ function setTimeoutAck(code, seatId, token) {
 function setAnimating(code, seatId, on) {
   var update = {};
   update['animating.' + seatId] = on ? firebase.firestore.FieldValue.serverTimestamp() : null;
-  return db().collection(ROOM_COLLECTION).doc(code).update(update);
+  return signalRef(code).then(function (ref) { return ref.update(update); });
 }
 
 /** 部屋の今の中身を1回だけ読む(無ければnull)。「ゲームに戻る」で、保存してある部屋がまだ続いているかの確認用。 */
 function getRoom(code) {
-  return db().collection(ROOM_COLLECTION).doc(code).get().then(function (snap) { return snap.exists ? snap.data() : null; });
+  return db().collection(ROOM_COLLECTION).doc(code).get().then(function (snap) {
+    if (!snap.exists) return null;
+    noteRoom(code, snap.data());
+    return snap.data();
+  });
 }
 
 /** 観戦できる部屋か確かめる(席は取らない)。
@@ -682,12 +800,11 @@ function storyRankingMaxVp(chapter) { return STORY_RANKING_MAX_VP[chapter] || ST
 function storyRankingAllowed(chapter, vp) {
   return typeof vp === 'number' && Math.floor(vp) === vp && vp >= 0 && vp <= storyRankingMaxVp(chapter);
 }
-/** @returns {Promise<object[]>} その章の記録、点数の高い順(上位STORY_RANKING_MAX_ENTRIES件)。chapterで絞るのは
- *  読んだ後(chapterとtotalScoreを組み合わせた問い合わせは、Firestoreに専用の索引を作らないと失敗するため)。 */
+/** @returns {Promise<object[]>} その章の記録、点数の高い順(上位STORY_RANKING_MAX_ENTRIES件)。その章の分だけを読み、
+ *  並べ替えは読んだ後(chapterとtotalScoreを組み合わせた問い合わせは、Firestoreに専用の索引を作らないと失敗するため)。 */
 function listStoryRanking(chapter) {
-  return db().collection(STORY_RANKING_COLLECTION).orderBy('totalScore', 'desc').get().then(function (snapshot) {
-    return snapshot.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); })
-      .filter(function (e) { return e.chapter === chapter; })
+  return db().collection(STORY_RANKING_COLLECTION).where('chapter', '==', chapter).get().then(function (snapshot) {
+    return sortByScoreDesc(snapshot.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); }))
       .slice(0, STORY_RANKING_MAX_ENTRIES);
   });
 }
@@ -808,7 +925,7 @@ window.OnlineSync = {
   setTimeControl: setTimeControl,
   setNavAllowed: setNavAllowed,
   getRoom: getRoom,
-  listPublicRooms: listPublicRooms,
+  subscribePublicRooms: subscribePublicRooms,
   leaveRoom: leaveRoom,
   createPublicRoom: createPublicRoom,
   setClock: setClock,

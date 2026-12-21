@@ -37,6 +37,15 @@ const scores = async (cat, week) => (await R.list(cat, week)).map((e) => `${e.na
   await R.save(E('A', 'c1', 'j1', 70, 'ultimate'), []);
   await R.save(E('A', 'c1', 'j1', 60, 'ultimate'), []);
   check('ローカルは今まで通り全部出る', await scores('ultimate'), ['A70', 'A60']);
+  const realList = global.window.OnlineSync.listRanking;
+  let reads = 0;
+  global.window.OnlineSync.listRanking = (...args) => { reads++; return realList(...args); };
+  await R.list('standard'); await R.list('standard');
+  check('1分以内の一覧は読み直さない', reads, 1);
+  await R.save(E('Z', 'c1', 'j1', 5, 'standard'), []);
+  check('登録した後はすぐ読み直す', [await scores('standard'), reads], [['Z5'], 2]);
+  await R.deleteOne(docs.find((d) => d.name === 'Z').id, 'standard');
+  check('削除した後もすぐ読み直す', [await scores('standard'), reads], [[], 3]);
   for (let i = 0; i < 50; i++) await R.save(E(`P${i}`, 'c1', 'j1', 100 + i), []);
   const list = await R.list('weekly', 'W1');
   check('まとめた後で50件', [list.length, new Set(list.map((e) => e.name)).size], [50, 50]);
