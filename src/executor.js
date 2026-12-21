@@ -2058,6 +2058,18 @@ function turnEndOrderAutoChoice(opts) {
   return null;
 }
 
+/** 一長一短(turnEndOrderAutoChoiceがnull)の時に、AI・ナビが選ぶ順番 (2026-12-21, per user のバグ報告「巫女が先を進めてくるが逆では」
+ * + 回答「資源はパンとサーカスに持っていかれるので単純に多いほうがいい」): VPが多い方、VPが同じなら残る資源(〇・赤〇・青〇・黄〇・人脈)の
+ * 合計が多い方。それも同じならnull(両方を候補にして評価値で選ぶ)。true=パンとサーカスが先。人には今まで通り選ぶ画面を出す。 */
+function turnEndOrderPreferred(opts) {
+  if (!opts) return null;
+  if (opts.anyPayFirst.VP !== opts.ordinaryFirst.VP) return opts.anyPayFirst.VP > opts.ordinaryFirst.VP;
+  const total = (x) => ['K', 'A', 'B', 'C', 'Z'].reduce((s, r) => s + (x[r] || 0), 0);
+  const a = total(opts.anyPayFirst);
+  const o = total(opts.ordinaryFirst);
+  return a === o ? null : a > o;
+}
+
 function applyTurnEnd(state, index, playerId) {
   const player = getPlayer(state, playerId);
   // 自分の手番を終えた数 (2026-11-30, AIの「見込み」を取ってからの手番の数で減らすため。evaluator.jsの#potentialDecay)。
@@ -2540,6 +2552,7 @@ module.exports = {
   applyTurnEnd,
   turnEndOrderOptions,
   turnEndOrderAutoChoice,
+  turnEndOrderPreferred,
   emit,
   emitAndResolve,
   withGrantBatch,

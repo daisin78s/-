@@ -1586,6 +1586,11 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   giveCard(solo, 'B301A', 'P1');
   getPlayerRef(solo, 'P1').resources.K = 5;
   check('turnEndOrderOptions without 巫女 -> null', executor.turnEndOrderOptions(solo, index, 'P1'), null);
+  // 一長一短の時、AI・ナビはVPが同じなら資源の合計が多い方 (2026-12-21, バグ報告「巫女が先を進めてくるが逆では」)。
+  const R = (K, B, VP) => ({ K, A: 0, B, C: 1, Z: 2, VP });
+  check('turnEndOrderPreferred: same VP, 〇3 > 青〇1 -> パンとサーカスが先', executor.turnEndOrderPreferred({ ordinaryFirst: R(0, 1, 31), anyPayFirst: R(3, 0, 31) }), true);
+  check('turnEndOrderPreferred: more VP wins', executor.turnEndOrderPreferred({ ordinaryFirst: R(0, 1, 32), anyPayFirst: R(3, 0, 31) }), false);
+  check('turnEndOrderPreferred: same total -> null', executor.turnEndOrderPreferred({ ordinaryFirst: R(1, 1, 31), anyPayFirst: R(2, 0, 31) }), null);
 }
 
 {

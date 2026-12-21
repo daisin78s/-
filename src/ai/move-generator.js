@@ -556,7 +556,9 @@ class MoveGenerator {
       const orderOpts = executor.turnEndOrderOptions(state, index, playerId);
       if (!orderOpts) moves.push({ type: 'END_TURN', playerId });
       else {
-        const auto = executor.turnEndOrderAutoChoice(orderOpts);
+        // 一長一短でも、VPが多い方・VPが同じなら資源の合計が多い方を選ぶ (2026-12-21、executor.turnEndOrderPreferred参照)。
+        let auto = executor.turnEndOrderAutoChoice(orderOpts);
+        if (auto === null) auto = executor.turnEndOrderPreferred(orderOpts);
         if (auto !== null) moves.push({ type: 'END_TURN', playerId, anyPayFirst: auto });
         else moves.push({ type: 'END_TURN', playerId, anyPayFirst: false }, { type: 'END_TURN', playerId, anyPayFirst: true });
       }
