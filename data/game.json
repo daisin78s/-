@@ -2091,7 +2091,7 @@
       "SLOT5": "NONE",
       "SLOT6": "NONE",
       "ACTION": "ADD(D)",
-      "fee": "",
+      "fee": "2K",
       "INST": "色ダイスの上限は６個"
     },
     {

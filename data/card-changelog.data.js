@@ -2,7 +2,6 @@
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
 {"date":"2026-12-21","ver":"1.4303","id":"AREA010C","name":"エリア 孤児院LV2","kind":"強化","changes":[{"label":"使用料","before":"〇2個","after":"〇3個"}]},
-{"date":"2026-12-21","ver":"1.4303","id":"AREA007C","name":"エリア 訓練場LV2","kind":"強化","changes":[{"label":"使用料","before":"〇2個","after":"なし"}]},
 {"date":"2026-12-21","ver":"1.4303","id":"AREA010B","name":"エリア 孤児院LV1","kind":"強化","changes":[{"label":"使用料","before":"〇1個","after":"〇2個"}]},
 {"date":"2026-12-21","ver":"1.4224","id":"M002","name":"灯台","kind":"強化","changes":[{"label":"VP","before":"5","after":"6"}]},
 {"date":"2026-12-21","ver":"1.4224","id":"M001","name":"オベリスク","kind":"強化","changes":[{"label":"VP","before":"5","after":"6"}]},
