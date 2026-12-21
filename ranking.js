@@ -37,7 +37,7 @@ function list(category, weekId) {
   return window.OnlineSync.listRanking(category, weekId);
 }
 
-/* ウィークリーだけ: 同じ人(名前)・同じ性格・同じジョブの記録は、一番高い1つだけにする (2026-12-22, per user「ウィークリーの
+/* ウィークリーだけ: 同じ人(名前)・同じ性格・同じジョブの記録は、一番高い1つだけにする (2026-12-21, per user「ウィークリーの
  * ランキングで 同じ人 同じ性格 同じジョブは 一番高い一つの点数にしようかと思う」+ 回答「それであっています」)。性格とジョブが
  * 両方とも同じ時だけ。同じ点なら先に登録した方。低い方の古い記録は消さずに、一覧に出さないだけ。 */
 function comboKey(e) {
@@ -79,13 +79,19 @@ function loadReplay(id) {
  *   own independent top-MAX_ENTRIES pool, not one pool shared across every week ever played.
  * @param {object[]} replayHistory
  * @returns {Promise<object>} the saved entry (with id/savedAt/hasReplay filled in). ウィークリーで同じ組み合わせの
- *   同じか高い記録がもうある時は、何も保存せず { duplicateOf: その記録, category } (2026-12-22)。
+ *   同じか高い記録がもうある時は、何も保存せず { duplicateOf: その記録, category } (2026-12-21)。
  */
 function save(entryWithoutId, replayHistory) {
   if (entryWithoutId.category !== 'weekly' || entryWithoutId.weekId === undefined) return saveNew(entryWithoutId, replayHistory);
   return window.OnlineSync.listAllRankingSorted('weekly', entryWithoutId.weekId).then(function (current) {
     var better = betterSameCombo(current, entryWithoutId);
-    return better ? { duplicateOf: better, category: 'weekly' } : saveNew(entryWithoutId, replayHistory);
+    if (better) return { duplicateOf: better, category: 'weekly' };
+    // 前の最高(これで一覧から外れる記録)。お知らせの文に使うだけで、保存はしない。
+    var key = comboKey(entryWithoutId);
+    var previousBest = bestPerCombo(current).find(function (e) { return comboKey(e) === key; }) || null;
+    return saveNew(entryWithoutId, replayHistory).then(function (entry) {
+      return Object.assign({}, entry, { previousBest: previousBest });
+    });
   });
 }
 

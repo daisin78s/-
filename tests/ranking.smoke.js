@@ -1,4 +1,4 @@
-// ウィークリーのランキング: 同じ人・同じ性格・同じジョブは一番高い1つだけ (2026-12-22、ranking.js)。
+// ウィークリーのランキング: 同じ人・同じ性格・同じジョブは一番高い1つだけ (2026-12-21、ranking.js)。
 'use strict';
 let docs = [];
 const calls = [];
@@ -21,8 +21,9 @@ function check(label, actual, expected) {
 const E = (name, con, job, totalScore, category = 'weekly') => ({ name, conFaceId: con, jobCardId: job, totalScore, category, ...(category === 'weekly' ? { weekId: 'W1' } : {}) });
 const scores = async (cat, week) => (await R.list(cat, week)).map((e) => `${e.name}${e.totalScore}`);
 (async () => {
-  await R.save(E('A', 'c1', 'j1', 70), []);
-  await R.save(E('A', 'c1', 'j1', 80), []);
+  check('初めての組み合わせは前の最高なし', (await R.save(E('A', 'c1', 'j1', 70), [])).previousBest, null);
+  check('更新した時は前の最高が分かる', (await R.save(E('A', 'c1', 'j1', 80), [])).previousBest.totalScore, 70);
+  check('前の最高は保存しない', docs.some((d) => 'previousBest' in d), false);
   check('高い記録に入れ替わる', await scores('weekly', 'W1'), ['A80']);
   const n = calls.length;
   const dup = await R.save(E('A', 'c1', 'j1', 75), []);

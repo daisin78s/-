@@ -14608,7 +14608,7 @@ function rememberRankingName(name) {
  *  - 名前が無い: 「ランキングに入りました（○位）」と名前・パスワードの入力画面(ストーリーと同じ、story.jsの
  *    openPlayerNameEntryOverlay)→ 登録 →「人生」→ 実績解除のお知らせ。
  * status: idle → checking → none(対象外・失敗) / needName → saving → saved / failed / duplicate(ウィークリーで、同じ性格・
- * 同じジョブの自分の記録の方が高いか同じ。登録せず理由を出す、2026-12-22)。 */
+ * 同じジョブの自分の記録の方が高いか同じ。登録せず理由を出す、2026-12-21)。 */
 const RANKING_AUTO_TOP_N = 50;
 const autoRanking = { status: 'idle', candidate: null, category: null, weekId: undefined, rank: null, noticeDone: false, nameOverlayOpen: false, entry: null, rankingOpened: false, ownBest: null };
 
@@ -14726,7 +14726,7 @@ function startAutoRankingCheck(state) {
     if (autoRanking.status !== 'checking') return;
     const qualifies = entries.length < RANKING_AUTO_TOP_N || c.totalScore > entries[RANKING_AUTO_TOP_N - 1].totalScore;
     if (!qualifies) { autoRanking.status = 'none'; render(STATE); return; }
-    // ウィークリー: 同じ性格・同じジョブの自分の記録の方が高いか同じなら登録しない (2026-12-22、ranking.jsのbetterSameCombo)。
+    // ウィークリー: 同じ性格・同じジョブの自分の記録の方が高いか同じなら登録しない (2026-12-21、ranking.jsのbetterSameCombo)。
     const myName = loadRememberedRankingName();
     const ownBest = autoRanking.category === 'weekly' && myName && rankingNameHasPassword()
       ? RankingStorage.betterSameCombo(entries, { ...c, name: myName }) : null;
@@ -14821,6 +14821,11 @@ function autoRankingHoldsLifeStory(state) {
   return false;
 }
 
+/** 「憤怒×権力者」 -- ランキングのお知らせ用の性格とジョブの組み合わせ。 */
+function rankingComboLabel(entry) {
+  return `${rankingCardDisplayName(entry.conFaceId)}×${rankingCardDisplayName(entry.jobCardId)}`;
+}
+
 /** renderGameEndOverlayから(人生のあと、実績解除のお知らせの前): 止めるならtrue(登録中 / 「ランキングに入りました」)。 */
 function autoRankingHoldsResults() {
   if (autoRanking.status === 'checking' || autoRanking.status === 'saving') return true;
@@ -14832,10 +14837,16 @@ function autoRankingHoldsResults() {
       if (autoRanking.status === 'saved') {
         box.appendChild(el('div', 'ranking-auto-notice__title', 'ランキングに入りました'));
         if (autoRanking.rank) box.appendChild(el('div', 'ranking-auto-notice__rank', `${autoRanking.rank}位`));
+        // ウィークリーで、同じ組み合わせの自分の記録を更新した時 (2026-12-21, per user の文案)。
+        const saved = autoRanking.entry;
+        if (saved && saved.previousBest) {
+          box.appendChild(el('div', 'ranking-auto-notice__sub', `${saved.name}さんの「${rankingComboLabel(saved)}」の最高得点を更新しました（${saved.previousBest.totalScore}VP → ${saved.totalScore}VP）`));
+          box.appendChild(el('div', 'ranking-auto-notice__sub', '以前の記録はランキングから外れます'));
+        }
       } else if (autoRanking.status === 'duplicate') {
         const best = autoRanking.ownBest;
-        box.appendChild(el('div', 'ranking-auto-notice__title', 'ランキングはそのままです'));
-        box.appendChild(el('div', 'ranking-auto-notice__sub', `今週の「${rankingConJobTitle(best.conFaceId, best.jobCardId)}」の自分の最高は${best.totalScore}VPです（今回 ${autoRanking.candidate.totalScore}VP）`));
+        box.appendChild(el('div', 'ranking-auto-notice__title', 'ランキングは更新されませんでした'));
+        box.appendChild(el('div', 'ranking-auto-notice__sub', `${best.name}さんの「${rankingComboLabel(best)}」の最高得点は${best.totalScore}VPです（今回 ${autoRanking.candidate.totalScore}VP）`));
       } else {
         box.appendChild(el('div', 'ranking-auto-notice__title', 'ランキングに登録できませんでした'));
         box.appendChild(el('div', 'ranking-auto-notice__sub', '通信状態を確かめてください'));
