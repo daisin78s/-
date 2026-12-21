@@ -1,6 +1,13 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-21","ver":"1.4303","id":"AREA010C","name":"エリア 孤児院LV2","kind":"強化","changes":[{"label":"使用料","before":"〇2個","after":"〇3個"}]},
+{"date":"2026-12-21","ver":"1.4303","id":"AREA007C","name":"エリア 訓練場LV2","kind":"強化","changes":[{"label":"使用料","before":"〇2個","after":"なし"}]},
+{"date":"2026-12-21","ver":"1.4303","id":"AREA010B","name":"エリア 孤児院LV1","kind":"強化","changes":[{"label":"使用料","before":"〇1個","after":"〇2個"}]},
+{"date":"2026-12-21","ver":"1.4224","id":"M002","name":"灯台","kind":"強化","changes":[{"label":"VP","before":"5","after":"6"}]},
+{"date":"2026-12-21","ver":"1.4224","id":"M001","name":"オベリスク","kind":"強化","changes":[{"label":"VP","before":"5","after":"6"}]},
+{"date":"2026-12-20","ver":"1.4221","id":"CON006A","name":"心配","kind":"強化","changes":[{"label":"効果","before":"選んだ時にZ〇1個・人脈1個・🎲1個を得る\nターン終了時〇がないと-1VP","after":"選んだ時に3VP・Z〇1個・人脈1個・🎲1個を得る\nターン終了時〇がないと-1VP"}]},
+{"date":"2026-12-20","ver":"1.4221","id":"CON004B","name":"裏切","kind":"弱体化","changes":[{"label":"効果","before":"選んだ時に6VP・黄〇2個・🎲1個を得る\nクエストからVPを得ることができない","after":"選んだ時に5VP・黄〇2個・🎲1個を得る\nクエストからVPを得ることができない"}]},
 {"date":"2026-12-20","ver":"1.4205","id":"CON004B","name":"裏切","kind":"弱体化","changes":[{"label":"効果","before":"選んだ時に7VP・黄〇2個・🎲1個を得る\nクエストからVPを得ることができない","after":"選んだ時に6VP・黄〇2個・🎲1個を得る\nクエストからVPを得ることができない"}]},
 {"date":"2026-12-16","ver":"1.3869","id":"AREA009C","name":"エリア 元老院LV2","kind":"弱体化","changes":[{"label":"スロット5","before":"ANY","after":"EX"},{"label":"効果","before":"カードを1枚獲得する\n〇2個と軽減1個を得る","after":"カードを1枚獲得する\n軽減2個を得る"},{"label":"使用料","before":"〇2個","after":"人脈1個"}]},
 {"date":"2026-12-16","ver":"1.3869","id":"AREA009B","name":"エリア 元老院LV1","kind":"弱体化","changes":[{"label":"スロット5","before":"ANY","after":"EX"}]},
