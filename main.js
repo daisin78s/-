@@ -7391,7 +7391,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
       .map((effect) => {
         // パンとサーカスLV2は「2〇→2VP / ターン終了時」 (2026-11-07, per user; 孤児院と共用の「〇→1VP（MAX2）」は使わない)。
         const row = effect.source === 'TURNEND' && faceId === 'B301B'
-          ? (() => { const stack = el('div', 'action-icons-stack'); stack.appendChild(actionRow([...resourceItemNodes('2', 'ANY'), actionArrow(), actionSuffix('2VP')])); /* 2026-11-25: どの資源でも(ANY) */ const turnEndRow = actionRow([actionSuffix('ターン終了時')]); turnEndRow.style.position = 'relative'; turnEndRow.style.top = '-4px'; stack.appendChild(turnEndRow); return stack; })()
+          ? (() => { const stack = el('div', 'action-icons-stack'); const panN = (() => { try { const m = /^CHANGE\(ANY,VP(?:,(\d+))?\)$/.exec(String(dataLoaderMod.getCardRow(INDEX, faceId).TURNEND || '').trim()); return m ? (m[1] || '1') : '3'; } catch (e) { return '3'; } })(); /* 数はExcelのTURNENDから (2026-12-21, per user「パンとサーカスのアイコンが古いまま」: 2→3) */ stack.appendChild(actionRow([...resourceItemNodes(panN, 'ANY'), actionArrow(), actionSuffix(`${panN}VP`)])); /* 2026-11-25: どの資源でも(ANY) */ const turnEndRow = actionRow([actionSuffix('ターン終了時')]); turnEndRow.style.position = 'relative'; turnEndRow.style.top = '-4px'; stack.appendChild(turnEndRow); return stack; })()
           : buildEffectRow(effect, allowTextFallback);
         // 基礎学問・高等学問・幾何学の⚡🎲(ONCE)の行を少し上に (2026-11-02, per user「基礎学問 高等学問 幾何学のアイコンの
         // ⚡🎲 もう少し上に」)。
