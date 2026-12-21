@@ -2037,7 +2037,13 @@ function turnEndOrderOptions(state, index, playerId) {
     const copy = structuredClone(state);
     const p = getPlayer(copy, playerId);
     p.turnEndAnyPayFirst = anyPayFirst;
-    applyTurnEnd(copy, index, playerId);
+    const { kBeforeAnyPay } = applyTurnEnd(copy, index, playerId);
+    // 心配(CON006A)の-1VPも結果に入れる (2026-12-21, per user「結果のところに 心配の -1VPが 書いてないと思う」)。判定は
+    // turn-flow.applyWorryPenaltyと同じ(パンとサーカスで払う前の〇が0なら-1VP)。executorはturn-flowを呼べないのでここに写す。
+    if (!p.worryAbilityDisabled && (kBeforeAnyPay || 0) <= 0
+      && p.ownedCardPhysicalIds.some((id) => copy.cards[id] && copy.cards[id].currentFaceId === 'CON006A')) {
+      p.resources.VP = (p.resources.VP || 0) - 1;
+    }
     const out = {};
     for (const r of TURN_END_ORDER_RESOURCES) out[r] = p.resources[r] || 0;
     return out;

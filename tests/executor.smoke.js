@@ -1591,6 +1591,14 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   check('turnEndOrderPreferred: same VP, 〇3 > 青〇1 -> パンとサーカスが先', executor.turnEndOrderPreferred({ ordinaryFirst: R(0, 1, 31), anyPayFirst: R(3, 0, 31) }), true);
   check('turnEndOrderPreferred: more VP wins', executor.turnEndOrderPreferred({ ordinaryFirst: R(0, 1, 32), anyPayFirst: R(3, 0, 31) }), false);
   check('turnEndOrderPreferred: same total -> null', executor.turnEndOrderPreferred({ ordinaryFirst: R(1, 1, 31), anyPayFirst: R(2, 0, 31) }), null);
+  // 心配の-1VPも結果に入る (2026-12-21): 資源が全部0なら、パンとサーカスが先だと心配の判定で〇0 -> -1VP、巫女が先なら〇+1で避けられる。
+  {
+    const w = make(0);
+    giveCard(w, 'CON006A', 'P1');
+    const o = executor.turnEndOrderOptions(w, index, 'P1');
+    check('心配+巫女+パンとサーカス 全部0: 巫女が先 VP0, パンとサーカスが先 -1VP', o && [o.ordinaryFirst.VP, o.anyPayFirst.VP], [1, -1]);
+    check('...preferred: 巫女が先', executor.turnEndOrderPreferred(o), false);
+  }
 }
 
 {
