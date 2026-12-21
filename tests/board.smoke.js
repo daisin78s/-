@@ -1341,7 +1341,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const die = giveDie(state, 'P2', 1);
   const result = board.placeDice(state, index, { playerId: 'P2' }, die.id, 'MAP010', 0);
   check('孤児院LV2 (AREA010C): a non-owner can now place at its ANY slot (slot 0)', result.success, true);
-  check('...and owes the AREA row\'s own 2K fee', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 2 });
+  check('...and owes the AREA row\'s own 3K fee (2026-12-21: 2K→3K)', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 3 });
 }
 {
   const state = freshStateWithShops();
