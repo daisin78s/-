@@ -28,7 +28,36 @@ var MAX_ENTRIES = 50; // 2026-09-07: 20->50 per user request, to keep more repla
  * @returns {Promise<{playerId,name,rawScore,qstScore,totalScore,conFaceId,jobCardId,opponents,playerColor,savedAt,hasReplay,id}[]>}
  *   sorted totalScore descending (OnlineSync.listRanking already sorts+caps). */
 function list(category, weekId) {
+  // ウィークリーは同じ組み合わせを1つにまとめてから上位を切る(先に切ると、まとめた分だけ順位が空く)。
+  if (category === 'weekly' && weekId !== undefined) {
+    return window.OnlineSync.listAllRankingSorted(category, weekId).then(function (entries) {
+      return bestPerCombo(entries).slice(0, MAX_ENTRIES);
+    });
+  }
   return window.OnlineSync.listRanking(category, weekId);
+}
+
+/* ウィークリーだけ: 同じ人(名前)・同じ性格・同じジョブの記録は、一番高い1つだけにする (2026-12-22, per user「ウィークリーの
+ * ランキングで 同じ人 同じ性格 同じジョブは 一番高い一つの点数にしようかと思う」+ 回答「それであっています」)。性格とジョブが
+ * 両方とも同じ時だけ。同じ点なら先に登録した方。低い方の古い記録は消さずに、一覧に出さないだけ。 */
+function comboKey(e) {
+  return JSON.stringify([e.name, e.conFaceId, e.jobCardId]);
+}
+function bestPerCombo(entries) {
+  var seen = new Set();
+  return entries.slice().sort(function (a, b) {
+    return b.totalScore - a.totalScore || String(a.savedAt || '').localeCompare(String(b.savedAt || ''));
+  }).filter(function (e) {
+    var key = comboKey(e);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+/** entriesの中の、entryと同じ組み合わせで点が同じか高い記録(無ければnull)。あればentryは登録しない。 */
+function betterSameCombo(entries, entry) {
+  var key = comboKey(entry);
+  return bestPerCombo(entries).find(function (e) { return comboKey(e) === key && e.totalScore >= entry.totalScore; }) || null;
 }
 
 /** @returns {Promise<object[]|null>} the saved replayHistory array, or null if unavailable (e.g. the
@@ -49,11 +78,20 @@ function loadReplay(id) {
  *   entries, so an old week's top scores can never get pushed out by a newer week's -- each week is its
  *   own independent top-MAX_ENTRIES pool, not one pool shared across every week ever played.
  * @param {object[]} replayHistory
- * @returns {Promise<object>} the saved entry (with id/savedAt/hasReplay filled in)
+ * @returns {Promise<object>} the saved entry (with id/savedAt/hasReplay filled in). ウィークリーで同じ組み合わせの
+ *   同じか高い記録がもうある時は、何も保存せず { duplicateOf: その記録, category } (2026-12-22)。
  */
 function save(entryWithoutId, replayHistory) {
+  if (entryWithoutId.category !== 'weekly' || entryWithoutId.weekId === undefined) return saveNew(entryWithoutId, replayHistory);
+  return window.OnlineSync.listAllRankingSorted('weekly', entryWithoutId.weekId).then(function (current) {
+    var better = betterSameCombo(current, entryWithoutId);
+    return better ? { duplicateOf: better, category: 'weekly' } : saveNew(entryWithoutId, replayHistory);
+  });
+}
+
+function saveNew(entryWithoutId, replayHistory) {
   var category = entryWithoutId.category || 'ultimate';
-  var weekId = entryWithoutId.weekId; // undefined for ultimate/standard -- see this function's own doc
+  var weekId = entryWithoutId.weekId; // undefined for ultimate/standard -- see save()'s own doc
   var entry = Object.assign({}, entryWithoutId, {
     id: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2),
     savedAt: new Date().toISOString(),
@@ -69,6 +107,11 @@ function save(entryWithoutId, replayHistory) {
     return window.OnlineSync.listAllRankingSorted(category, weekId);
   }).then(function (current) {
     var evicted = current.slice(MAX_ENTRIES);
+    if (category === 'weekly' && weekId !== undefined) {
+      // 50件は、まとめた後の件数で数える。外れた組み合わせは、隠れている低い記録もいっしょに消す。
+      var kept = new Set(bestPerCombo(current).slice(0, MAX_ENTRIES).map(comboKey));
+      evicted = current.filter(function (e) { return !kept.has(comboKey(e)); });
+    }
     return Promise.all(evicted.map(function (e) {
       return window.OnlineSync.deleteRankingEntry(e.id, category).catch(function () {})
         .then(function () { return window.OnlineSync.deleteReplay(e.id).catch(function () {}); });
@@ -124,5 +167,5 @@ function pruneOldWeeklyReplays(cutoffWeekId) {
   return window.OnlineSync.pruneOldWeeklyReplays(cutoffWeekId);
 }
 
-window.RankingStorage = { list: list, save: save, loadReplay: loadReplay, clearAll: clearAll, deleteOne: deleteOne, markOutdated: markOutdated, pruneOldWeeklyReplays: pruneOldWeeklyReplays };
+window.RankingStorage = { betterSameCombo: betterSameCombo, list: list, save: save, loadReplay: loadReplay, clearAll: clearAll, deleteOne: deleteOne, markOutdated: markOutdated, pruneOldWeeklyReplays: pruneOldWeeklyReplays };
 })();
