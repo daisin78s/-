@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "c65faca30af1c2d7",
- "generatedAt": "2026-12-22T15:08:30.078Z",
+ "gameDataVersion": "b3341f5a070570ed",
+ "generatedAt": "2026-12-22T15:14:57.185Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -702,7 +702,7 @@
    "sheet": "CON",
    "name": "臆病",
    "ONCE": "ADD(2B,wD)",
-   "inst": "ラウンド開始時すべてのダイス目を-1する\n1の目は1のまま"
+   "inst": "ラウンド開始時すべてのダイス目を-1する\n1の目は1のまま\n\nQ.1ラウンド目のダイスも下がりますか？\nA.はい、下がります\nQ.訓練場で得たダイスや白ダイスも下がりますか？\nA.ラウンドの途中で得たダイスは下がりません。ラウンドの開始時に振ったダイスは下がります"
   },
   "CON004B": {
    "sheet": "CON",
