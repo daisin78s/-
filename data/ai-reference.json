@@ -1,8 +1,8 @@
 {
- "gameDataVersion": "cd6e5ea9d010950b",
- "generatedAt": "2026-12-22T01:03:19.485Z",
+ "gameDataVersion": "c383448b362d679a",
+ "generatedAt": "2026-12-22T01:19:06.765Z",
  "commandSpecFile": "dsl-command-spec.json",
- "cardCount": 148,
+ "cardCount": 147,
  "cards": {
   "M001": {
    "sheet": "M",
@@ -783,11 +783,8 @@
   },
   "JOB010": {
    "sheet": "JOB",
-   "name": "宮廷人",
-   "AUTO": "A",
-   "TAP": "ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(A,THIS_TURN);BLOCK_BUILD(B,THIS_TURN);BLOCK_BUILD(C,THIS_TURN)",
-   "TURNEND": "UNTAP()",
-   "inst": "タップすると１資源軽減を得る\nこのターン自分のダイス目１個を+4する\nこのターン通常カードと強化カードを建築できない\n毎ターンアンタップする"
+   "name": "建築家",
+   "inst": "４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る"
   },
   "JOB011": {
    "sheet": "JOB",
@@ -801,11 +798,6 @@
    "sheet": "JOB",
    "name": "異端者",
    "inst": "自分が支配していないエリアにダイスを置いたとき１つ上のレベルとして扱う\n\nQ.支配者のいないエリアにダイスを置いたときどうなりますか？\nA.そのエリアのレベル１として効果を得て使用料は払って、その使用料は捨てられます\nQ.レベル１エリアにダイスを置いたときどうなりますか？\nA.そのエリアのレベル2として効果を得てLV2の使用料を支払います\nQ.レベル2エリアにダイスを置いたときどうなりますか？\nA.レベル2より上のレベルはないためレベル2エリアの効果を得ます\nQ.「怠惰」を持っているとき「訓練場」にダイスを置けますか？\nA.はい、訓練場LV1であるように使えるため、置くとこができます"
-  },
-  "JOB013": {
-   "sheet": "JOB",
-   "name": "建築家",
-   "inst": "４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る"
   },
   "R001": {
    "sheet": "RESOURCE",

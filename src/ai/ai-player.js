@@ -345,6 +345,7 @@ class AIPlayer {
     for (const physicalId of player.ownedCardPhysicalIds) {
       const card = state.cards[physicalId];
       if (!card || card.tapped || card.currentFaceId !== 'JOB010') continue;
+      if (!String(getCardRow(this.index, 'JOB010').TAP || '').trim()) continue; // 2026-12-22: JOB010は今は建築家(タップが無い)
       const tap = { type: 'BARE_TAP', playerId, physicalId, skipDieChange: true };
       try {
         const tapped = this.simulator.apply(state, this.index, tap);

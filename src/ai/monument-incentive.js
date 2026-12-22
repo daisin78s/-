@@ -124,7 +124,7 @@ function monumentAtRiskFromOpponents(state, index, playerId, monumentFaceId) {
 // say "+1"/"+3" (the old values) since they're 評価値_戦略's own sheet-authored labels, not live-computed
 // -- cosmetic only, doesn't affect scoring.
 const SINGLE_DIE_ROWS = [
-  { name: '宮廷人が+1能力でテルマエ（公衆浴場）を獲得', ownedFaceId: 'JOB010', bonus: 5, targetFaceId: 'M006' },
+  // 宮廷人の行は外した (2026-12-22: JOB010は今は建築家で、ダイス目を変える能力が無い)。
   { name: '幾何学LV1が+2能力でテルマエ（公衆浴場）を獲得', ownedFaceId: 'B003A', bonus: 2, targetFaceId: 'M006' },
   { name: '幾何学LV1が+2能力で黄金宮殿を獲得', ownedFaceId: 'B003A', bonus: 2, targetFaceId: 'M005' },
   { name: '幾何学LV2が+3能力でテルマエ（公衆浴場）を獲得', ownedFaceId: 'B003B', bonus: 4, targetFaceId: 'M006' },
@@ -167,7 +167,7 @@ const SINGLE_DIE_ROWS = [
  * finished as ONE of them, not both -- listed here in descending target-value order so the credited one is
  * whichever the player would actually pursue. */
 const DELTA_ABILITIES = [
-  { faceId: 'JOB010', delta: 5 },
+  // 宮廷人(JOB010、+5)は外した (2026-12-22: JOB010は今は建築家)。
   { faceId: 'B003A', delta: 2 },
   { faceId: 'B003B', delta: 4 },
 ];

@@ -473,9 +473,9 @@ function computeStartOrder(state, index) {
  * preferredFaceIds, same as before: a debug-setup/tutorial caller asking for a specific id still gets it
  * even if that id happens to also be achievement-locked.
  */
-// 配らないジョブ (2026-12-22, per user「宮廷人の代わりに 入れて 名前は建築家」 + 前の回答「バランスが悪ければ 宮廷人に戻すかもしれないので
-// 宮廷人は そのままで」): 宮廷人(JOB010)はデータを残したまま配らない。戻す時はここを ['JOB013'](建築家)にする。
-const RETIRED_JOB_FACE_IDS = ['JOB010'];
+// 配らないジョブ(データは残して配らない時に使う)。今は無し (2026-12-22: 建築家を宮廷人の番号JOB010に入れたので、宮廷人のデータは無い、
+// per user「宮廷人の代わりに建築家入れました」→「宮廷人の番号を使う」)。
+const RETIRED_JOB_FACE_IDS = [];
 function dealJobPool(state, index, preferredFaceIds) {
   const allJobFaceIds = index.raw.JOB.map((r) => r.ID);
   const lockedFaceIds = state.lockedFaceIds || [];

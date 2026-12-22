@@ -7,12 +7,14 @@
 
 'use strict';
 
+const { COURTIER_TEST_ID, withCourtierTestRow } = require('./courtier-test-row'); // 宮廷人はテストの中だけ(courtier-test-row.js参照)
+
 const path = require('path');
 const { loadGameData, buildDataIndex, getCardRow } = require('../src/data-loader');
 const { createEmptyGameState, createPlayer, createMapState, createCardInstance, createDie, splitCardId, INITIAL_COLOR_DICE } = require('../src/game-state');
 const executor = require('../src/executor');
 
-const index = buildDataIndex(loadGameData(path.join(__dirname, '..', 'data', 'game.json')));
+const index = buildDataIndex(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json'))));
 
 // CON005B used to carry TURNEND=RESOURCE_TOTAL_LIMIT((A,B,C),7) before the 2026-08-13 CON rewrite (all
 // new sin-themed names/abilities); no real card in the current dataset has RESOURCE_TOTAL_LIMIT at all
@@ -602,10 +604,10 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
 {
   const state = freshState();
   const target = giveCard(state, 'B004A', 'P1');
-  const row = getCardRow(index, 'JOB010'); // TAP=ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(...) (2026-08-25: was +2/+1, 2026-09-01: +3, 2026-10-10: +4, 2026-10-29: +6, 2026-11-01: +5)
+  const row = getCardRow(index, COURTIER_TEST_ID); // TAP=ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(...) (2026-08-25: was +2/+1, 2026-09-01: +3, 2026-10-10: +4, 2026-10-29: +6, 2026-11-01: +5)
   const result = executor.runProgram(state, index, { playerId: 'P1', chosenCardPhysicalId: target }, row.TAP);
   check('MONUMENT_CHANGE_DIE_VALUE targeting a card succeeds with no chosenValue/chosenDelta needed (delta is fixed)', result.success, true);
-  check('...buildValueOverride is 1+n (TAP SELF+n, read from data)', state.cards[target].buildValueOverride, 1 + Number(/SELF\+(\d+)/.exec(getCardRow(index, 'JOB010').TAP)[1]));
+  check('...buildValueOverride is 1+n (TAP SELF+n, read from data)', state.cards[target].buildValueOverride, 1 + Number(/SELF\+(\d+)/.exec(getCardRow(index, COURTIER_TEST_ID).TAP)[1]));
 }
 {
   // Ineligible targets: not owned by this player, or owned but not a "fixed BUILD value" card at all
@@ -1125,14 +1127,14 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   // MONUMENT_DICE_DISCOUNT(2,THIS_TURN); +2 -> +1 on 2026-08-25 -> +3 on 2026-09-01 -> +4 on
   // 2026-10-10), which needs a chosenDieId same as CHANGE_DIE_VALUE.
   const state = freshState();
-  const row = getCardRow(index, 'JOB010');
+  const row = getCardRow(index, COURTIER_TEST_ID);
   const player = getPlayerRef(state, 'P1');
   const die = createDie('d1', 'COLOR');
   die.value = 4;
   player.dice.push(die);
   const result = executor.runProgram(state, index, { playerId: 'P1', chosenDieId: die.id }, row.TAP);
   check('JOB007\'s TAP (ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(A/B/C,THIS_TURN)) succeeds and grants BZ', { success: result.success, BZ: player.resources.BZ }, { success: true, BZ: 1 });
-  check('...and changes the chosen die by +n (TAP SELF+n, read from data)', die.value, 4 + Number(/SELF\+(\d+)/.exec(getCardRow(index, 'JOB010').TAP)[1]));
+  check('...and changes the chosen die by +n (TAP SELF+n, read from data)', die.value, 4 + Number(/SELF\+(\d+)/.exec(getCardRow(index, COURTIER_TEST_ID).TAP)[1]));
   check('...and blocks A,B,C for this player this turn', player.blockedBuildCategoriesThisTurn, ['A', 'B', 'C']);
 }
 {
@@ -1141,7 +1143,7 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   // atomic TAP program used to fail outright with CHOICE_REQUIRED, discarding the ADD(BZ)/BLOCK_BUILD
   // that ran before it -- an explicit skip now lets those still commit, leaving every die untouched.
   const state = freshState();
-  const row = getCardRow(index, 'JOB010');
+  const row = getCardRow(index, COURTIER_TEST_ID);
   const player = getPlayerRef(state, 'P1');
   const die = createDie('d1', 'COLOR');
   die.value = 4;
@@ -1155,7 +1157,7 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   // Without EITHER chosenDieId/chosenCardPhysicalId OR an explicit skipDieChange, this still fails with
   // CHOICE_REQUIRED exactly as before -- skipping must be a deliberate choice, never the silent default.
   const state = freshState();
-  const row = getCardRow(index, 'JOB010');
+  const row = getCardRow(index, COURTIER_TEST_ID);
   const result = executor.runProgram(state, index, { playerId: 'P1' }, row.TAP);
   check('JOB007\'s TAP with no target and no skipDieChange still fails with CHOICE_REQUIRED', result.reason, 'CHOICE_REQUIRED');
   // Re-fetched by id, not a pre-call reference -- a rollback replaces state.players' contents wholesale

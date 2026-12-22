@@ -271,10 +271,10 @@ function evictSlotOccupants(map, occupants) {
  * することで時間を浮かせて先読みできるようにできない？」)。placeDiceの最初の、盤面を変える前の判定(ダイスが使えるか・
  * マスの番号・他人のEX・目が合わない・置くべきマスでない)だけをそのまま写したもの。trueなら盤面をコピーして試す必要がない。
  * falseでも成功するとは限らない(その先の判定はplaceDice本体で)。 */
-/* 建築家(JOB013) (2026-12-22, per user のExcel「４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る」 + 回答:
+/* 建築家(JOB010。宮廷人の番号をそのまま使う、2026-12-22 per user「宮廷人の代わりに建築家入れました」→「宮廷人の番号を使う」) (2026-12-22, per user のExcel「４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る」 + 回答:
  * 1回置くごとに1(2個まとめて置いても1) / 置いた時の目で見る・☆は対象外)。置いた直後、エリアの効果より先にもらうので、その場の
  * 建築や訓練場の支払いに使える(軽減を訓練場で使えるのは executor.runChange の areaBzPayment)。 */
-const ARCHITECT_JOB_FACE_ID = 'JOB013';
+const ARCHITECT_JOB_FACE_ID = 'JOB010';
 const ARCHITECT_AREA_PATTERN = /^AREA00[789]/; // 訓練場(AREA007*)・皇帝宮殿(AREA008)・元老院(AREA009*)
 function architectEarnsBz(state, playerId, dice, areaId) {
   const player = state.players.find((p) => p.id === playerId);

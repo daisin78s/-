@@ -8,13 +8,15 @@
 
 'use strict';
 
+const { COURTIER_TEST_ID, withCourtierTestRow } = require('./courtier-test-row'); // 宮廷人はテストの中だけ(courtier-test-row.js参照)
+
 const path = require('path');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
 const { createEmptyGameState, createPlayer, createDie, createCardInstance, createMapState } = require('../src/game-state');
 const { buildEvalTable, resourceHoldingValue } = require('../src/ai/eval-table');
 const { Evaluator } = require('../src/ai/evaluator');
 
-const raw = loadGameData(path.join(__dirname, '..', 'data', 'game.json'));
+const raw = withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json')));
 const index = buildDataIndex(raw);
 // CON005B used to carry TURNEND=RESOURCE_TOTAL_LIMIT((A,B,C),7) before the 2026-08-13 CON rewrite (all
 // new sin-themed names/abilities); no real card in the current dataset has RESOURCE_TOTAL_LIMIT at all
@@ -809,18 +811,19 @@ index.raw.QST = [
   // +3 -> +4, same fix re-applied; 2026-10-29: +4 -> +6) -- needs an unplaced die showing exactly 1
   // (1+6=7=施療院/M006's own DICE threshold).
   const state = freshState(3);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   const d1 = createDie('d1', 'COLOR');
-  d1.value = 7 - Number(/SELF\+(\d+)/.exec(require('../src/data-loader').getCardRow(index, 'JOB010').TAP)[1]); // 宮廷人の+n はデータから読む(2026-12-05: +5→+4)。die+n=7(施療院)になる目
+  d1.value = 7 - Number(/SELF\+(\d+)/.exec(require('../src/data-loader').getCardRow(index, COURTIER_TEST_ID).TAP)[1]); // 宮廷人の+n はデータから読む(2026-12-05: +5→+4)。die+n=7(施療院)になる目
   state.players[0].dice.push(d1);
   const plainScore = evaluator.score(state, 'P1');
   check('plain Evaluator ignores 評価値_戦略 entirely (control)', plainScore, evaluator.score(state, 'P1'));
-  check('monumentIncentiveAware credits 宮廷人+1施療院 (round3=200) with a qualifying die (7 - 宮廷人のn)', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore + 200);
+  // 2026-12-22: 宮廷人の行は外した(JOB010は建築家になった、monument-incentive.js参照) -- 加点しない。
+  check('monumentIncentiveAware: 宮廷人の行は外したので、宮廷人+施療院の加点は無い', evaluatorMonumentIncentiveAware.score(state, 'P1'), plainScore);
 }
 {
   // Same setup, but die=1 -- 1+5=6, doesn't reach 施療院's >=7 -- no credit.
   const state = freshState(3);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   const d1 = createDie('d1', 'COLOR');
   d1.value = 1;
   state.players[0].dice.push(d1);
@@ -829,7 +832,7 @@ index.raw.QST = [
 {
   // Same setup (die=3), but 宮廷人 already tapped this round -- the ability isn't available, no credit.
   const state = freshState(3);
-  const inst = giveCard(state, 'JOB010', 'P1');
+  const inst = giveCard(state, COURTIER_TEST_ID, 'P1');
   inst.tapped = true;
   const d1 = createDie('d1', 'COLOR');
   d1.value = 3;
@@ -839,7 +842,7 @@ index.raw.QST = [
 {
   // Same setup (die=3, untapped), but 施療院 has already been built by someone -- no longer unclaimed.
   const state = freshState(3);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   const d1 = createDie('d1', 'COLOR');
   d1.value = 3;
   state.players[0].dice.push(d1);
@@ -852,7 +855,7 @@ index.raw.QST = [
   // Same setup (die=3), but at round 1 -- 評価値_戦略's own 1R column is blank(0) for this row, so the
   // condition being true still contributes nothing (round-gating lives in the sheet, not extra code).
   const state = freshState(1);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   const d1 = createDie('d1', 'COLOR');
   d1.value = 3;
   state.players[0].dice.push(d1);
@@ -885,20 +888,20 @@ index.raw.QST = [
   // shared-die gate between them), so all credit here: +999 (combo) and +100 each (round4's 運命の導きLV2 施療院 /
   // 黄金宮殿 single rows).
   const state = freshState(4);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   giveCard(state, 'B003B', 'P1');
   const d1 = createDie('d1', 'COLOR');
-  d1.value = 13 - Number(/SELF\+(\d+)/.exec(require('../src/data-loader').getCardRow(index, 'JOB010').TAP)[1]) - 4; // 宮廷人(+n、データから読む)+運命の導きLV2(+4)で13(天空の塔)になる目 (2026-12-05: +5→+4で4→5)
+  d1.value = 13 - Number(/SELF\+(\d+)/.exec(require('../src/data-loader').getCardRow(index, COURTIER_TEST_ID).TAP)[1]) - 4; // 宮廷人(+n、データから読む)+運命の導きLV2(+4)で13(天空の塔)になる目 (2026-12-05: +5→+4で4→5)
   state.players[0].dice.push(d1);
   const plainScore = evaluator.score(state, 'P1');
-  check('monumentIncentiveAware credits 宮廷人+運命の導きLV2 combo -> 天空の塔 (die=13-n-4, +n+4=13), plus 運命の導きLV2 own single-row credits for 施療院・黄金宮殿・凱旋門 (die+4 = 9 (2026-12-05: 宮廷人+4でdie=5になり、凱旋門(9以上)も届く))', Math.round(evaluatorMonumentIncentiveAware.score(state, 'P1') - plainScore), 999 + 100 + 100 + 100);
+  check('monumentIncentiveAware credits 宮廷人+運命の導きLV2 combo -> 天空の塔 (die=13-n-4, +n+4=13), plus 運命の導きLV2 own single-row credits for 施療院・黄金宮殿・凱旋門 (die+4 = 9 (2026-12-05: 宮廷人+4でdie=5になり、凱旋門(9以上)も届く))', Math.round(evaluatorMonumentIncentiveAware.score(state, 'P1') - plainScore), 100 + 100 + 100); // 2026-12-22: 宮廷人の+5(組み合わせの+999)は外した -- 運命の導きLV2だけの3つ
 }
 {
   // Same die (=5), but only 宮廷人 owned (no second die-boosting card) -- exactly 1 die-boost source, so
   // the combo gate (needs 2+) blocks it entirely. (宮廷人 alone would need die=1 for its own M006 row --
   // die=5 doesn't satisfy that either, so this is a clean "no credit anywhere" case.)
   const state = freshState(4);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   const d1 = createDie('d1', 'COLOR');
   d1.value = 5;
   state.players[0].dice.push(d1);
@@ -935,7 +938,7 @@ index.raw.QST = [
   // Same combo (宮廷人+運命の導きLV2, die=6, reaches 天空の塔) but the monument was already claimed --
   // no longer unclaimed, no credit.
   const state = freshState(4);
-  giveCard(state, 'JOB010', 'P1');
+  giveCard(state, COURTIER_TEST_ID, 'P1');
   giveCard(state, 'B003B', 'P1');
   const d1 = createDie('d1', 'COLOR');
   d1.value = 6;
@@ -1197,7 +1200,7 @@ index.raw.QST = [
   const round = 3;
   const base = () => { const state = freshState(round); giveCard(state, 'A301A', 'P1'); return state; }; // 元老院の支配LV1 alone
   const withMichibiki = () => { const state = base(); giveCard(state, 'B003A', 'P1'); return state; }; // 運命の導きLV1
-  const withJob007 = () => { const state = base(); giveCard(state, 'JOB010', 'P1'); return state; }; // 宮廷人
+  const withJob007 = () => { const state = base(); giveCard(state, COURTIER_TEST_ID, 'P1'); return state; }; // 宮廷人
   // 評価値の小数(進化AIの値)によっては引き算で末尾に誤差が出る(19.9115 vs 19.91149999...)ので、比べる前に丸める。
   check(
     '元老院 + 導き(運命の導きLV1) credits the synergy bonus once (+15)',
@@ -1207,7 +1210,7 @@ index.raw.QST = [
   check(
     '元老院 + JOB010/宮廷人 credits the synergy bonus once (+15)',
     round6(evaluator.score(withJob007(), 'P1') - evaluator.score(base(), 'P1')),
-    round6((evalTable[round].JOB010 || 0)), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した) // JOB008/JOB004/JOB010 have no row in the main 評価値 sheet (0 base)
+    round6((evalTable[round].JOB910 || 0)), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した) // JOB008/JOB004/JOB010 have no row in the main 評価値 sheet (0 base)
   );
 }
 {

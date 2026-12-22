@@ -2996,7 +2996,8 @@ let pendingJob007TapPrompt = null;
  * 宮廷人's own id is as stable as any other card's). */
 function hasUntappedJob007(state, playerId) {
   const player = state.players.find((p) => p.id === playerId);
-  return player.jobCardId === 'JOB010' && !state.cards.JOB010.tapped;
+  // 2026-12-22: JOB010は今は建築家(タップの能力が無い)。宮廷人のタップがある時だけ。
+  return player.jobCardId === 'JOB010' && !state.cards.JOB010.tapped && !!String(dataLoaderMod.getCardRow(INDEX, 'JOB010').TAP || '').trim();
 }
 
 /** Predicts whether running `action` (a function taking a GameState and returning a placeDice-shaped

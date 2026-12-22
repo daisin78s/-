@@ -5,6 +5,8 @@
 
 'use strict';
 
+const { COURTIER_TEST_ID, withCourtierTestRow } = require('./courtier-test-row'); // 宮廷人はテストの中だけ(courtier-test-row.js参照)
+
 const path = require('path');
 const { loadGameData, buildDataIndex, getCardRow } = require('../src/data-loader');
 const { createEmptyGameState, createPlayer, createMapState, createDie, createCardInstance } = require('../src/game-state');
@@ -13,7 +15,7 @@ const board = require('../src/board');
 const executor = require('../src/executor');
 const scoring = require('../src/scoring');
 
-const index = buildDataIndex(loadGameData(path.join(__dirname, '..', 'data', 'game.json')));
+const index = buildDataIndex(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json'))));
 
 // Synthetic tier-C AREA matching 孤児院LV2(AREA010C)'s OLD shape (SLOT1=ANY, ACTION=ADD(2VP)) -- 孤児院
 // LV2 itself became EX-only (SLOT1=EX) + CHANGE(K,VP,5) in a later, intentional data edit (confirmed with
@@ -964,7 +966,7 @@ function giveJob002(state, playerId) {
   // executor.runMonumentChangeDieValue's own docs.
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
-  const jobInst = createCardInstance('JOB010');
+  const jobInst = createCardInstance(COURTIER_TEST_ID);
   jobInst.ownerId = 'P1';
   state.cards[jobInst.physicalId] = jobInst;
   p1.ownedCardPhysicalIds.push(jobInst.physicalId);
@@ -973,7 +975,7 @@ function giveJob002(state, playerId) {
   const result = board.useBareTapAbility(state, index, { playerId: 'P1', chosenDieId: die.id }, jobInst.physicalId);
   check('JOB007.TAP=ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(...);BLOCK_BUILD(...) succeeds as a direct (non-reactive) TAP', result, { success: true });
   check('...gained 1 BZ for free', p1.resources.BZ, 1);
-  check('...the chosen die is now +n (TAP SELF+n, read from data; no wrap)', die.value, 5 + Number(/SELF\+(\d+)/.exec(getCardRow(index, 'JOB010').TAP)[1]));
+  check('...the chosen die is now +n (TAP SELF+n, read from data; no wrap)', die.value, 5 + Number(/SELF\+(\d+)/.exec(getCardRow(index, COURTIER_TEST_ID).TAP)[1]));
   check('...the card is now tapped', state.cards[jobInst.physicalId].tapped, true);
   check('...A/B/C builds are blocked this turn', p1.blockedBuildCategoriesThisTurn.slice().sort(), ['A', 'B', 'C']);
   check('...A/B/C builds are excluded from candidates this turn', board.getBuildCandidates(state, index, 'P1', ['A', 'B', 'C'], 8).length, 0);
@@ -1036,7 +1038,7 @@ function giveJob002(state, playerId) {
   // this feature existed -- confirms the new check doesn't affect the common case.
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
-  const jobInst = createCardInstance('JOB010'); // real TAP has no UNTAP()
+  const jobInst = createCardInstance(COURTIER_TEST_ID); // real TAP has no UNTAP()
   jobInst.ownerId = 'P1';
   state.cards[jobInst.physicalId] = jobInst;
   p1.ownedCardPhysicalIds.push(jobInst.physicalId);
@@ -3233,7 +3235,7 @@ function withWildcardOwner(state) {
 }
 
 // ---------------------------------------------------------------------------
-// 建築家/JOB013 (2026-12-22): 4以上の目を訓練場・皇帝宮殿・元老院に置くと軽減1(1回置くごとに1、☆は対象外)。
+// 建築家/JOB010 (2026-12-22、宮廷人の番号をそのまま使う): 4以上の目を訓練場・皇帝宮殿・元老院に置くと軽減1(1回置くごとに1、☆は対象外)。
 // 軽減は訓練場の支払いにも使える(どの軽減でも)。ほかのエリアの支払いには使えない。
 // ---------------------------------------------------------------------------
 {
@@ -3262,8 +3264,8 @@ function withWildcardOwner(state) {
     const after = player(state, 'P1');
     return [result.success, colorDice(after) - before, after.resources.A, after.resources.B, after.resources.C, after.resources.BZ];
   };
-  check('建築家: 5の目で訓練場(赤1・青1) -- 軽減が足りない黄〇の代わりになり色ダイス+1', training('JOB013', 5, { A: 1, B: 1 }), [true, 1, 0, 0, 0, 0]);
-  check('建築家: 3の目では軽減をもらえないので置けない', training('JOB013', 3, { A: 1, B: 1 })[0], false);
+  check('建築家: 5の目で訓練場(赤1・青1) -- 軽減が足りない黄〇の代わりになり色ダイス+1', training('JOB010', 5, { A: 1, B: 1 }), [true, 1, 0, 0, 0, 0]);
+  check('建築家: 3の目では軽減をもらえないので置けない', training('JOB010', 3, { A: 1, B: 1 })[0], false);
   check('建築家以外でも、持っている軽減は訓練場で使える', training('JOB001', 3, { A: 1, B: 1, BZ: 1 }), [true, 1, 0, 0, 0, 0]);
   check('軽減は足りない資源の分から当てる(赤・黄があり青が無い時は青の代わり)', training('JOB001', 3, { A: 1, C: 1, BZ: 1 }), [true, 1, 0, 0, 0, 0]);
 
@@ -3277,13 +3279,13 @@ function withWildcardOwner(state) {
     const after = player(state, 'P1');
     return [result.success, after.resources.K, after.resources.A, after.resources.BZ];
   };
-  check('建築家: ローマ市街では軽減をもらえない', roma('JOB013', 6, { K: 2 }), [true, 0, 2, 0]);
+  check('建築家: ローマ市街では軽減をもらえない', roma('JOB010', 6, { K: 2 }), [true, 0, 2, 0]);
   check('軽減はローマ市街の支払いには使えない(食料0なら置けない)', roma('JOB001', 3, { BZ: 1 })[0], false);
 
   {
     const state = freshStateWithShops();
     const p1 = player(state, 'P1');
-    p1.jobCardId = 'JOB013';
+    p1.jobCardId = 'JOB010';
     p1.resources.BZ = 0;
     const die = giveDie(state, 'P1', 6);
     const map = Object.keys(state.maps).find((id) => state.maps[id].currentAreaId === 'AREA008');
@@ -3296,7 +3298,7 @@ function withWildcardOwner(state) {
   }
 }
 {
-  // 宮廷人(JOB010)は配らない(データは残す)。
+  // 建築家(JOB010)も配られる(配らないジョブは今は無い)。
   let dealt = false;
   for (let seed = 0; seed < 40; seed++) {
     const state = createEmptyGameState(`retire-${seed}`);
@@ -3304,8 +3306,8 @@ function withWildcardOwner(state) {
     try { setup.dealJobPool(state, index); } catch (e) { break; }
     if ((state.jobPool || []).includes('JOB010')) dealt = true;
   }
-  check('宮廷人は配らない', dealt, false);
-  check('宮廷人のデータは残っている', !!getCardRow(index, 'JOB010'), true);
+  check('建築家も配られる', dealt, true);
+  check('JOB010は建築家', getCardRow(index, 'JOB010').NAME, '建築家');
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);

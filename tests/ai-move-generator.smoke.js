@@ -5,6 +5,8 @@
 
 'use strict';
 
+const { COURTIER_TEST_ID, withCourtierTestRow } = require('./courtier-test-row'); // 宮廷人はテストの中だけ(courtier-test-row.js参照)
+
 const path = require('path');
 const { loadGameData, buildDataIndex } = require('../src/data-loader');
 const { createEmptyGameState, createDie, createCardInstance, cloneState } = require('../src/game-state');
@@ -13,7 +15,7 @@ const executor = require('../src/executor');
 const board = require('../src/board');
 const { MoveGenerator, bzConversionTap } = require('../src/ai/move-generator');
 
-const index = buildDataIndex(loadGameData(path.join(__dirname, '..', 'data', 'game.json')));
+const index = buildDataIndex(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json'))));
 // CON005B used to carry TURNEND=RESOURCE_TOTAL_LIMIT((A,B,C),7) before the 2026-08-13 CON rewrite (all
 // new sin-themed names/abilities); no real card in the current dataset has RESOURCE_TOTAL_LIMIT at all
 // anymore, so this patches a synthetic copy of it back onto CON005B's row (every other field left
@@ -325,7 +327,7 @@ function movesOfType(moves, type) { return moves.filter((m) => m.type === type);
 // ---------------------------------------------------------------------------
 {
   check('bzConversionTap detects 料理人/JOB011 ("CHANGE(3K,2BZ)")', !!bzConversionTap(index, 'JOB011'), true);
-  check('bzConversionTap detects 宮廷人/JOB010 ("ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(A/B/C,THIS_TURN)", 2026-08-24)', !!bzConversionTap(index, 'JOB010'), true);
+  check('bzConversionTap detects 宮廷人/JOB010 ("ADD(BZ);MONUMENT_CHANGE_DIE_VALUE(SELF+4);BLOCK_BUILD(A/B/C,THIS_TURN)", 2026-08-24)', !!bzConversionTap(index, COURTIER_TEST_ID), true);
   check('bzConversionTap is null for a card with no TAP field at all (M001, printed VP only)', bzConversionTap(index, 'M001'), null);
   check('bzConversionTap is null for a bare TAP that does not produce BZ (C001A)', bzConversionTap(index, 'C001A'), null);
 }
@@ -367,7 +369,7 @@ function movesOfType(moves, type) { return moves.filter((m) => m.type === type);
 {
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
-  const jobInst = createCardInstance('JOB010');
+  const jobInst = createCardInstance(COURTIER_TEST_ID);
   jobInst.ownerId = 'P1';
   state.cards[jobInst.physicalId] = jobInst;
   p1.ownedCardPhysicalIds.push(jobInst.physicalId);
@@ -397,7 +399,7 @@ function movesOfType(moves, type) { return moves.filter((m) => m.type === type);
   // genuinely worth using, never bypasses that existing safety check.
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
-  const jobInst = createCardInstance('JOB010');
+  const jobInst = createCardInstance(COURTIER_TEST_ID);
   jobInst.ownerId = 'P1';
   state.cards[jobInst.physicalId] = jobInst;
   p1.ownedCardPhysicalIds.push(jobInst.physicalId);
