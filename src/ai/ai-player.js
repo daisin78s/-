@@ -836,7 +836,12 @@ class AIPlayer {
     // はっきり良い時(CONVERSION_TAP_MARGIN点以上)だけ選ぶ (2026-12-06, per user のナビのバグ報告「ここでも料理人をすすめてくる」→
     // 「時間を延ばす…それとも…はっきり良い時だけ選ぶ案」→「これで」-- 使用料の〇を料理人で使って黄を〇に換え直す、ターン終了より
     // 3点低い手を、先読みのぶれで選んでいた)。
-    if (placedAlready && endTurnDeepScore !== null && this.#isConversionOnlyTap(state, best)
+    // ただし、置いていないダイスがもう無い手番(このラウンドの最後の手番)は外す (2026-12-22, per user のナビのバグ報告「商人使う手推奨しない
+    // のなぜ」→「ラウンド終了なのでここでタップしないと使いどころがない はずして」-- 〇14個で商人LV1が起きていたのに、先読みで1.2点
+    // 高いだけだったのでターン終了を勧めていた)。ここで使わないと、そのラウンドはもう使えない。
+    const lastTurnOfRound = Array.isArray(state.players) && !state.players.some((p) => p.id === playerId
+      && p.dice.some((d) => d.placedMapId === null && !d.passed));
+    if (placedAlready && !lastTurnOfRound && endTurnDeepScore !== null && this.#isConversionOnlyTap(state, best)
       && bestDeepScore - endTurnDeepScore < CONVERSION_TAP_MARGIN) {
       const endMove = scored.find((c) => c.move.type === 'END_TURN');
       if (endMove) return endMove.move;
