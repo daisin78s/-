@@ -236,7 +236,7 @@ function monumentAtRiskFromOpponents(state, index, playerId, monumentFaceId) {
   const row = getCardRow(index, monumentFaceId);
   const threshold = parseMonumentThreshold(row.DICE);
   if (threshold === null) return false;
-  return state.players.some((opponent) => opponent.id !== playerId && qualifiesForMonumentCost(opponent, threshold, row.COST));
+  return state.players.some((opponent) => opponent.id !== playerId && qualifiesForMonumentCost(opponent, threshold + board.cowardMonumentDicePlus(state, opponent.id), row.COST)); // 臆病は+1 (2026-12-22)
 }
 
 /** Whether playerId THEMSELVES already qualifies (playerQualifiesForMonument) to build monumentFaceId
@@ -248,7 +248,7 @@ function monumentSecurableByPlayer(state, index, playerId, monumentFaceId) {
   const threshold = parseMonumentThreshold(row.DICE);
   if (threshold === null) return false;
   const player = state.players.find((p) => p.id === playerId);
-  return !!player && qualifiesForMonumentCost(player, threshold, row.COST);
+  return !!player && qualifiesForMonumentCost(player, threshold + board.cowardMonumentDicePlus(state, playerId), row.COST); // 臆病は+1 (2026-12-22)
 }
 
 const POWER_BROKER_TREASURY_EXTRA_VP = 5; // 権力者の宝物庫+晩餐会 (#greedTreasuryVp参照)

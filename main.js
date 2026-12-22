@@ -5389,8 +5389,9 @@ function monumentReqWithTurnDiscount(diceString) {
   const match = /^>=(\d+)$/.exec(diceString || '');
   if (!match || !STATE || !Array.isArray(STATE.turnOrder) || !Array.isArray(STATE.players)) return diceString;
   const turnPlayer = STATE.players.find((p) => p.id === STATE.turnOrder[STATE.currentPlayerIndex]);
-  const discount = turnPlayer ? (turnPlayer.monumentDiceDiscountThisTurn || 0) : 0;
-  if (discount <= 0) return diceString;
+  // 臆病(必要ダイス目+1)の人の手番は+1して見せる (2026-12-22, per user「臆病の手番の時は モニュメントの見た目も +1して」)。
+  const discount = turnPlayer ? boardMod.monumentDiceDiscountFor(STATE, turnPlayer.id) : 0;
+  if (discount === 0) return diceString;
   return `>=${Math.max(0, Number(match[1]) - discount)}`;
 }
 
@@ -10649,7 +10650,7 @@ function renderPlayers(state, next) {
             // instead, so selectedDieIds can never mix a wildcard die with another) -- real dice values
             // only.
             const prospectiveValues = [...selectedDieIds, die.id].map((id) => player.dice.find((d) => d.id === id).value);
-            if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD)) selectedDieIds.push(die.id);
+            if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD + boardMod.cowardMonumentDicePlus(state, player.id))) selectedDieIds.push(die.id); // 臆病は必要ダイス目+1 (2026-12-22)
           }
           render(STATE);
         });
@@ -10775,7 +10776,7 @@ function renderMobileOwnDiceRow(state, next) {
           selectedDieIds = [die.id];
         } else {
           const prospectiveValues = [...selectedDieIds, die.id].map((id) => player.dice.find((d) => d.id === id).value);
-          if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD)) selectedDieIds.push(die.id);
+          if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD + boardMod.cowardMonumentDicePlus(state, player.id))) selectedDieIds.push(die.id); // 臆病は必要ダイス目+1 (2026-12-22)
         }
         render(STATE);
       });

@@ -3216,7 +3216,7 @@ function withWildcardOwner(state) {
 }
 
 {
-  // 臆病 (CON003B, 2026-11-02, per user INST「別のプレイヤーがモニュメントを獲得するまで、モニュメントを獲得できない」).
+  // 臆病 (CON003B): モニュメントの必要ダイス目が+1 (2026-12-22, per user「必要ダイス目+1で」。前は「別のプレイヤーが獲得するまで不可」)。
   const state = freshStateWithShops();
   state.round = 2; // M-shop slots open from round 2
   const con = createCardInstance('CON003B');
@@ -3224,14 +3224,13 @@ function withWildcardOwner(state) {
   state.cards[con.physicalId] = con;
   player(state, 'P1').ownedCardPhysicalIds.push(con.physicalId);
   for (const slotId of Object.keys(state.shops.M.slots)) state.shops.M.slots[slotId] = null;
-  state.shops.M.slots.SHOP001 = 'M004';
-  const monumentCandidates = () => board.getBuildCandidates(state, index, 'P1', ['M'], 99).filter((c) => c.faceId === 'M004');
-  check('臆病: no monument candidates while nobody else owns a monument', monumentCandidates().length, 0);
-  const m = createCardInstance('M002');
-  m.ownerId = 'P2';
-  state.cards[m.physicalId] = m;
-  player(state, 'P2').ownedCardPhysicalIds.push(m.physicalId);
-  check('臆病: once another player owns a monument, monuments are offered again', monumentCandidates().length, 1);
+  state.shops.M.slots.SHOP001 = 'M004'; // 凱旋門 >=9
+  const has = (pid, v) => board.getBuildCandidates(state, index, pid, ['M'], v).some((c) => c.faceId === 'M004');
+  check('臆病: 凱旋門(9以上)は9では取れない', has('P1', 9), false);
+  check('臆病: 10なら取れる(誰もモニュメントを持っていなくても)', has('P1', 10), true);
+  check('臆病でない人は9で取れる', has('P2', 9), true);
+  player(state, 'P1').monumentDiceDiscountThisTurn = 2; // 幾何学LV1
+  check('臆病+幾何学LV1(-2): 8で取れる(9+1-2)', [has('P1', 7), has('P1', 8)], [false, true]);
 }
 
 // ---------------------------------------------------------------------------

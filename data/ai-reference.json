@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "22b27ca9b829d244",
- "generatedAt": "2026-12-22T14:36:28.118Z",
+ "gameDataVersion": "36fc8fe6984b7e4f",
+ "generatedAt": "2026-12-22T15:00:58.714Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -382,7 +382,7 @@
    "LEVEL": 2,
    "ONCE": "ADD(wD)",
    "TAP": "SET_WILDCARD(SELF,THIS_TURN);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
-   "inst": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「☆」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要\n☆ダイスは1～6どの目としても扱える\n"
+   "inst": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「☆」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要\n☆ダイスは1～6どの目としても扱える"
   },
   "B002B": {
    "sheet": "B",
@@ -702,7 +702,7 @@
    "sheet": "CON",
    "name": "臆病",
    "ONCE": "ADD(2B,wD)",
-   "inst": "別のプレイヤーがモニュメントを獲得するまで、モニュメントを獲得できない"
+   "inst": "モニュメントの必要ダイス目が+1"
   },
   "CON004B": {
    "sheet": "CON",

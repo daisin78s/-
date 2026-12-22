@@ -1100,10 +1100,10 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   if (pioneerEligible) {
     const dieValues = dice.filter((d) => d.kind === 'COLOR').map((d) => d.value);
     grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, dieValues,
-      (candidateState) => groupBuildWouldBeAffordable(candidateState, index, actionContext, playerId, areaTrailingAdds, predictedBuildValue, newValues, player.monumentDiceDiscountThisTurn));
+      (candidateState) => groupBuildWouldBeAffordable(candidateState, index, actionContext, playerId, areaTrailingAdds, predictedBuildValue, newValues, monumentDiceDiscountFor(state, playerId)));
   }
 
-  const affordability = groupBuildWouldBeAffordable(state, index, actionContext, playerId, areaTrailingAdds, predictedBuildValue, newValues, player.monumentDiceDiscountThisTurn);
+  const affordability = groupBuildWouldBeAffordable(state, index, actionContext, playerId, areaTrailingAdds, predictedBuildValue, newValues, monumentDiceDiscountFor(state, playerId));
   if (!affordability.ok) {
     if (preJobBonusSnapshot) {
       Object.keys(state).forEach((k) => delete state[k]);
@@ -1173,7 +1173,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // directly rather than recomputed.
   const buildValue = predictedBuildValue;
 
-  const candidates = excludeOverfundedMonuments(index, getBuildCandidates(state, index, playerId, ['M'], buildValue), newValues, player.monumentDiceDiscountThisTurn);
+  const candidates = excludeOverfundedMonuments(index, getBuildCandidates(state, index, playerId, ['M'], buildValue), newValues, monumentDiceDiscountFor(state, playerId));
   if (candidates.length === 0) {
     if (wrathPenalty) applyWrathPenalty(state, context.playerId);
     return { success: true, actionResult: { success: false, reason: 'NO_BUILDABLE_CARD', categories: ['M'], buildValue } };
@@ -1996,13 +1996,19 @@ function applyWrathPenalty(state, playerId) {
   executor.notifyActivation(state, playerId, splitCardId(WRATH_CON_FACE_ID).physicalId, WRATH_CON_FACE_ID, 'PASSIVE');
 }
 
-/** 臆病 (CON003B, 2026-11-02, per user INST「別のプレイヤーがモニュメントを獲得するまで、モニュメントを獲得できない」 +
- * answers: 強化モニュメント(M4xx)も含めて、どのモニュメントでも) -- true while no OTHER player owns any M card yet. */
+/** 臆病 (CON003B): モニュメントの必要ダイス目が+1 (2026-12-22, per user「臆病の…モニュメント建築不可 が 制約として 緩すぎる」→
+ * 「必要ダイス目+1で」。前は「別のプレイヤーがモニュメントを獲得するまで、モニュメントを獲得できない」(2026-11-02)だった)。
+ * 強化モニュメント(M4xx)も含めて、どのモニュメントでも。 */
 const COWARD_CON_FACE_ID = 'CON003B';
-function isMonumentBlockedByCoward(state, playerId) {
+const COWARD_MONUMENT_DICE_PLUS = 1;
+function cowardMonumentDicePlus(state, playerId) {
   const player = state.players.find((p) => p.id === playerId);
-  if (!player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === COWARD_CON_FACE_ID)) return false;
-  return !state.players.some((p) => p.id !== playerId && p.ownedCardPhysicalIds.some((id) => id.startsWith('M')));
+  return player && player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === COWARD_CON_FACE_ID) ? COWARD_MONUMENT_DICE_PLUS : 0;
+}
+/** モニュメントの必要ダイス目から引く数: 幾何学など(このターンの分) - 臆病(+1)。マイナスなら必要ダイス目が上がる。 */
+function monumentDiceDiscountFor(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  return ((player && player.monumentDiceDiscountThisTurn) || 0) - cowardMonumentDicePlus(state, playerId);
 }
 
 function getBuildCandidates(state, index, playerId, categories, buildValue, monumentBuildValue = buildValue) {
@@ -2027,11 +2033,12 @@ function getBuildCandidates(state, index, playerId, categories, buildValue, monu
     }
   }
 
-  if (categories.includes('M') && !blocked.includes('M') && !isMonumentBlockedByCoward(state, playerId)) {
+  if (categories.includes('M') && !blocked.includes('M')) {
     // Discounted by player.monumentDiceDiscountThisTurn if this player has an active MONUMENT_DICE_
     // DISCOUNT(n,THIS_TURN) grant (2026-08-18, JOB007/密使) -- floored at 0 so a large enough discount
     // just makes every monument buildable regardless of dice value, rather than going negative.
-    const discountedThreshold = (rawThreshold) => Math.max(0, rawThreshold - player.monumentDiceDiscountThisTurn);
+    const monumentDiscount = monumentDiceDiscountFor(state, playerId); // 臆病の+1も入る
+    const discountedThreshold = (rawThreshold) => Math.max(0, rawThreshold - monumentDiscount);
     // Monuments can sit in any of the 3 shops now (2026-08-29: M401-403, previously M-shop-only, can
     // also land in NORMAL or SPECIAL via revealExtraMonumentsIfAnyShopEmptied -- see its own doc). A
     // monument's own DICE threshold always governs it regardless of which shop slot it's sitting in --
@@ -2347,6 +2354,8 @@ function discardRound2SpecialCardsAtRound3(state) {
 
 module.exports = {
   architectEarnsBz,
+  cowardMonumentDicePlus,
+  monumentDiceDiscountFor,
   CASTLE_MAP_ID,
   AREA009_MAP_ID,
   pickChoiceCostResource,
@@ -2371,7 +2380,6 @@ module.exports = {
   hasAnyUpgradeEligibleCard,
   isColorDieReuseBlocked,
   isLazyTrainingGroundBlocked,
-  isMonumentBlockedByCoward,
   isWrathPenaltyPlacement,
   WRATH_CON_FACE_ID,
   hasWildcardDice,
