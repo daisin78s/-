@@ -5382,6 +5382,18 @@ let turnJustEnded = false;
  * version) across every monument, not just the >=12 case the user's own example used). Clears container
  * first so an empty/unrecognized diceString correctly leaves it empty, matching .shop-card__req:empty's
  * hide-when-blank rule. */
+/** ショップのモニュメントの必要ダイス目を、手番の人が幾何学で下げている分だけ下げて見せる (2026-12-22, per user「幾何学を使ったとき
+ * モニュメントの必要ダイス目の見た目は変わりますか」→ 案1「そのターンの間、下がった数字で表示する」)。下げていない時はそのまま。
+ * ゲームの決まり(board.getBuildCandidates)と同じく0より下にはしない。 */
+function monumentReqWithTurnDiscount(diceString) {
+  const match = /^>=(\d+)$/.exec(diceString || '');
+  if (!match || !STATE || !Array.isArray(STATE.turnOrder) || !Array.isArray(STATE.players)) return diceString;
+  const turnPlayer = STATE.players.find((p) => p.id === STATE.turnOrder[STATE.currentPlayerIndex]);
+  const discount = turnPlayer ? (turnPlayer.monumentDiceDiscountThisTurn || 0) : 0;
+  if (discount <= 0) return diceString;
+  return `>=${Math.max(0, Number(match[1]) - discount)}`;
+}
+
 function renderDiceThresholdReq(container, diceString) {
   container.innerHTML = '';
   const match = /^>=(\d+)$/.exec(diceString || '');
@@ -8206,7 +8218,7 @@ function buildShopSlotNode(slotId, faceId, showReqCaption, locked, faceDown = fa
   const cardVisual = facts.req
     // Monuments: req is intrinsic to this specific card, shown inside the card box, not the slot
     // caption (corrected 2026-07-29).
-    ? buildCardVisual(faceId, { req: facts.req, showEffect: true })
+    ? buildCardVisual(faceId, { req: monumentReqWithTurnDiscount(facts.req), showEffect: true })
     : buildCardVisual(faceId, { showEffect: true });
   // ワンクリック獲得ショートカット (2026-10-09, per user request) -- チュートリアル中の最初の台本演出
   // (game_rules_intro_1〜resource_choice_introの「それではゲームを始めましょう」まで)だけは乱さないよう
