@@ -168,13 +168,16 @@ function hereticLowDicePenalty(state, playerId, jobId) {
 
 /** 建築家(JOB010)は4以上の目で働くので、ジョブを選ぶ時に初めの色ダイスで4以上の目が2個以上あれば点数を足す (2026-12-22, per user
  * 「初めのダイス目の456の数の差で選ばれやすくしたい」→「２個以上+30にする？」→ 数えた結果を見て「+30で」)。150試合で、場に出た時に選ばれる
- * 割合が11%から80%(ほかのジョブと同じくらい)になった。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。 */
-const ARCHITECT_HIGH_DICE = { jobId: 'JOB010', minValue: 4, minCount: 2, bonus: 30 };
+ * 割合が11%から80%(ほかのジョブと同じくらい)になった。続けて「3こいじょうなら+100」(3個以上は+100、2個は+30のまま。
+ * 前に数えた「3個+100」の形では、3個の人は建築家が残っていれば13回中13回選んだ)。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。
+ * bonuses: 4以上の目の数 -> 足す点(多い方から見る)。 */
+const ARCHITECT_HIGH_DICE = { jobId: 'JOB010', minValue: 4, bonuses: [{ count: 3, bonus: 100 }, { count: 2, bonus: 30 }] };
 function architectHighDiceBonus(state, playerId, jobId) {
   if (jobId !== ARCHITECT_HIGH_DICE.jobId) return 0;
   const player = state.players.find((p) => p.id === playerId);
   const high = (player.dice || []).filter((d) => d.kind === 'COLOR' && d.value >= ARCHITECT_HIGH_DICE.minValue).length;
-  return high >= ARCHITECT_HIGH_DICE.minCount ? ARCHITECT_HIGH_DICE.bonus : 0;
+  const tier = ARCHITECT_HIGH_DICE.bonuses.find((t) => high >= t.count);
+  return tier ? tier.bonus : 0;
 }
 
 /** 料理人(JOB011)は小麦畑の支配か農園の支配が取れる時は強いが、そうでないと弱いので、ジョブを選ぶ時に最初の手番で
