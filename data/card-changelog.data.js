@@ -1,6 +1,8 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-22","ver":"1.4326","id":"JOB013","name":"建築家","kind":"追加","changes":[{"label":"","before":"","after":"新しく追加（宮廷人と入れ替え）"}]},
+{"date":"2026-12-22","ver":"1.4326","id":"JOB010","name":"宮廷人","kind":"削除","changes":[{"label":"","before":"","after":"配られなくなった（建築家と入れ替え）"}]},
 {"date":"2026-12-21","ver":"1.4322","id":"AREA009C","name":"エリア 元老院LV2","kind":"弱体化","changes":[{"label":"スロット5","before":"EX","after":"ANY"}]},
 {"date":"2026-12-21","ver":"1.4322","id":"AREA009B","name":"エリア 元老院LV1","kind":"弱体化","changes":[{"label":"スロット5","before":"EX","after":"ANY"}]},
 {"date":"2026-12-21","ver":"1.4303","id":"AREA010C","name":"エリア 孤児院LV2","kind":"強化","changes":[{"label":"使用料","before":"〇2個","after":"〇3個"}]},

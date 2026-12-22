@@ -1196,12 +1196,13 @@ function runChange(state, index, context, cmd) {
   // real combinatorial care to avoid over-counting the same Z twice.
   const maxAffordable = () => Math.min(
     ...pay.map((item) => {
-      if (item.resource === 'ANY') return Math.floor(anyPayAvailable(player) / item.count);
+      const bz = context.areaBzPayment ? (player.resources.BZ || 0) : 0;
+      if (item.resource === 'ANY') return Math.floor((anyPayAvailable(player) + bz) / item.count);
       const dieKind = DICE_KIND_BY_RESOURCE[item.resource];
       const have = dieKind
         ? player.dice.filter((d) => d.kind === dieKind).length
         : player.resources[item.resource] || 0;
-      return Math.floor(have / item.count);
+      return Math.floor((have + bz) / item.count);
     })
   );
 
@@ -1252,10 +1253,18 @@ function runChange(state, index, context, cmd) {
 
   // どの資源でも払える支払い(ANY、上のresolveAnyPayment)は、ここで決まった資源で払う。
   const anyItem = pay.find((item) => item.resource === 'ANY');
+  // 訓練場では、軽減(BZ)1個を払う資源1個の代わりにできる。先に軽減から(手番の終わりに消えるため) (2026-12-22, per user「建築 訓練場 のみ使える」
+  // + 回答「どのBZでも同じ」。board.areaAcceptsBz がエリアを決め、context.areaBzPayment で渡す)。
+  const bzUse = context.areaBzPayment ? Math.min(player.resources.BZ || 0, pay.reduce((s, it) => s + it.count, 0) * times) : 0;
+  const spendBz = () => { if (bzUse > 0) player.resources.BZ -= bzUse; };
   if (anyItem) {
     if (pay.length !== 1) throw new ExecutionError('CHANGE(ANY,...) must have ANY as its only pay item');
-    const plan = resolveAnyPayment(player, anyItem.count * times, anyPayPrimary(state, index, context.playerId));
+    const anyCount = anyItem.count * times - bzUse;
+    let plan = {};
+    if (anyCount > 0) plan = resolveAnyPayment(player, anyCount, anyPayPrimary(state, index, context.playerId));
+    else player.anyPaymentChoice = null; // 軽減で全部払えた -- 選んだ払い方を手番の終わり(パンとサーカス)に残さない
     if (!plan) return { success: false, reason: 'INSUFFICIENT_RESOURCES', resource: 'ANY' };
+    spendBz();
     for (const [resource, count] of Object.entries(plan)) {
       if (count > 0 && !tryPay(state, context.playerId, resource, count)) throw new ExecutionError('ANY payment failed after affordability check passed (bug)');
     }
@@ -1264,8 +1273,19 @@ function runChange(state, index, context, cmd) {
   }
   // Substitutes Z for any A/B/C item, and A for K (権力者), per resolvePayment's own doc.
   const scaledPay = pay.map((item) => ({ resource: item.resource, count: item.count * times }));
-  const resolution = resolvePayment(state, index, context.playerId, scaledPay);
+  // 軽減は、持っていない(足りない)資源の分から先に当てる(訓練場の赤〇・青〇・黄〇で、足りない黄〇の代わりになるように)。
+  let bzLeft = bzUse;
+  for (const pass of ['short', 'any']) {
+    for (const item of scaledPay) {
+      const room = pass === 'short' ? Math.max(0, item.count - (player.resources[item.resource] || 0)) : item.count;
+      const cut = Math.min(bzLeft, room);
+      item.count -= cut;
+      bzLeft -= cut;
+    }
+  }
+  const resolution = resolvePayment(state, index, context.playerId, scaledPay.filter((item) => item.count > 0));
   if (!resolution.ok) return { success: false, reason: 'INSUFFICIENT_RESOURCES', resource: resolution.resource };
+  spendBz();
   for (const item of resolution.items) {
     const ok = tryPay(state, context.playerId, item.resource, item.count);
     if (!ok) throw new ExecutionError('Payment failed after affordability check passed (bug)');

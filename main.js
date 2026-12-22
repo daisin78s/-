@@ -7349,6 +7349,18 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     iconRow.appendChild(document.createTextNode('LV+1'));
     noteEl.appendChild(iconRow);
     q('.shop-card__effect').appendChild(noteEl);
+  } else if (options.showEffect && facts.name === '建築家') {
+    // JOB013/建築家 (2026-12-22, per user「宮廷人の代わりに 入れて 名前は建築家」) -- 効果の欄が空(board.architectEarnsBz)なので、
+    // 異端者と同じく手組みする。
+    tall = true;
+    const noteEl = el('div', 'card-note');
+    // アイコンは「ダイス目４以上 / ▽ / 軽減Z〇」(2026-12-22, per user。▽は地主と同じ文字、軽減Z〇は交渉術と同じ書き方)。
+    noteEl.appendChild(document.createTextNode('ダイス目４以上\n▽\n'));
+    const iconRow = el('span', 'job-note-icon-row');
+    iconRow.appendChild(actionSuffix('軽減'));
+    iconRow.appendChild(actionDot('Z'));
+    noteEl.appendChild(iconRow);
+    q('.shop-card__effect').appendChild(noteEl);
   } else if (options.showEffect && facts.name === '権力者') {
     // JOB005/権力者 (2026-10-20 redesign, replacing the old "〇→赤〇" conversion icon -- see
     // executor.resolvePayment's own A-branch doc for the ability itself) -- bespoke, no DSL

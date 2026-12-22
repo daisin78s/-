@@ -271,6 +271,26 @@ function evictSlotOccupants(map, occupants) {
  * することで時間を浮かせて先読みできるようにできない？」)。placeDiceの最初の、盤面を変える前の判定(ダイスが使えるか・
  * マスの番号・他人のEX・目が合わない・置くべきマスでない)だけをそのまま写したもの。trueなら盤面をコピーして試す必要がない。
  * falseでも成功するとは限らない(その先の判定はplaceDice本体で)。 */
+/* 建築家(JOB013) (2026-12-22, per user のExcel「４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る」 + 回答:
+ * 1回置くごとに1(2個まとめて置いても1) / 置いた時の目で見る・☆は対象外)。置いた直後、エリアの効果より先にもらうので、その場の
+ * 建築や訓練場の支払いに使える(軽減を訓練場で使えるのは executor.runChange の areaBzPayment)。 */
+const ARCHITECT_JOB_FACE_ID = 'JOB013';
+const ARCHITECT_AREA_PATTERN = /^AREA00[789]/; // 訓練場(AREA007*)・皇帝宮殿(AREA008)・元老院(AREA009*)
+function architectEarnsBz(state, playerId, dice, areaId) {
+  const player = state.players.find((p) => p.id === playerId);
+  return !!player && player.jobCardId === ARCHITECT_JOB_FACE_ID && ARCHITECT_AREA_PATTERN.test(String(areaId))
+    && dice.some((d) => d && !d.isWildcard && d.value >= 4);
+}
+function grantArchitectBz(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  player.resources.BZ = (player.resources.BZ || 0) + 1;
+  executor.notifyActivation(state, playerId, ARCHITECT_JOB_FACE_ID, ARCHITECT_JOB_FACE_ID, 'PASSIVE');
+}
+/** 軽減(BZ)をエリアの支払いに使えるか: 訓練場だけ (2026-12-22, per user「建築 訓練場 のみ使える」)。 */
+function areaAcceptsBz(areaRow) {
+  return /^AREA007/.test(String(areaRow && areaRow.ID));
+}
+
 function placeDiceQuickReject(state, index, context, dieId, mapId, slotIndex) {
   const player = state.players.find((p) => p.id === context.playerId);
   const die = player && player.dice.find((d) => d.id === dieId && d.placedMapId === null && !d.passed);
@@ -436,7 +456,9 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // wD no longer qualifies.
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
   const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice;
-  const preJobBonusSnapshot = (landlordEligible || pioneerEligible) ? cloneState(state) : null;
+  const architectEligible = architectEarnsBz(state, context.playerId, [die], map.currentAreaId);
+  const preJobBonusSnapshot = (landlordEligible || pioneerEligible || architectEligible) ? cloneState(state) : null;
+  if (architectEligible) grantArchitectBz(state, context.playerId);
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
     grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, [die.value],
@@ -706,6 +728,7 @@ function grantsColorDie(commands) {
 // together, which is exactly what happens at 王宮/元老院's bare BUILD() (defaults to every category at
 // once).
 function wouldAreaActionHaveEffect(state, index, context, areaRow, buildValue, monumentBuildValue = buildValue) {
+  context = { ...context, areaBzPayment: areaAcceptsBz(areaRow) };
   const commands = lowerProgram(parse(areaRow.ACTION));
   if (grantsColorDie(commands)) {
     const player = state.players.find((p) => p.id === context.playerId);
@@ -1063,7 +1086,9 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // doc) -- a wD in the group contributes nothing.
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
   const pioneerEligible = hasPioneerAbility(state, index, playerId) && mapWasEmptyOfDice && dice.length > 0;
-  const preJobBonusSnapshot = pioneerEligible ? cloneState(state) : null;
+  const architectEligible = architectEarnsBz(state, playerId, dice, map.currentAreaId);
+  const preJobBonusSnapshot = (pioneerEligible || architectEligible) ? cloneState(state) : null;
+  if (architectEligible) grantArchitectBz(state, playerId);
   if (pioneerEligible) {
     const dieValues = dice.filter((d) => d.kind === 'COLOR').map((d) => d.value);
     grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, dieValues,
@@ -1453,6 +1478,7 @@ function resolveProgramOrBuild(state, index, context, dslText, dieValueForBuild,
 
 /** Resolves an AREA's ACTION field -- see resolveProgramOrBuild. */
 function resolveAreaAction(state, index, context, areaRow, dieValue, monumentBuildValue = dieValue) {
+  context = { ...context, areaBzPayment: areaAcceptsBz(areaRow) };
   // 人生の記録: 訓練場で色ダイスが増えた時(1回ごとに1行「訓練場で鍛錬を積み」、2026-12-06, per user「人生で訓練場に行った時の
   // ぶんしょうがほしい」→ 案「A」「1」)。
   const isTraining = /^AREA007/.test(areaRow.ID);

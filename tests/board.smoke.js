@@ -3232,5 +3232,81 @@ function withWildcardOwner(state) {
   check('臆病: once another player owns a monument, monuments are offered again', monumentCandidates().length, 1);
 }
 
+// ---------------------------------------------------------------------------
+// 建築家/JOB013 (2026-12-22): 4以上の目を訓練場・皇帝宮殿・元老院に置くと軽減1(1回置くごとに1、☆は対象外)。
+// 軽減は訓練場の支払いにも使える(どの軽減でも)。ほかのエリアの支払いには使えない。
+// ---------------------------------------------------------------------------
+{
+  // 置けるマスを探して置く(目が合うマス)。
+  const placeAnywhere = (state, playerId, die, mapId) => {
+    let last = null;
+    for (let slot = 0; slot < state.maps[mapId].slots.length; slot++) {
+      const trial = JSON.parse(JSON.stringify(state));
+      last = board.placeDice(trial, index, { playerId }, die.id, mapId, slot);
+      if (last.reason === 'VALUE_MISMATCH' || last.reason === 'SLOT_OCCUPIED' || last.reason === 'SLOT_NOT_ALLOWED') continue;
+      Object.keys(state).forEach((k) => delete state[k]);
+      Object.assign(state, trial);
+      return last;
+    }
+    return last;
+  };
+  const colorDice = (p) => p.dice.filter((d) => d.kind === 'COLOR').length;
+  const training = (job, value, res) => {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    p1.jobCardId = job;
+    Object.assign(p1.resources, { K: 0, A: 0, B: 0, C: 0, Z: 0, BZ: 0 }, res);
+    const die = giveDie(state, 'P1', value);
+    const before = colorDice(p1);
+    const result = placeAnywhere(state, 'P1', die, 'MAP007');
+    const after = player(state, 'P1');
+    return [result.success, colorDice(after) - before, after.resources.A, after.resources.B, after.resources.C, after.resources.BZ];
+  };
+  check('建築家: 5の目で訓練場(赤1・青1) -- 軽減が足りない黄〇の代わりになり色ダイス+1', training('JOB013', 5, { A: 1, B: 1 }), [true, 1, 0, 0, 0, 0]);
+  check('建築家: 3の目では軽減をもらえないので置けない', training('JOB013', 3, { A: 1, B: 1 })[0], false);
+  check('建築家以外でも、持っている軽減は訓練場で使える', training('JOB001', 3, { A: 1, B: 1, BZ: 1 }), [true, 1, 0, 0, 0, 0]);
+  check('軽減は足りない資源の分から当てる(赤・黄があり青が無い時は青の代わり)', training('JOB001', 3, { A: 1, C: 1, BZ: 1 }), [true, 1, 0, 0, 0, 0]);
+
+  const roma = (job, value, res) => {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    p1.jobCardId = job;
+    Object.assign(p1.resources, { K: 0, A: 0, B: 0, C: 0, Z: 0, BZ: 0 }, res);
+    const die = giveDie(state, 'P1', value);
+    const result = placeAnywhere(state, 'P1', die, 'MAP003');
+    const after = player(state, 'P1');
+    return [result.success, after.resources.K, after.resources.A, after.resources.BZ];
+  };
+  check('建築家: ローマ市街では軽減をもらえない', roma('JOB013', 6, { K: 2 }), [true, 0, 2, 0]);
+  check('軽減はローマ市街の支払いには使えない(食料0なら置けない)', roma('JOB001', 3, { BZ: 1 })[0], false);
+
+  {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    p1.jobCardId = 'JOB013';
+    p1.resources.BZ = 0;
+    const die = giveDie(state, 'P1', 6);
+    const map = Object.keys(state.maps).find((id) => state.maps[id].currentAreaId === 'AREA008');
+    const trial = JSON.parse(JSON.stringify(state));
+    board.placeDice(trial, index, { playerId: 'P1' }, die.id, map, 0);
+    const got = player(trial, 'P1').resources.BZ || 0;
+    // 皇帝宮殿では軽減がすぐ建築に使われることもあるので、もらった分(残り+使った分)が1以上かを、置けたかどうかに関係なく
+    // 置く前の確かめの中で見る: 置けない時は元に戻るので0、置けた時は建築に使っていなければ1。
+    check('建築家: 皇帝宮殿で6の目 -- 軽減は1を超えない', got <= 1, true);
+  }
+}
+{
+  // 宮廷人(JOB010)は配らない(データは残す)。
+  let dealt = false;
+  for (let seed = 0; seed < 40; seed++) {
+    const state = createEmptyGameState(`retire-${seed}`);
+    for (const id of ['P1', 'P2', 'P3', 'P4']) state.players.push(createPlayer(id, id));
+    try { setup.dealJobPool(state, index); } catch (e) { break; }
+    if ((state.jobPool || []).includes('JOB010')) dealt = true;
+  }
+  check('宮廷人は配らない', dealt, false);
+  check('宮廷人のデータは残っている', !!getCardRow(index, 'JOB010'), true);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

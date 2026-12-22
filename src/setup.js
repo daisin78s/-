@@ -473,11 +473,14 @@ function computeStartOrder(state, index) {
  * preferredFaceIds, same as before: a debug-setup/tutorial caller asking for a specific id still gets it
  * even if that id happens to also be achievement-locked.
  */
+// 配らないジョブ (2026-12-22, per user「宮廷人の代わりに 入れて 名前は建築家」 + 前の回答「バランスが悪ければ 宮廷人に戻すかもしれないので
+// 宮廷人は そのままで」): 宮廷人(JOB010)はデータを残したまま配らない。戻す時はここを ['JOB013'](建築家)にする。
+const RETIRED_JOB_FACE_IDS = ['JOB010'];
 function dealJobPool(state, index, preferredFaceIds) {
   const allJobFaceIds = index.raw.JOB.map((r) => r.ID);
   const lockedFaceIds = state.lockedFaceIds || [];
   const preferred = [...new Set(preferredFaceIds || [])].filter((id) => allJobFaceIds.includes(id)).slice(0, 6);
-  const eligible = allJobFaceIds.filter((id) => !preferred.includes(id) && !lockedFaceIds.includes(id));
+  const eligible = allJobFaceIds.filter((id) => !preferred.includes(id) && !lockedFaceIds.includes(id) && !RETIRED_JOB_FACE_IDS.includes(id));
   state.jobPool = [...preferred, ...shuffle(state.rng, eligible)].slice(0, 6);
 }
 
@@ -546,7 +549,7 @@ function replaceResearcherIfResearchTaken(state, index) {
   const researcherId = state.jobPool[pos];
   const lockedFaceIds = state.lockedFaceIds || [];
   const deck = index.raw.JOB.map((r) => r.ID)
-    .filter((id) => id !== researcherId && !state.jobPool.includes(id) && !state.cards[id] && !lockedFaceIds.includes(id));
+    .filter((id) => id !== researcherId && !state.jobPool.includes(id) && !state.cards[id] && !lockedFaceIds.includes(id) && !RETIRED_JOB_FACE_IDS.includes(id));
   if (deck.length === 0) { state.jobPool.splice(pos, 1); return; }
   state.jobPool[pos] = shuffle(state.rng, deck)[0];
 }
