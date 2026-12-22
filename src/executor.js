@@ -2275,7 +2275,8 @@ function applyTurnEnd(state, index, playerId) {
       for (const occ of occupants) {
         if (occ.playerId !== playerId || occ.isWildcard) continue;
         // 7以上はそのまま (2026-12-22, per user「エリアに置かれたとき ☆ダイス 7も そのままに」+ 回答「7のまま」-- 前は6に戻していた)。
-        if (occ.value < 1) occ.value = 1;
+        // 0もそのまま (2026-12-23, 臆病で0が出るようになったので 回答「0のまま」 -- 前は1に戻していた)。マイナスだけ0にする。
+        if (occ.value < 0) occ.value = 0;
       }
     }
   }

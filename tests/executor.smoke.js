@@ -647,7 +647,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
     [{ playerId: 'P2', dieId: 'd4', value: 9, seq: 4, countsForTurnOrder: true }], // a different player
   ] };
   executor.applyTurnEnd(state, index, 'P1');
-  check('0 clamps to 1', state.maps['MAP001'].slots[0][0].value, 1);
+  check('0 stays 0 (2026-12-23: 置いた0はそのまま)', state.maps['MAP001'].slots[0][0].value, 0);
   check('8 stays 8 (2026-12-22: 置いた7以上はそのまま)', state.maps['MAP001'].slots[1][0].value, 8);
   check('An already-in-range value (4) is untouched', state.maps['MAP001'].slots[2][0].value, 4);
   check('Another player\'s occupant is untouched at P1\'s own TURNEND', state.maps['MAP001'].slots[3][0].value, 9);

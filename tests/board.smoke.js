@@ -3229,13 +3229,22 @@ function withWildcardOwner(state) {
   const other = giveDie(state, 'P2', 6);
   setup.applyCowardRoundStartDice(state, 'P1');
   setup.applyCowardRoundStartDice(state, 'P2');
-  check('臆病: 1・3・6 → 1・2・5(1は1のまま)', dice.map((d) => d.value), [1, 2, 5]);
+  check('臆病: 1・3・6 → 0・2・5(1は0になる)', dice.map((d) => d.value), [0, 2, 5]);
+  setup.applyCowardRoundStartDice(state, 'P1');
+  check('臆病: 0は0のまま', dice[0].value, 0);
+  dice[1].value = 2; dice[2].value = 5; white.value = 3;
   check('臆病: 白ダイスも-1', white.value, 3);
   check('臆病: 置いてあるダイスはそのまま', placed.value, 5);
   check('臆病でない人は変わらない', other.value, 6);
   for (const slotId of Object.keys(state.shops.M.slots)) state.shops.M.slots[slotId] = null;
   state.shops.M.slots.SHOP001 = 'M004'; // 凱旋門 >=9
   check('臆病: 凱旋門(9以上)は9で取れる(必要ダイス目は変わらない)', board.getBuildCandidates(state, index, 'P1', ['M'], 9).some((c) => c.faceId === 'M004'), true);
+  // 0のダイス (2026-12-23 「0は通常カード強化カード獲得できない レベルアップはできる もにゅめんとは０なら獲得できる」)。
+  check('0のダイス: 店の通常/強化カードもモニュメントも取れない', board.getBuildCandidates(state, index, 'P1', ['A', 'B', 'C', 'M'], 0).length, 0);
+  state.shops.M.slots.SHOP002 = 'M012'; // >=1
+  player(state, 'P1').monumentDiceDiscountThisTurn = 2;
+  check('0のダイス: 必要ダイス目が0まで下がったモニュメントは取れる', board.getBuildCandidates(state, index, 'P1', ['M'], 0).some((c) => c.faceId === 'M012'), true);
+  player(state, 'P1').monumentDiceDiscountThisTurn = 0;
 }
 
 // ---------------------------------------------------------------------------
