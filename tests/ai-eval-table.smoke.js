@@ -108,6 +108,8 @@ check('...while its own 2R (not pinned) passes through unchanged', evalValue(bui
   check('建築家: 4以上が3個なら+100', smart.architectHighDiceBonus(withDice([5, 5, 4]), 'P1', 'JOB010'), 100);
   check('建築家: 4以上が1個なら0', smart.architectHighDiceBonus(withDice([4, 3, 1]), 'P1', 'JOB010'), 0);
   check('ほかのジョブには足さない', smart.architectHighDiceBonus(withDice([6, 6, 6]), 'P1', 'JOB012'), 0);
+  check('道化師はジョブ選びで+10', smart.clownJobBonus('JOB003'), 10);
+  check('道化師の+10はほかのジョブに足さない', smart.clownJobBonus('JOB012'), 0);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);

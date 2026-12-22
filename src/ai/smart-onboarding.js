@@ -172,6 +172,13 @@ function hereticLowDicePenalty(state, playerId, jobId) {
  * 前に数えた「3個+100」の形では、3個の人は建築家が残っていれば13回中13回選んだ)。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。
  * bonuses: 4以上の目の数 -> 足す点(多い方から見る)。 */
 const ARCHITECT_HIGH_DICE = { jobId: 'JOB010', minValue: 4, bonuses: [{ count: 3, bonus: 100 }, { count: 2, bonus: 30 }] };
+// 道化師はどの組も評価値ALLで0点なので、ジョブ選びでいつも+10する (2026-12-22, per user「とりあえず　道化+10して」)。
+// 評価値ALLのマスに書くと進化AIの自動更新で消えるので、ここで足す。
+const CLOWN_JOB_BONUS = { jobId: 'JOB003', bonus: 10 };
+function clownJobBonus(jobId) {
+  return jobId === CLOWN_JOB_BONUS.jobId ? CLOWN_JOB_BONUS.bonus : 0;
+}
+
 function architectHighDiceBonus(state, playerId, jobId) {
   if (jobId !== ARCHITECT_HIGH_DICE.jobId) return 0;
   const player = state.players.find((p) => p.id === playerId);
@@ -223,6 +230,7 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
     }
     jobValue -= hereticLowDicePenalty(state, playerId, jobId);
     jobValue += architectHighDiceBonus(state, playerId, jobId);
+    jobValue += clownJobBonus(jobId);
     if (jobValue > bestValue) {
       bestValue = jobValue;
       bestJobIds = [jobId];
@@ -254,6 +262,6 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   return values[0] > values[1] ? 'A' : 'B';
 }
 
-module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus };
+module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus, CLOWN_JOB_BONUS, clownJobBonus };
 
 })();
