@@ -284,6 +284,9 @@ function architectEarnsBz(state, playerId, dice, areaId) {
 function grantArchitectBz(state, playerId) {
   const player = state.players.find((p) => p.id === playerId);
   player.resources.BZ = (player.resources.BZ || 0) + 1;
+}
+/** 置けた時だけ「発動した」と知らせる(AIDATAの使用回数 = 軽減をもらった回数。置けずに元に戻した時は数えない)。 */
+function notifyArchitectBz(state, playerId) {
   executor.notifyActivation(state, playerId, ARCHITECT_JOB_FACE_ID, ARCHITECT_JOB_FACE_ID, 'PASSIVE');
 }
 /** 軽減(BZ)をエリアの支払いに使えるか: 訓練場だけ (2026-12-22, per user「建築 訓練場 のみ使える」)。 */
@@ -494,6 +497,7 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
     return { success: false, reason: prediction.reason };
   }
 
+  if (architectEligible) notifyArchitectBz(state, context.playerId);
   state.placementSeq += 1;
   die.placedMapId = mapId;
   // False only when this placement actually needed GRANT_PLACE_ANYWHERE to join an occupied slot
@@ -1113,6 +1117,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // still keep it from ever choosing this.
 
   // Everything fits and can lead somewhere -- commit for real.
+  if (architectEligible) notifyArchitectBz(state, playerId);
   for (const die of dice) {
     const slotIndex = slotForDie.get(die.id);
     state.placementSeq += 1;
