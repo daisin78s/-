@@ -974,5 +974,22 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   check('皇女LV2もすぐタップする', moveGenerator.forcedPureGainCTap(state, index, 'P1'), { type: 'BARE_TAP', playerId: 'P1', physicalId: inst.physicalId });
 }
 
+{
+  // 幾何学(このターン中モニュメントの必要ダイス目-2、2026-12-22)を使ってから、測量術LV1(ダイス目6でカードを取るタップ)で黄金宮殿(8以上)を取る手。
+  // ダイスを置く前も置いた後も作る(per user「…カードのタップでモニュメントを取る使い方…できるようにして」)。幾何学のタップだけの手は作らない。
+  for (const placed of [false, true]) {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    Object.assign(p1.resources, { K: 0, A: 5, B: 0, C: 2, Z: 0, BZ: 0 });
+    const give = (faceId) => { const c = createCardInstance(faceId); c.ownerId = 'P1'; state.cards[c.physicalId] = c; p1.ownedCardPhysicalIds.push(c.physicalId); return c; };
+    const geo = give('B003A');
+    give('B202A');
+    if (!placed) { const d = createDie('geo-d1', 'COLOR'); d.value = 1; p1.dice.push(d); }
+    const moves = moveGenerator.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: placed });
+    check(`幾何学→測量術で黄金宮殿を取る手がある(置いた後: ${placed})`, moves.some((m) => m.type === 'BARE_TAP' && m.buildCandidateKey === 'M005' && m.preTap && m.preTap.physicalId === geo.physicalId), true);
+    check(`幾何学のタップだけの手は無い(置いた後: ${placed})`, moves.some((m) => m.type === 'BARE_TAP' && m.physicalId === geo.physicalId), false);
+  }
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

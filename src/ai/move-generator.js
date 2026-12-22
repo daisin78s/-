@@ -552,6 +552,11 @@ class MoveGenerator {
         moves = moves.filter((m) => !(m.type === 'BARE_TAP' && m.physicalId === farmer.physicalId));
         moves.push(...farmer.moves);
       }
+    } else {
+      // ダイスを置いた後も、幾何学(必要ダイス目を下げるタップ)を使ってから、カードを取るタップ(測量術・土木技術など)でモニュメントを取る手
+      // (2026-12-22, per user「幾何学で必要ダイス目を下げてからカードのタップでモニュメントを取る使い方…できるようにして」)。
+      // 置く前は#conversionTapThenBuildMovesの中で作っている。
+      moves.push(...this.#discountTapThenTapBuildMoves(state, index, playerId, player, context));
     }
     this.#placeOutcomes = null;
     moves = this.#withAnyPaymentVariants(state, index, playerId, player, moves);
@@ -771,6 +776,26 @@ class MoveGenerator {
         if (m.type !== 'BARE_TAP' || !m.buildCandidateKey || m.physicalId === tap.physicalId) continue;
         if (!works(tapped, m) || works(state, m)) continue;
         out.push({ ...m, preTap: { physicalId: tap.physicalId } });
+      }
+      this.#placeOutcomes = null;
+    }
+    return out;
+  }
+
+  /** 幾何学(TAPがMONUMENT_DICE_DISCOUNTだけ)を使ってから、カードを取るタップでモニュメントを取る手(move.preTap)。タップ前には取れない物だけ。 */
+  #discountTapThenTapBuildMoves(state, index, playerId, player, context) {
+    const out = [];
+    const works = (st, m) => { try { return applyInPlace(cloneState(st), index, m).success; } catch (e) { return false; } };
+    for (const id of player.ownedCardPhysicalIds) {
+      const card = state.cards[id];
+      if (!card || card.tapped || !isMonumentDiscountOnlyTap(index, card)) continue;
+      const tapped = cloneState(state);
+      if (!applyInPlace(tapped, index, { type: 'BARE_TAP', playerId, physicalId: id }).success) continue;
+      const tappedPlayer = tapped.players.find((p) => p.id === playerId);
+      for (const m of this.#bareTapMoves(tapped, index, playerId, tappedPlayer, context)) {
+        if (m.type !== 'BARE_TAP' || m.physicalId === id || !/^(U:)?M/.test(String(m.buildCandidateKey || ''))) continue;
+        if (!works(tapped, m) || works(state, m)) continue;
+        out.push({ ...m, preTap: { physicalId: id } });
       }
       this.#placeOutcomes = null;
     }
