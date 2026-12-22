@@ -1343,7 +1343,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const die = giveDie(state, 'P2', 1);
   const result = board.placeDice(state, index, { playerId: 'P2' }, die.id, 'MAP010', 0);
   check('孤児院LV2 (AREA010C): a non-owner can now place at its ANY slot (slot 0)', result.success, true);
-  check('...and owes the AREA row\'s own 3K fee (2026-12-21: 2K→3K)', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 3 });
+  check('...and owes the AREA row\'s own 2K fee', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 2 });
 }
 {
   const state = freshStateWithShops();
@@ -3280,6 +3280,17 @@ function withWildcardOwner(state) {
     return [result.success, after.resources.K, after.resources.A, after.resources.BZ];
   };
   check('建築家: ローマ市街では軽減をもらえない', roma('JOB010', 6, { K: 2 }), [true, 0, 2, 0]);
+  {
+    // 2個まとめて置いた時は4以上の目の数だけもらう (2026-12-22、Excel「２個同時に置いたとき…軽減BZを2を得ます」)。
+    const st = freshStateWithShops();
+    player(st, 'P1').jobCardId = 'JOB010';
+    const d = (v, extra) => Object.assign({ value: v, kind: 'COLOR' }, extra || {});
+    check('建築家: 4と6をまとめて置くと軽減2', board.architectEarnsBz(st, 'P1', [d(4), d(6)], 'AREA008'), 2);
+    check('建築家: 5と2をまとめて置くと軽減1', board.architectEarnsBz(st, 'P1', [d(5), d(2)], 'AREA009B'), 1);
+    check('建築家: ☆は数えない', board.architectEarnsBz(st, 'P1', [d(6, { isWildcard: true }), d(4)], 'AREA008'), 1);
+    check('建築家: ほかのエリアでは0', board.architectEarnsBz(st, 'P1', [d(6), d(6)], 'AREA003A'), 0);
+    check('建築家でなければ0', board.architectEarnsBz(st, 'P2', [d(6), d(6)], 'AREA008'), 0);
+  }
   check('軽減はローマ市街の支払いには使えない(食料0なら置けない)', roma('JOB001', 3, { BZ: 1 })[0], false);
 
   {
@@ -3294,7 +3305,7 @@ function withWildcardOwner(state) {
     const got = player(trial, 'P1').resources.BZ || 0;
     // 皇帝宮殿では軽減がすぐ建築に使われることもあるので、もらった分(残り+使った分)が1以上かを、置けたかどうかに関係なく
     // 置く前の確かめの中で見る: 置けない時は元に戻るので0、置けた時は建築に使っていなければ1。
-    check('建築家: 皇帝宮殿で6の目 -- 軽減は1を超えない', got <= 1, true);
+    check('建築家: 皇帝宮殿で6の目1個 -- 軽減は1を超えない', got <= 1, true);
   }
 }
 {

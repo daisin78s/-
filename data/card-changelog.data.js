@@ -1,11 +1,10 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-22","ver":"1.4335","id":"AREA007B","name":"エリア 訓練場LV1","kind":"弱体化","changes":[{"label":"使用料","before":"〇2個","after":"〇1個"}]},
 {"date":"2026-12-22","ver":"1.4328","id":"JOB010","name":"建築家","kind":"変更","changes":[{"label":"名前","before":"宮廷人","after":"建築家"},{"label":"効果","before":"タップすると１資源軽減を得る\nこのターン自分のダイス目１個を+4する\nこのターン通常カードと強化カードを建築できない\n毎ターンアンタップする","after":"４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る"}]},
 {"date":"2026-12-21","ver":"1.4322","id":"AREA009C","name":"エリア 元老院LV2","kind":"弱体化","changes":[{"label":"スロット5","before":"EX","after":"ANY"}]},
 {"date":"2026-12-21","ver":"1.4322","id":"AREA009B","name":"エリア 元老院LV1","kind":"弱体化","changes":[{"label":"スロット5","before":"EX","after":"ANY"}]},
-{"date":"2026-12-21","ver":"1.4303","id":"AREA010C","name":"エリア 孤児院LV2","kind":"強化","changes":[{"label":"使用料","before":"〇2個","after":"〇3個"}]},
-{"date":"2026-12-21","ver":"1.4303","id":"AREA010B","name":"エリア 孤児院LV1","kind":"強化","changes":[{"label":"使用料","before":"〇1個","after":"〇2個"}]},
 {"date":"2026-12-21","ver":"1.4224","id":"M002","name":"灯台","kind":"強化","changes":[{"label":"VP","before":"5","after":"6"}]},
 {"date":"2026-12-21","ver":"1.4224","id":"M001","name":"オベリスク","kind":"強化","changes":[{"label":"VP","before":"5","after":"6"}]},
 {"date":"2026-12-20","ver":"1.4221","id":"CON006A","name":"心配","kind":"強化","changes":[{"label":"効果","before":"選んだ時にZ〇1個・人脈1個・🎲1個を得る\nターン終了時〇がないと-1VP","after":"選んだ時に3VP・Z〇1個・人脈1個・🎲1個を得る\nターン終了時〇がないと-1VP"}]},

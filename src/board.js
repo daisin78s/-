@@ -272,22 +272,24 @@ function evictSlotOccupants(map, occupants) {
  * マスの番号・他人のEX・目が合わない・置くべきマスでない)だけをそのまま写したもの。trueなら盤面をコピーして試す必要がない。
  * falseでも成功するとは限らない(その先の判定はplaceDice本体で)。 */
 /* 建築家(JOB010。宮廷人の番号をそのまま使う、2026-12-22 per user「宮廷人の代わりに建築家入れました」→「宮廷人の番号を使う」) (2026-12-22, per user のExcel「４以上のダイス目を「訓練場」「皇帝宮殿」「元老院」に置いたとき軽減BZ1を得る」 + 回答:
- * 1回置くごとに1(2個まとめて置いても1) / 置いた時の目で見る・☆は対象外)。置いた直後、エリアの効果より先にもらうので、その場の
+ * 置いた時の目で見る・☆は対象外)。4以上の目を2個まとめて置いたら2 (2026-12-22, per user のExcel「Q.４以上のダイスを２個同時に置いたときは
+ * どうなりますか A.軽減BZを2を得ます」 + 回答「2個なら2にする」。前は1回置くごとに1だった)。置いた直後、エリアの効果より先にもらうので、その場の
  * 建築や訓練場の支払いに使える(軽減を訓練場で使えるのは executor.runChange の areaBzPayment)。 */
 const ARCHITECT_JOB_FACE_ID = 'JOB010';
 const ARCHITECT_AREA_PATTERN = /^AREA00[789]/; // 訓練場(AREA007*)・皇帝宮殿(AREA008)・元老院(AREA009*)
+/** 建築家がこの置き方でもらう軽減の数(4以上の目のダイスの数。建築家でない・エリアが違う時は0)。 */
 function architectEarnsBz(state, playerId, dice, areaId) {
   const player = state.players.find((p) => p.id === playerId);
-  return !!player && player.jobCardId === ARCHITECT_JOB_FACE_ID && ARCHITECT_AREA_PATTERN.test(String(areaId))
-    && dice.some((d) => d && !d.isWildcard && d.value >= 4);
+  if (!player || player.jobCardId !== ARCHITECT_JOB_FACE_ID || !ARCHITECT_AREA_PATTERN.test(String(areaId))) return 0;
+  return dice.filter((d) => d && !d.isWildcard && d.value >= 4).length;
 }
-function grantArchitectBz(state, playerId) {
+function grantArchitectBz(state, playerId, count) {
   const player = state.players.find((p) => p.id === playerId);
-  player.resources.BZ = (player.resources.BZ || 0) + 1;
+  player.resources.BZ = (player.resources.BZ || 0) + count;
 }
 /** 置けた時だけ「発動した」と知らせる(AIDATAの使用回数 = 軽減をもらった回数。置けずに元に戻した時は数えない)。 */
-function notifyArchitectBz(state, playerId) {
-  executor.notifyActivation(state, playerId, ARCHITECT_JOB_FACE_ID, ARCHITECT_JOB_FACE_ID, 'PASSIVE');
+function notifyArchitectBz(state, playerId, count) {
+  for (let i = 0; i < count; i++) executor.notifyActivation(state, playerId, ARCHITECT_JOB_FACE_ID, ARCHITECT_JOB_FACE_ID, 'PASSIVE');
 }
 /** 軽減(BZ)をエリアの支払いに使えるか: 訓練場だけ (2026-12-22, per user「建築 訓練場 のみ使える」)。 */
 function areaAcceptsBz(areaRow) {
@@ -459,9 +461,10 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // wD no longer qualifies.
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
   const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice;
-  const architectEligible = architectEarnsBz(state, context.playerId, [die], map.currentAreaId);
+  const architectBz = architectEarnsBz(state, context.playerId, [die], map.currentAreaId);
+  const architectEligible = architectBz > 0;
   const preJobBonusSnapshot = (landlordEligible || pioneerEligible || architectEligible) ? cloneState(state) : null;
-  if (architectEligible) grantArchitectBz(state, context.playerId);
+  if (architectEligible) grantArchitectBz(state, context.playerId, architectBz);
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
     grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, [die.value],
@@ -497,7 +500,7 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
     return { success: false, reason: prediction.reason };
   }
 
-  if (architectEligible) notifyArchitectBz(state, context.playerId);
+  if (architectEligible) notifyArchitectBz(state, context.playerId, architectBz);
   state.placementSeq += 1;
   die.placedMapId = mapId;
   // False only when this placement actually needed GRANT_PLACE_ANYWHERE to join an occupied slot
@@ -1090,9 +1093,10 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // doc) -- a wD in the group contributes nothing.
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
   const pioneerEligible = hasPioneerAbility(state, index, playerId) && mapWasEmptyOfDice && dice.length > 0;
-  const architectEligible = architectEarnsBz(state, playerId, dice, map.currentAreaId);
+  const architectBz = architectEarnsBz(state, playerId, dice, map.currentAreaId);
+  const architectEligible = architectBz > 0;
   const preJobBonusSnapshot = (pioneerEligible || architectEligible) ? cloneState(state) : null;
-  if (architectEligible) grantArchitectBz(state, playerId);
+  if (architectEligible) grantArchitectBz(state, playerId, architectBz);
   if (pioneerEligible) {
     const dieValues = dice.filter((d) => d.kind === 'COLOR').map((d) => d.value);
     grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, dieValues,
@@ -1117,7 +1121,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   // still keep it from ever choosing this.
 
   // Everything fits and can lead somewhere -- commit for real.
-  if (architectEligible) notifyArchitectBz(state, playerId);
+  if (architectEligible) notifyArchitectBz(state, playerId, architectBz);
   for (const die of dice) {
     const slotIndex = slotForDie.get(die.id);
     state.placementSeq += 1;
@@ -2342,6 +2346,7 @@ function discardRound2SpecialCardsAtRound3(state) {
 }
 
 module.exports = {
+  architectEarnsBz,
   CASTLE_MAP_ID,
   AREA009_MAP_ID,
   pickChoiceCostResource,
