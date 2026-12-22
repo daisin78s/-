@@ -1996,19 +1996,11 @@ function applyWrathPenalty(state, playerId) {
   executor.notifyActivation(state, playerId, splitCardId(WRATH_CON_FACE_ID).physicalId, WRATH_CON_FACE_ID, 'PASSIVE');
 }
 
-/** 臆病 (CON003B): モニュメントの必要ダイス目が+1 (2026-12-22, per user「臆病の…モニュメント建築不可 が 制約として 緩すぎる」→
- * 「必要ダイス目+1で」。前は「別のプレイヤーがモニュメントを獲得するまで、モニュメントを獲得できない」(2026-11-02)だった)。
- * 強化モニュメント(M4xx)も含めて、どのモニュメントでも。 */
-const COWARD_CON_FACE_ID = 'CON003B';
-const COWARD_MONUMENT_DICE_PLUS = 1;
-function cowardMonumentDicePlus(state, playerId) {
-  const player = state.players.find((p) => p.id === playerId);
-  return player && player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === COWARD_CON_FACE_ID) ? COWARD_MONUMENT_DICE_PLUS : 0;
-}
-/** モニュメントの必要ダイス目から引く数: 幾何学など(このターンの分) - 臆病(+1)。マイナスなら必要ダイス目が上がる。 */
+/** モニュメントの必要ダイス目から引く数(幾何学など、このターンの分)。臆病の+1(2026-12-22〜23)は「ラウンド開始時すべてのダイス目-1」
+ * (setup.applyCowardRoundStartDice)に変わったので、今はこのターンの分だけ。 */
 function monumentDiceDiscountFor(state, playerId) {
   const player = state.players.find((p) => p.id === playerId);
-  return ((player && player.monumentDiceDiscountThisTurn) || 0) - cowardMonumentDicePlus(state, playerId);
+  return (player && player.monumentDiceDiscountThisTurn) || 0;
 }
 
 function getBuildCandidates(state, index, playerId, categories, buildValue, monumentBuildValue = buildValue) {
@@ -2037,7 +2029,7 @@ function getBuildCandidates(state, index, playerId, categories, buildValue, monu
     // Discounted by player.monumentDiceDiscountThisTurn if this player has an active MONUMENT_DICE_
     // DISCOUNT(n,THIS_TURN) grant (2026-08-18, JOB007/密使) -- floored at 0 so a large enough discount
     // just makes every monument buildable regardless of dice value, rather than going negative.
-    const monumentDiscount = monumentDiceDiscountFor(state, playerId); // 臆病の+1も入る
+    const monumentDiscount = monumentDiceDiscountFor(state, playerId);
     const discountedThreshold = (rawThreshold) => Math.max(0, rawThreshold - monumentDiscount);
     // Monuments can sit in any of the 3 shops now (2026-08-29: M401-403, previously M-shop-only, can
     // also land in NORMAL or SPECIAL via revealExtraMonumentsIfAnyShopEmptied -- see its own doc). A
@@ -2354,7 +2346,6 @@ function discardRound2SpecialCardsAtRound3(state) {
 
 module.exports = {
   architectEarnsBz,
-  cowardMonumentDicePlus,
   monumentDiceDiscountFor,
   CASTLE_MAP_ID,
   AREA009_MAP_ID,

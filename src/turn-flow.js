@@ -60,6 +60,7 @@ function rerollDiceForNextRound(state) {
     for (const die of player.dice) if (die.kind === 'COLOR' || die.kind === 'WHITE') die.value = rollDie(state.rng);
     // ☆にして置かなかったダイス(手番をまたいで☆のまま、executor.applyTurnEnd参照)も、振り直したら普通のダイスに戻る (2026-12-22)。
     for (const die of player.dice) die.isWildcardThisTurn = false;
+    setup.applyCowardRoundStartDice(state, player.id); // 臆病: 振り直したら全部-1 (2026-12-23)
   }
 }
 

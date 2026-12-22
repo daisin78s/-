@@ -644,7 +644,24 @@ function receiveInitialResources(state, index, playerId) {
   // 初期資源は全部まとめて「同時に得た」扱い (2026-11-21, per user 百人隊長「初期資源は全部まとめて同時」) --
   // executor.withGrantBatchの説明を参照。
   const player = state.players.find((p) => p.id === playerId);
-  return withGrantBatch(() => receiveInitialResourcesInBatch(state, index, playerId), player.initialGrantBatch);
+  const result = withGrantBatch(() => receiveInitialResourcesInBatch(state, index, playerId), player.initialGrantBatch);
+  // 臆病の1R分: 性格を選んで初期資源を受け取ったところで、その時持っているダイス全部を-1 (1Rの「ラウンド開始時」)。
+  applyCowardRoundStartDice(state, playerId);
+  return result;
+}
+
+/** 臆病 (CON003B): ラウンド開始時すべてのダイス目を-1する (2026-12-23, per user「臆病の能力を ラウンド開始時すべてのダイス目を-1する
+ * にしたい」+ 回答: 1は1のまま / 1Rから / 色ダイスも白ダイスも。前は「モニュメントの必要ダイス目+1」(2026-12-22)、その前は「別の
+ * プレイヤーがモニュメントを獲得するまで不可」)。2R〜はturn-flow.rerollDiceForNextRoundで振り直した直後、1Rは性格を選んで初期資源を
+ * 受け取った直後(receiveInitialResources)。その時に持っていて、まだ置いていないダイスだけ(途中で増えたダイスは対象外)。 */
+const COWARD_CON_FACE_ID = 'CON003B';
+function applyCowardRoundStartDice(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || !player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === COWARD_CON_FACE_ID)) return;
+  for (const die of player.dice) {
+    if (die.placedMapId !== null || die.passed || typeof die.value !== 'number') continue;
+    if (die.value > 1) die.value -= 1;
+  }
 }
 function receiveInitialResourcesInBatch(state, index, playerId) {
   const player = state.players.find((p) => p.id === playerId);
@@ -661,6 +678,7 @@ function receiveInitialResourcesInBatch(state, index, playerId) {
 }
 
 module.exports = {
+  applyCowardRoundStartDice,
   createPlayers,
   prepareMaps,
   prepareShops,

@@ -3216,21 +3216,26 @@ function withWildcardOwner(state) {
 }
 
 {
-  // 臆病 (CON003B): モニュメントの必要ダイス目が+1 (2026-12-22, per user「必要ダイス目+1で」。前は「別のプレイヤーが獲得するまで不可」)。
+  // 臆病 (CON003B): ラウンド開始時すべてのダイス目を-1 (2026-12-23, per user + 回答: 1は1のまま / 1Rから / 色も白も)。
+  // モニュメントの必要ダイス目は変わらない(前の+1はやめた)。
   const state = freshStateWithShops();
-  state.round = 2; // M-shop slots open from round 2
   const con = createCardInstance('CON003B');
   con.ownerId = 'P1';
   state.cards[con.physicalId] = con;
   player(state, 'P1').ownedCardPhysicalIds.push(con.physicalId);
+  const dice = [1, 3, 6].map((v) => giveDie(state, 'P1', v));
+  const white = createDie('coward-w', 'WHITE'); white.value = 4; player(state, 'P1').dice.push(white);
+  const placed = giveDie(state, 'P1', 5); placed.placedMapId = 'MAP001';
+  const other = giveDie(state, 'P2', 6);
+  setup.applyCowardRoundStartDice(state, 'P1');
+  setup.applyCowardRoundStartDice(state, 'P2');
+  check('臆病: 1・3・6 → 1・2・5(1は1のまま)', dice.map((d) => d.value), [1, 2, 5]);
+  check('臆病: 白ダイスも-1', white.value, 3);
+  check('臆病: 置いてあるダイスはそのまま', placed.value, 5);
+  check('臆病でない人は変わらない', other.value, 6);
   for (const slotId of Object.keys(state.shops.M.slots)) state.shops.M.slots[slotId] = null;
   state.shops.M.slots.SHOP001 = 'M004'; // 凱旋門 >=9
-  const has = (pid, v) => board.getBuildCandidates(state, index, pid, ['M'], v).some((c) => c.faceId === 'M004');
-  check('臆病: 凱旋門(9以上)は9では取れない', has('P1', 9), false);
-  check('臆病: 10なら取れる(誰もモニュメントを持っていなくても)', has('P1', 10), true);
-  check('臆病でない人は9で取れる', has('P2', 9), true);
-  player(state, 'P1').monumentDiceDiscountThisTurn = 2; // 幾何学LV1
-  check('臆病+幾何学LV1(-2): 8で取れる(9+1-2)', [has('P1', 7), has('P1', 8)], [false, true]);
+  check('臆病: 凱旋門(9以上)は9で取れる(必要ダイス目は変わらない)', board.getBuildCandidates(state, index, 'P1', ['M'], 9).some((c) => c.faceId === 'M004'), true);
 }
 
 // ---------------------------------------------------------------------------

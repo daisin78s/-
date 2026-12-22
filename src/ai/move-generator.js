@@ -1325,7 +1325,7 @@ class MoveGenerator {
           const key = buildCandidateKey(candidates[buildCandidateIndex]);
           // 1R〜3Rは、ダイス3個まとめて取るのは2個では届かないモニュメント(水道橋などDICEが13以上)だけ (2026-12-08, per user
           // 「灯台をダイス３個でとるような手は 弱い」→「少なくても 3Rではそうして」→「1R2Rも」)。4Rは今まで通り。
-          if (dice.length === 3 && (state.round || 1) <= 3 && !(groupDiceThreshold(index, key) + board.cowardMonumentDicePlus(state, playerId) > 12)) continue; // 臆病は+1 (2026-12-22)
+          if (dice.length === 3 && (state.round || 1) <= 3 && !(groupDiceThreshold(index, key) > 12)) continue;
           moves.push({ type: 'PLACE_DICE_GROUP', playerId, dieIds, mapId, buildCandidateIndex, buildCandidateKey: key });
         }
         // 「置くだけで建てない」手は出さない(#placeDieMoves参照、2026-11-25)。
