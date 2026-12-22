@@ -166,6 +166,17 @@ function hereticLowDicePenalty(state, playerId, jobId) {
   return lowCount * HERETIC_LOW_DICE.penaltyPerLowDie;
 }
 
+/** 建築家(JOB010)は4以上の目で働くので、ジョブを選ぶ時に初めの色ダイスで4以上の目が2個以上あれば点数を足す (2026-12-22, per user
+ * 「初めのダイス目の456の数の差で選ばれやすくしたい」→「２個以上+30にする？」→ 数えた結果を見て「+30で」)。150試合で、場に出た時に選ばれる
+ * 割合が11%から80%(ほかのジョブと同じくらい)になった。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。 */
+const ARCHITECT_HIGH_DICE = { jobId: 'JOB010', minValue: 4, minCount: 2, bonus: 30 };
+function architectHighDiceBonus(state, playerId, jobId) {
+  if (jobId !== ARCHITECT_HIGH_DICE.jobId) return 0;
+  const player = state.players.find((p) => p.id === playerId);
+  const high = (player.dice || []).filter((d) => d.kind === 'COLOR' && d.value >= ARCHITECT_HIGH_DICE.minValue).length;
+  return high >= ARCHITECT_HIGH_DICE.minCount ? ARCHITECT_HIGH_DICE.bonus : 0;
+}
+
 /** 料理人(JOB011)は小麦畑の支配か農園の支配が取れる時は強いが、そうでないと弱いので、ジョブを選ぶ時に最初の手番で
  * どちらもダイス1個で取れない(findReachableOutcomesに無い)なら点数を下げる (2026-12-02, per user「料理人は どちらかが
  * 取れるときは強いがそうでないと弱い」→「最初の手番で、小麦畑の支配か農園の支配のどちらも取れないなら…-20」「A」、2026-12-02 「料理人の-30 -50に」で-50、同日「-100にして」で-100)。
@@ -208,6 +219,7 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
       if (value > jobValue) jobValue = value;
     }
     jobValue -= hereticLowDicePenalty(state, playerId, jobId);
+    jobValue += architectHighDiceBonus(state, playerId, jobId);
     if (jobValue > bestValue) {
       bestValue = jobValue;
       bestJobIds = [jobId];
@@ -239,6 +251,6 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   return values[0] > values[1] ? 'A' : 'B';
 }
 
-module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM };
+module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus };
 
 })();

@@ -100,5 +100,15 @@ check('...while its own 2R (not pinned) passes through unchanged', evalValue(bui
   check('pickConFace: a big solo value flips it to 臆病 (B)', smart.pickConFace(state, buildDataIndex(raw2), 'P1', kyoeiJob, after, { seed: 1 }), 'B');
 }
 
+{
+  // 建築家(JOB010): 初めの色ダイスで4以上の目が2個以上なら、ジョブを選ぶ時に+30 (2026-12-22)。
+  const smart = require('../src/ai/smart-onboarding');
+  const withDice = (values) => ({ players: [{ id: 'P1', dice: values.map((v, i) => ({ id: `d${i}`, kind: 'COLOR', value: v })) }] });
+  check('建築家: 4以上が2個なら+30', smart.architectHighDiceBonus(withDice([4, 6, 1]), 'P1', 'JOB010'), 30);
+  check('建築家: 4以上が3個でも+30', smart.architectHighDiceBonus(withDice([5, 5, 4]), 'P1', 'JOB010'), 30);
+  check('建築家: 4以上が1個なら0', smart.architectHighDiceBonus(withDice([4, 3, 1]), 'P1', 'JOB010'), 0);
+  check('ほかのジョブには足さない', smart.architectHighDiceBonus(withDice([6, 6, 6]), 'P1', 'JOB012'), 0);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);
