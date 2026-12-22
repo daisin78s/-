@@ -165,6 +165,12 @@ function bareTapKind(index, faceId) {
   return { kind: 'IMMEDIATE' };
 }
 
+/** TAPがMONUMENT_DICE_DISCOUNT(n,THIS_TURN)だけのカード(幾何学、2026-12-22)か。 */
+function isMonumentDiscountOnlyTap(index, card) {
+  if (!card) return false;
+  try { return /^MONUMENT_DICE_DISCOUNT\(\d+,THIS_TURN\)$/.test(String(getCardRow(index, card.currentFaceId).TAP || '').trim()); } catch (e) { return false; }
+}
+
 /** 建築候補の識別キー: 新規獲得ならそのカードの面ID、LVアップなら"U:"+LVアップ後の面ID。皇帝宮殿/元老院の
  * どちらで取れる手かを比べるため(#applyCastleSenatePreference参照)。 */
 /** ダイスをまとめて置いて取るカードのDICE条件(">=13"なら13)。条件の無いカード・読めない時は0。 */
@@ -529,7 +535,9 @@ class MoveGenerator {
       feeMapIdsBeforeConvertAll = feeMoves.map((m) => m.mapId);
     }
     const bareTaps = this.#bareTapMoves(state, index, playerId, player, context);
-    moves.push(...bareTaps);
+    // 幾何学(必要ダイス目を下げるだけのタップ)は、タップだけの手は出さない(使ってから置いて取る手だけ、#conversionTapThenBuildMoves)。
+    // タップだけしても何も増えないので、無駄うちしない (2026-12-22)。
+    moves.push(...bareTaps.filter((m) => !(m.type === 'BARE_TAP' && !m.buildCandidateKey && isMonumentDiscountOnlyTap(index, state.cards[m.physicalId]))));
     this.#placeOutcomes = null;
     if (!context.hasPlacedDieThisTurn) {
       moves.push(...this.#tapThenPlaceMoves(state, index, playerId, player, bareTaps, moves));
@@ -715,14 +723,20 @@ class MoveGenerator {
       const card = state.cards[tap.physicalId];
       let text = '';
       try { text = String(getCardRow(index, card.currentFaceId).TAP || '').trim(); } catch (e) { continue; }
-      if (!/^CHANGE\(/.test(text) || /;/.test(text)) continue;
+      // 幾何学(MONUMENT_DICE_DISCOUNT、このターン中モニュメントの必要ダイス目を下げる)も同じく「使ってから置いて取る」手にする
+      // (2026-12-22, per user「幾何学変えたい エクセル見て」→ TAPを目+2からモニュメントの必要ダイス目-2(LV2は-4)に)。
+      const isDiscountTap = /^MONUMENT_DICE_DISCOUNT\(\d+,THIS_TURN\)$/.test(text);
+      if (!isDiscountTap && (!/^CHANGE\(/.test(text) || /;/.test(text))) continue;
       const tapped = cloneState(state);
       const r = applyInPlace(tapped, index, { type: 'BARE_TAP', playerId, physicalId: tap.physicalId });
       if (!r.success) continue;
       const tappedPlayer = tapped.players.find((p) => p.id === playerId);
       const seen = new Set();
+      // 必要ダイス目を下げるタップは、モニュメントを取る手で、タップの後に本当に取れる物だけ(ほかの置き方は何も変わらない)。
+      const discountHelps = (m) => { if (!/^(U:)?M/.test(String(m.buildCandidateKey || ''))) return false; try { return applyInPlace(cloneState(tapped), index, m).success; } catch (e) { return false; } };
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
         if (!m.mapId) continue;
+        if (isDiscountTap && !discountHelps(m)) continue;
         // カードを取らない置き方でも、タップしてから初めて置けるエリア(訓練場のA,B,Cなど)は足す (2026-12-10, per user のナビの
         // バグ報告「しょくりょうはじゅうぶんあるのでこむぎばたけにいくいみがない」-- 料理人で〇3→Z2にすれば今訓練場に置けるのに、
         // その手が無く、小麦畑で〇を足して次の手番に訓練場へ行く道を選んでいた)。タップ前にそのダイスで同じエリアに置けるなら足さない。
@@ -738,11 +752,21 @@ class MoveGenerator {
         seen.add(`${key}|${m.dieId}`);
         out.push({ ...m, preTap: { physicalId: tap.physicalId } });
       }
+      // 必要ダイス目を下げるタップは、ダイスの組(皇帝宮殿・元老院の2個/3個)でモニュメントを取る手も足す(タップ前に取れないカードだけ)。
+      if (isDiscountTap) {
+        for (const m of this.#placeDiceGroupMoves(tapped, index, playerId, tappedPlayer)) {
+          if (!discountHelps(m)) continue;
+          const key = `G|${m.mapId}|${m.buildCandidateKey}|${[...m.dieIds].sort().join(',')}`;
+          if ((baseKeys.has(m.buildCandidateKey) && baseKeyReallyWorks(m.buildCandidateKey)) || seen.has(key)) continue;
+          seen.add(key);
+          out.push({ ...m, preTap: { physicalId: tap.physicalId } });
+        }
+      }
       // タップでカードを取る・LVを上げる手(研究・交渉術など)も同じ (2026-12-05, per user のナビのバグ報告「訓練場のレベルを上げる
       // 手が出ない」-- 料理人でZ2を作れば研究で訓練場の支配LV2(A,B)が払えるのに、料理人のタップだけの手は先読みの候補に入らない
       // ので、この道が読まれなかった)。タップ前にも取れるカードは足さない。
       // (タップの手の一覧には払えない物も入っているので、「タップ前にも取れるか」「タップ後に取れるか」は実際に打って確かめる。)
-      const works = (st, m) => applyInPlace(cloneState(st), index, m).success;
+      const works = (st, m) => { try { return applyInPlace(cloneState(st), index, m).success; } catch (e) { return false; } }; // タップ前の盤面には無い候補の番号もある
       for (const m of this.#bareTapMoves(tapped, index, playerId, tappedPlayer, { hasPlacedDieThisTurn: false })) {
         if (m.type !== 'BARE_TAP' || !m.buildCandidateKey || m.physicalId === tap.physicalId) continue;
         if (!works(tapped, m) || works(state, m)) continue;

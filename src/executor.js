@@ -1481,8 +1481,10 @@ function requireOwnDie(state, context, dieId) {
 const NO_REFUND_TAP_SOURCES = new Set(['JOB010']);
 function refundUnusedValueChangeTaps(state, index, player) {
   const refund = new Set();
+  // ダイスの目を変えて置かなかった時は、もうタップを戻さない (2026-12-22, per user「基礎学問の ダイスが配置されなかった場合ターン終了時
+  // 元の目に戻る は必要でしょうか」→「はずしました」+ 回答「変えた目のまま」-- 変えた目は次の手番にも残るので、使ったことになる)。
+  // カードのダイス目を変えた時(下)は今まで通り。
   for (const die of player.dice) {
-    if (die.changedByCards && die.placedMapId === null) die.changedByCards.forEach((id) => refund.add(id));
     if (die.changedByCards) die.changedByCards = null;
   }
   for (const physicalId of player.ownedCardPhysicalIds) {
@@ -2245,8 +2247,9 @@ function applyTurnEnd(state, index, playerId) {
   // GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)'s flag is turn-scoped.
   for (const die of player.dice) die.placeAnywhereThisTurn = false;
   player.anyPaymentChoice = null; // どの資源でも払える支払いの内訳は、その手番の中だけ(resolveAnyPayment参照)
-  // SET_WILDCARD(THIS_DICE,THIS_TURN)'s flag is turn-scoped too (same lifetime as placeAnywhereThisTurn).
-  for (const die of player.dice) die.isWildcardThisTurn = false;
+  // ☆にしたダイスも、置かなかった時は☆のまま次の手番に残る (2026-12-22、上の「変えた目のまま」と同じ)。ラウンドの終わりに振り直す時に消す
+  // (turn-flow.rerollDiceForNextRound)。置いたダイスは、マスの記録(occupant.isWildcard)に☆が残る。
+  for (const die of player.dice) if (die.placedMapId !== null) die.isWildcardThisTurn = false;
   // SET_DICE_ANY/SET_DIE_VALUE/CHANGE_DIE_VALUE's own value change is turn-scoped too (2026-08-24, per
   // user request: "すべてのダイス目変更はターン終了時に変えた目が元に戻る") -- but only for a die still
   // UNPLACED at this point: one that was actually placed this turn already has its own independent value
@@ -2254,9 +2257,8 @@ function applyTurnEnd(state, index, playerId) {
   // this live Die object never touches what's already resolved/displayed there. See
   // markDieValueChanged's own doc for why valueBeforeChangeThisTurn is safe to trust here even if the die
   // was changed more than once this same turn.
-  for (const die of player.dice) {
-    if (die.valueChangedThisTurn && die.placedMapId === null) die.value = die.valueBeforeChangeThisTurn;
-  }
+  // 2026-12-22から: 置かなかったダイスも変えた目のまま(元に戻さない)。per user「基礎学問の ダイスが配置されなかった場合ターン終了時元の目に
+  // 戻る は必要でしょうか」→「はずしました」+ 回答「変えた目のまま」。
   for (const die of player.dice) {
     die.valueChangedThisTurn = false;
     die.valueBeforeChangeThisTurn = null;
@@ -2272,8 +2274,8 @@ function applyTurnEnd(state, index, playerId) {
     for (const occupants of map.slots) {
       for (const occ of occupants) {
         if (occ.playerId !== playerId || occ.isWildcard) continue;
+        // 7以上はそのまま (2026-12-22, per user「エリアに置かれたとき ☆ダイス 7も そのままに」+ 回答「7のまま」-- 前は6に戻していた)。
         if (occ.value < 1) occ.value = 1;
-        else if (occ.value > 6) occ.value = 6;
       }
     }
   }

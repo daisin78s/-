@@ -994,7 +994,7 @@ function giveJob002(state, playerId) {
   // The die's own +2 change reverts at TURNEND since it's still unplaced (see executor.applyTurnEnd's
   // own doc on this general dice-value-change rule).
   executor.applyTurnEnd(state, index, 'P1');
-  check('...and the die reverts to 5 at TURNEND, still being unplaced', die.value, 5);
+  check('...and the die keeps 9 at TURNEND even though unplaced (2026-12-22: 変えた目のまま)', die.value, 9);
 }
 
 // ---------------------------------------------------------------------------
@@ -3319,6 +3319,25 @@ function withWildcardOwner(state) {
   }
   check('建築家も配られる', dealt, true);
   check('JOB010は建築家', getCardRow(index, 'JOB010').NAME, '建築家');
+}
+{
+  // 基礎学問で目を変えて置かなかった時 (2026-12-22, per user「はずしました」+ 回答「変えた目のまま」): 目は変えたまま、タップも戻らない。
+  // ☆にしたダイスも☆のまま。新しい幾何学(モニュメントの必要ダイス目-2)はこのターンだけ。
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  const give = (faceId) => { const c = createCardInstance(faceId); c.ownerId = 'P1'; state.cards[c.physicalId] = c; p1.ownedCardPhysicalIds.push(c.physicalId); return c; };
+  const basic = give('B001A');
+  const die = giveDie(state, 'P1', 4);
+  const tap = board.useBareTapAbility(state, index, { playerId: 'P1', chosenDieId: die.id, chosenValue: 1 }, basic.physicalId);
+  check('基礎学問: 4を1にできる', [tap.success, die.value], [true, 1]);
+  executor.applyTurnEnd(state, index, 'P1');
+  check('基礎学問: 置かなかったダイスはターン終了でも1のまま', die.value, 1);
+  check('基礎学問: 置かなかった時もタップは戻らない', state.cards[basic.physicalId].tapped, true);
+  const geo = give('B003A');
+  const g = board.useBareTapAbility(state, index, { playerId: 'P1' }, geo.physicalId);
+  check('幾何学LV1: タップでモニュメントの必要ダイス目-2', [g.success, p1.monumentDiceDiscountThisTurn], [true, 2]);
+  executor.applyTurnEnd(state, index, 'P1');
+  check('幾何学LV1: -2はこのターンだけ', p1.monumentDiceDiscountThisTurn, 0);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);

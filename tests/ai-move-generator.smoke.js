@@ -15,7 +15,8 @@ const executor = require('../src/executor');
 const board = require('../src/board');
 const { MoveGenerator, bzConversionTap } = require('../src/ai/move-generator');
 
-const index = buildDataIndex(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json'))));
+const { withOldGeometryTestRow } = require('./geometry-test-row'); // 昔の幾何学(目+2)はテストだけの行B903Aで
+const index = buildDataIndex(withOldGeometryTestRow(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json')))));
 // CON005B used to carry TURNEND=RESOURCE_TOTAL_LIMIT((A,B,C),7) before the 2026-08-13 CON rewrite (all
 // new sin-themed names/abilities); no real card in the current dataset has RESOURCE_TOTAL_LIMIT at all
 // anymore, so this patches a synthetic copy of it back onto CON005B's row (every other field left
@@ -756,7 +757,7 @@ function giveTrainingGroundControl(state, playerId, faceId) {
 // the cleanest real vehicle for this.
 // ---------------------------------------------------------------------------
 function giveB003A(state, playerId) {
-  const cardInst = createCardInstance('B003A');
+  const cardInst = createCardInstance('B903A');
   cardInst.ownerId = playerId;
   state.cards[cardInst.physicalId] = cardInst;
   player(state, playerId).ownedCardPhysicalIds.push(cardInst.physicalId);

@@ -14,7 +14,8 @@ const { loadGameData, buildDataIndex, getCardRow } = require('../src/data-loader
 const { createEmptyGameState, createPlayer, createMapState, createCardInstance, createDie, splitCardId, INITIAL_COLOR_DICE } = require('../src/game-state');
 const executor = require('../src/executor');
 
-const index = buildDataIndex(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json'))));
+const { withOldGeometryTestRow } = require('./geometry-test-row'); // 昔の幾何学(目+2)はテストだけの行B903Aで
+const index = buildDataIndex(withOldGeometryTestRow(withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json')))));
 
 // CON005B used to carry TURNEND=RESOURCE_TOTAL_LIMIT((A,B,C),7) before the 2026-08-13 CON rewrite (all
 // new sin-themed names/abilities); no real card in the current dataset has RESOURCE_TOTAL_LIMIT at all
@@ -504,7 +505,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
 
   executor.applyTurnEnd(state, index, 'P1');
   check('placeAnywhereThisTurn is cleared at TURNEND (THIS_TURN scope)', getDieRef(state, 'P1', 'd1').placeAnywhereThisTurn, false);
-  check('The still-unplaced die\'s value reverts to 3 (its value before SET_DIE_VALUE) at TURNEND', getDieRef(state, 'P1', 'd1').value, 3);
+  check('The still-unplaced die keeps its changed value 1 at TURNEND (2026-12-22: 変えた目のまま)', getDieRef(state, 'P1', 'd1').value, 1);
   check('valueChangedThisTurn is cleared too', getDieRef(state, 'P1', 'd1').valueChangedThisTurn, false);
 }
 {
@@ -520,13 +521,13 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
   // negative delta any more -- see command-builder.lowerChangeDieValue's own doc on the bare-delta
   // 'choices' shape.
   const state = freshState();
-  giveCard(state, 'B003A', 'P1'); // TAP=CHANGE_DIE_VALUE(SELF+2)
+  giveCard(state, 'B903A', 'P1'); // TAP=CHANGE_DIE_VALUE(SELF+2)
   const player = getPlayerRef(state, 'P1');
   const die = createDie('d1', 'COLOR');
   die.value = 6;
   player.dice.push(die);
 
-  const row = getCardRow(index, 'B003A');
+  const row = getCardRow(index, 'B903A');
   const result = executor.runProgram(state, index, { playerId: 'P1', chosenDieId: 'd1', chosenDelta: 2 }, row.TAP);
   check('CHANGE_DIE_VALUE(SELF+2) with the fixed chosenDelta=2 succeeds', result.success, true);
   check('...6+2 -> 8, no wrap', die.value, 8);
@@ -538,7 +539,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
   // by replacing state.players wholesale (same trap documented elsewhere in this codebase), so both stale
   // references above would silently miss every mutation from here on.
   executor.applyTurnEnd(state, index, 'P1');
-  check('The still-unplaced die reverts from 8 back to its original 6 at TURNEND', getDieRef(state, 'P1', 'd1').value, 6);
+  check('The still-unplaced die keeps 8 at TURNEND (2026-12-22: 変えた目のまま)', getDieRef(state, 'P1', 'd1').value, 8);
 }
 {
   // 1-1 -> 0 (the other no-wrap direction) -- directly-constructed command, no real card carries a
@@ -559,13 +560,13 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
   // so nothing downstream is affected either way, but reverting a placed die's own live value would be
   // confusing to display).
   const state = freshState();
-  giveCard(state, 'B003A', 'P1'); // TAP=CHANGE_DIE_VALUE(SELF+2)
+  giveCard(state, 'B903A', 'P1'); // TAP=CHANGE_DIE_VALUE(SELF+2)
   const player = getPlayerRef(state, 'P1');
   const die = createDie('d1', 'COLOR');
   die.value = 6;
   player.dice.push(die);
 
-  const row = getCardRow(index, 'B003A');
+  const row = getCardRow(index, 'B903A');
   executor.runProgram(state, index, { playerId: 'P1', chosenDieId: 'd1', chosenDelta: 2 }, row.TAP);
   check('Die is now 8 after the change', die.value, 8);
   die.placedMapId = 'MAP001'; // simulate the die having actually been placed this same turn
@@ -592,7 +593,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
 {
   const state = freshState();
   const target = giveCard(state, 'B004A', 'P1'); // own fixed buildValue=1
-  const row = getCardRow(index, 'B003A'); // TAP=CHANGE_DIE_VALUE(SELF+2), fixed delta (2026-08-25 data edit)
+  const row = getCardRow(index, 'B903A'); // TAP=CHANGE_DIE_VALUE(SELF+2), fixed delta (2026-08-25 data edit)
   const r1 = executor.runProgram(state, index, { playerId: 'P1', chosenCardPhysicalId: target, chosenDelta: 2 }, row.TAP);
   check('CHANGE_DIE_VALUE targeting a card succeeds (base 1, +2 -> 3)', r1.success, true);
   check('...buildValueOverride is 3', state.cards[target].buildValueOverride, 3);
@@ -615,7 +616,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
   const state = freshState();
   state.players.push(createPlayer('P2', 'Bob'));
   const notOwned = giveCard(state, 'B004A', 'P2'); // belongs to P2, not P1
-  const row = getCardRow(index, 'B003A');
+  const row = getCardRow(index, 'B903A');
   const r1 = executor.runProgram(state, index, { playerId: 'P1', chosenCardPhysicalId: notOwned, chosenDelta: 2 }, row.TAP);
   check('Targeting a card the player does not own fails', r1, { success: false, reason: 'INVALID_BUILD_VALUE_CARD' });
 
@@ -647,7 +648,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
   ] };
   executor.applyTurnEnd(state, index, 'P1');
   check('0 clamps to 1', state.maps['MAP001'].slots[0][0].value, 1);
-  check('8 clamps to 6', state.maps['MAP001'].slots[1][0].value, 6);
+  check('8 stays 8 (2026-12-22: 置いた7以上はそのまま)', state.maps['MAP001'].slots[1][0].value, 8);
   check('An already-in-range value (4) is untouched', state.maps['MAP001'].slots[2][0].value, 4);
   check('Another player\'s occupant is untouched at P1\'s own TURNEND', state.maps['MAP001'].slots[3][0].value, 9);
 }

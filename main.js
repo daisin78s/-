@@ -6243,6 +6243,18 @@ function buildChangeDieValueIcon(actionText) {
   return actionRow([dieLabel, el('span', 'action-count action-count--large action-count--die-delta', fixedMatch[1])]);
 }
 
+/** MONUMENT_DICE_DISCOUNT(n,THIS_TURN)だけのタップ(幾何学、2026-12-22, per user「幾何学変えたい エクセル見て」→ アイコンは「おまかせ」):
+ * 「⤵ モニュメント / 目-n」の2行。「目-n」は前の幾何学の「目+2」と同じ大きさ・濃さ。 */
+function buildMonumentDiscountIcon(actionText) {
+  const match = /^MONUMENT_DICE_DISCOUNT\((\d+),THIS_TURN\)$/.exec(String(actionText || '').trim());
+  if (!match) return null;
+  const stack = el('div', 'action-icons-stack');
+  stack.appendChild(actionRow([actionSuffix('モニュメント')]));
+  const dieLabel = actionSuffix('目');
+  stack.appendChild(actionRow([dieLabel, el('span', 'action-count action-count--large', `-${match[1]}`)]));
+  return stack;
+}
+
 /** ADD(COUNT(emblem)*wD): the die count is dynamic (however many of that emblem the player owns),
  * so it's shown as 🎲×{emblem character, in its emblem color} instead of a fixed number (confirmed
  * 2026-07-29). */
@@ -6647,6 +6659,8 @@ function buildActionIcons(actionText) {
   if (setDieValueIcon) return setDieValueIcon;
   const changeDieValueIcon = buildChangeDieValueIcon(actionText);
   if (changeDieValueIcon) return changeDieValueIcon;
+  const monumentDiscountIcon = buildMonumentDiscountIcon(actionText);
+  if (monumentDiscountIcon) return monumentDiscountIcon;
   const builder = ACTION_ICON_BUILDERS[actionText];
   return builder ? builder() : null;
 }

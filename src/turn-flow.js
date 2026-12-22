@@ -58,6 +58,8 @@ function rerollDiceForNextRound(state) {
   recordCheckpoint(state);
   for (const player of state.players) {
     for (const die of player.dice) if (die.kind === 'COLOR' || die.kind === 'WHITE') die.value = rollDie(state.rng);
+    // ☆にして置かなかったダイス(手番をまたいで☆のまま、executor.applyTurnEnd参照)も、振り直したら普通のダイスに戻る (2026-12-22)。
+    for (const die of player.dice) die.isWildcardThisTurn = false;
   }
 }
 
