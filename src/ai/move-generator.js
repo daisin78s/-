@@ -738,10 +738,14 @@ class MoveGenerator {
       const tappedPlayer = tapped.players.find((p) => p.id === playerId);
       const seen = new Set();
       // 必要ダイス目を下げるタップは、モニュメントを取る手で、タップの後に本当に取れる物だけ(ほかの置き方は何も変わらない)。
+      // タップの後で本当に打てる手だけ足す (2026-12-23, 無知の200試合で止まった試合から: 〇0・青〇2で料理人(〇3→人脈2)を代わり払いで
+      // 使うと青〇が無くなり、小麦畑の支配(2A,B)のBが払えないのに「タップしてから取る」手を作っていた。打てる手がそれだけになり止まった)。
+      const worksAfterTap = (m) => { try { return applyInPlace(cloneState(tapped), index, m).success; } catch (e) { return false; } };
       const discountHelps = (m) => { if (!/^(U:)?M/.test(String(m.buildCandidateKey || ''))) return false; try { return applyInPlace(cloneState(tapped), index, m).success; } catch (e) { return false; } };
       for (const m of this.#placeDieMoves(tapped, index, playerId, tappedPlayer)) {
         if (!m.mapId) continue;
         if (isDiscountTap && !discountHelps(m)) continue;
+        if (!isDiscountTap && !worksAfterTap(m)) continue;
         // カードを取らない置き方でも、タップしてから初めて置けるエリア(訓練場のA,B,Cなど)は足す (2026-12-10, per user のナビの
         // バグ報告「しょくりょうはじゅうぶんあるのでこむぎばたけにいくいみがない」-- 料理人で〇3→Z2にすれば今訓練場に置けるのに、
         // その手が無く、小麦畑で〇を足して次の手番に訓練場へ行く道を選んでいた)。タップ前にそのダイスで同じエリアに置けるなら足さない。

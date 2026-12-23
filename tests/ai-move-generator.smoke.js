@@ -991,5 +991,25 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   }
 }
 
+{
+  // 料理人(〇3→人脈2)を代わり払いで使うと青〇が無くなり、小麦畑の支配(2A,B)が払えない時は「タップしてから取る」手を作らない
+  // (2026-12-23, 無知の200試合で、打てない手しか残らず止まった試合から)。このファイルは料理人のTAPを差し替えているので、ここだけ本物に戻す。
+  const { applyInPlace } = require('../src/ai/simulator');
+  const realCook = loadGameData(path.join(__dirname, '..', 'data', 'game.json')).JOB.find((r) => r.ID === 'JOB011');
+  const patched = index.byId.get('JOB011');
+  index.byId.set('JOB011', { sheet: 'JOB', row: { ...patched.row, TAP: realCook.TAP } });
+  const state = freshStateWithShops();
+  const p1 = player(state, 'P1');
+  Object.assign(p1.resources, { K: 0, A: 0, B: 2, C: 0, Z: 1, BZ: 0 }); // 止まった試合と同じ
+  const cook = createCardInstance('JOB011'); cook.ownerId = 'P1'; state.cards[cook.physicalId] = cook; p1.ownedCardPhysicalIds.push(cook.physicalId);
+  for (const slotId of Object.keys(state.shops.NORMAL.slots)) state.shops.NORMAL.slots[slotId] = null;
+  state.shops.NORMAL.slots.SHOP106 = 'A004A';
+  giveDie(state, 'P1', 1);
+  const moves = moveGenerator.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
+  check('料理人: 払えない小麦畑の支配を「タップしてから取る」手は作らない', moves.some((m) => m.preTap && m.preTap.physicalId === cook.physicalId && m.buildCandidateKey === 'A004A'), false);
+  check('料理人: 「タップしてから」の手はどれも本当に打てる', moves.filter((m) => m.preTap && m.preTap.physicalId === cook.physicalId).every((m) => applyInPlace(cloneState(state), index, m).success), true);
+  index.byId.set('JOB011', patched);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);
