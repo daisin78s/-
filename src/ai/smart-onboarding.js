@@ -154,17 +154,6 @@ function simulateOnboardingChoice(state, index, playerId, jobId, face) {
  *   own CLI battle driver) omits this and sees identical behavior to before).
  * @returns {string} the chosen jobId.
  */
-/** 異端者(JOB012)は初期の色ダイスの目が1か2だと弱いので、ジョブを選ぶ時に1・2のダイス1つにつき点数を下げる
- * (2026-11-21, per user「異端者 ダイス目 1か2 の１つにつき-30」、2026-12-02「異端者も 12のダイス １個につき -40」で-40)。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。
- * penaltyPerLowDie は調べる用のツールが0にして前と比べられるよう、外から変えられる形にしてある。 */
-// 2026-12-09: 0に (per user「-40をなくす」): 異端者が色ダイスなら1・2の目でも発動するようになったため。
-const HERETIC_LOW_DICE = { jobId: 'JOB012', penaltyPerLowDie: 0 };
-function hereticLowDicePenalty(state, playerId, jobId) {
-  if (jobId !== HERETIC_LOW_DICE.jobId) return 0;
-  const player = state.players.find((p) => p.id === playerId);
-  const lowCount = (player.dice || []).filter((d) => d.kind === 'COLOR' && d.value <= 2).length;
-  return lowCount * HERETIC_LOW_DICE.penaltyPerLowDie;
-}
 
 /** 建築家(JOB010)は4以上の目で働くので、ジョブを選ぶ時に初めの色ダイスで4以上の目が2個以上あれば点数を足す (2026-12-22, per user
  * 「初めのダイス目の456の数の差で選ばれやすくしたい」→「２個以上+30にする？」→ 数えた結果を見て「+30で」)。150試合で、場に出た時に選ばれる
@@ -228,7 +217,6 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
         + evalAll.questPairSum(synergyTable2, state, jobId) + evalAll.questPairSum(synergyTable2, state, conFaceId);
       if (value > jobValue) jobValue = value;
     }
-    jobValue -= hereticLowDicePenalty(state, playerId, jobId);
     jobValue += architectHighDiceBonus(state, playerId, jobId);
     jobValue += clownJobBonus(jobId);
     if (jobValue > bestValue) {
@@ -262,6 +250,6 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   return values[0] > values[1] ? 'A' : 'B';
 }
 
-module.exports = { pickResourceCards, pickJob, pickConFace, HERETIC_LOW_DICE, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus, CLOWN_JOB_BONUS, clownJobBonus };
+module.exports = { pickResourceCards, pickJob, pickConFace, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus, CLOWN_JOB_BONUS, clownJobBonus };
 
 })();
