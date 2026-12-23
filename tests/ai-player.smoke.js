@@ -458,5 +458,19 @@ function makeExSlotAIPlayer(index, moves, options) {
   );
 }
 
+{
+  // 安全策 (2026-12-23): 候補が全部打てない時は、置く前なら一番いらないダイスを1個パス、置いた後ならターン終了 (止まらないように)。
+  const moves = [{ id: 'bad', type: 'PLACE_DIE', dieId: 'd1', ok: false, score: 1 }];
+  const moveGenerator = { generateMoves: () => moves, ...noForcedMoves() };
+  const simulator = { apply: (state, index, move) => ({ state: {}, result: { success: move.type === 'PASS_DIE' || move.type === 'END_TURN' } }) };
+  const ai = new AIPlayer(null, moveGenerator, { score: () => 0 }, simulator, { lookaheadExtraTurns: 0 });
+  const state = { round: 1, phase: 'ROUND', pendingChoices: [], players: [{ id: 'P1', dice: [die('d1', 1)] }] };
+  const warn = console.warn; console.warn = () => {};
+  check('安全策: 置く前で打てる手が無ければダイスを1個パス', ai.selectMove(state, 'P1', { hasPlacedDieThisTurn: false }), { type: 'PASS_DIE', playerId: 'P1', dieId: 'd1' });
+  check('安全策: 置いた後ならターン終了', ai.selectMove(state, 'P1', { hasPlacedDieThisTurn: true }), { type: 'END_TURN', playerId: 'P1' });
+  check('安全策: 手分けして考える時は何もしない', ai.selectMove(state, 'P1', { hasPlacedDieThisTurn: true, rootShard: { index: 0, count: 2 } }), null);
+  console.warn = warn;
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

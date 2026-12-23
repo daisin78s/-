@@ -380,6 +380,44 @@ class AIPlayer {
    * @returns {Object|null} the single best legal Move, or null if none exist
    */
   selectMove(state, playerId, context) {
+    const move = this.#selectMoveMain(state, playerId, context);
+    if (move) return move;
+    return this.#fallbackMove(state, playerId, context);
+  }
+
+  /** 打てる手が1つも選べなかった時の安全策 (2026-12-23, per user「いれて」-- 「払えない手しか候補に残らず、パスもターン終了もしないで
+   * 止まる」不具合が料理人で何度か起きていたため。どの決まりが原因でも止まらないように)。まだダイスを置いていなければ、一番いらない
+   * ダイス(die-priority.jsの順)から1個パスする手、置いた後ならターン終了を、実際に打てるか確かめて返す。手分けして考える時
+   * (main.jsのWorkerのrootShard/beamShard)は、受け持ちに手が無いだけのことがあるので何もしない(そのあと一番目のWorkerが手分け
+   * なしで決める時に働く。4Rの読み切りの手分けendgameShardは、読み切れなければ各Workerが全部の手で考えるので、そこでは働かせる)。止まりかけた場面は
+   * console.warnで残す(原因の決まりをあとで直せるように)。 */
+  #fallbackMove(state, playerId, context) {
+    if (context && (context.rootShard || context.beamShard)) return null;
+    if (!state || state.phase === 'GAME_END' || !Array.isArray(state.players)) return null;
+    if ((state.pendingChoices || []).some((c) => c.playerId === playerId)) return null;
+    const player = state.players.find((p) => p.id === playerId);
+    if (!player) return null;
+    const placed = !!(context && context.hasPlacedDieThisTurn);
+    const candidates = [];
+    if (!placed) {
+      const dice = player.dice.filter((d) => d.placedMapId === null && !d.passed).map((d) => ({ dieId: d.id }));
+      try { dice.sort(compareDicePriority(state, state.round || 1, undefined, this.index, playerId)); } catch (e) { /* 順番はそのまま */ }
+      for (const d of dice) candidates.push({ type: 'PASS_DIE', playerId, dieId: d.dieId });
+    }
+    candidates.push({ type: 'END_TURN', playerId });
+    for (const m of candidates) {
+      let ok = false;
+      try { ok = this.simulator.apply(state, this.index, m).result.success; } catch (e) { ok = false; }
+      if (!ok) continue;
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn(`[AI安全策] ${playerId} R${state.round}: 打てる手が選べなかったので ${m.type}${m.dieId ? ` (${m.dieId})` : ''} を打ちます`);
+      }
+      return m;
+    }
+    return null;
+  }
+
+  #selectMoveMain(state, playerId, context) {
     this.lastEndgame = null; // 終盤の読み切りの結果(点・手順)。読み切りをしなかった時はnull
     this.lastRootScores = null; // 手分けして付けた点(context.rootShardの時だけ、#selectMoveInner参照)
     this.lastDeepResults = null; // 手分けして読んだ先読みの結果(context.beamShardの時だけ)
