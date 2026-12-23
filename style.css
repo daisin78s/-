@@ -8216,9 +8216,12 @@ body.online-spectator #online-spectator-badge {
 }
 
 /* オンライン対戦の持ち時間の表示 (main.jsのrenderOnlineClock参照) -- 画面上部中央の小さな帯 */
+/* top: iPadのホームに追加(PWA)では画面の上に時計・電池の表示が重なり持ち時間が見えないので、その分下げる
+   (2026-12-23, per user「ipadでオンラインをホームに追加のローマの野望をプレイすると 一番上のラインが見えないため時間が分からない」)。
+   Safari・PCではenv()が0なので変わらない。 */
 #online-clock {
   position: fixed;
-  top: 4px;
+  top: calc(4px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9000;
@@ -8260,7 +8263,7 @@ body.online-spectator #online-spectator-badge {
     font-size: 11px;
     gap: 8px;
     padding: 2px 10px;
-    top: 2px;
+    top: calc(2px + env(safe-area-inset-top));
   }
 }
 @media (max-width: 760px), (max-height: 500px) {
