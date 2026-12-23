@@ -15585,9 +15585,10 @@ function syncOwnAnimatingFlag() {
 }
 
 const ONLINE_TIME_MODES = {
-  quick: { label: 'クイック', initialSec: 180, earlySec: 30, lateSec: 15 },
-  standard: { label: 'スタンダード', initialSec: 300, earlySec: 60, lateSec: 30 },
-  long: { label: 'ロング', initialSec: 600, earlySec: 90, lateSec: 45 },
+  // 2026-12-23 per user: クイック +30/+10、スタンダード +45/+20、ロング +60/+30 に変えた(前は +30/+15、+60/+30、+90/+45)
+  quick: { label: 'クイック', initialSec: 180, earlySec: 30, lateSec: 10 },
+  standard: { label: 'スタンダード', initialSec: 300, earlySec: 45, lateSec: 20 },
+  long: { label: 'ロング', initialSec: 600, earlySec: 60, lateSec: 30 },
 };
 function onlineTimeControlForMode(mode) {
   const def = ONLINE_TIME_MODES[mode];
