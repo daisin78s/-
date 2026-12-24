@@ -290,12 +290,23 @@ function createAggregate(index, highScoreThreshold, saved) {
             e.usageSum += ownTaps + upgradeBonus;
           }
         }
-        if (detail.colorDiceGainedByRound[round] > 0) {
-          const e = abcmEntry('D', round);
-          e.count++;
-          e.scoreSum += detail.finalScore - detail.qstScore;
-          e.qstScoreSum += detail.qstScore;
-          e.rankSum += h.rank;
+        // 色ダイスを増やした: 何個目かで D1・D2・D3 に分ける (2026-12-24, per user「AIDATAのDのぶぶん D1 D2D3にしたい」
+        // +回答「何個目の色ダイスか」「D3に含める」)。D1 = その試合で1個目の色ダイスをこのラウンドに増やした、D2 = 2個目、
+        // D3 = 3個目(以降)。1つのラウンドで2個増やしたら、そのラウンドの D1 と D2 の両方に1回ずつ数える。色ダイスは3個で始まり、
+        // 上限は5個(訓練場LV2で6個)なので、増やせるのは最大3個(4個目は無い)。前は1個以上増やしたら 'D' に1回だった。
+        const gained = detail.colorDiceGainedByRound[round] || 0;
+        if (gained > 0) {
+          let before = 0;
+          for (let r = 1; r < round; r++) before += Math.max(0, detail.colorDiceGainedByRound[r] || 0);
+          const labels = new Set();
+          for (let k = before + 1; k <= before + gained; k++) labels.add('D' + Math.min(k, 3));
+          for (const label of labels) {
+            const e = abcmEntry(label, round);
+            e.count++;
+            e.scoreSum += detail.finalScore - detail.qstScore;
+            e.qstScoreSum += detail.qstScore;
+            e.rankSum += h.rank;
+          }
         }
       }
 

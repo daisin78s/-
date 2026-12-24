@@ -54,7 +54,9 @@ def names_for_tier(tier_suffix):
                 names.append(row['NAME'])
     return names
 
-target_order = ['D'] + names_for_tier('A') + names_for_tier('B') + [row['NAME'] for row in game_data['M']]
+# 'D' は D1・D2・D3 (何個目の色ダイスか) に分けた (2026-12-24, per user「AIDATAのDのぶぶん D1 D2D3にしたい」)。
+D_LABELS = ['D1', 'D2', 'D3']
+target_order = D_LABELS + names_for_tier('A') + names_for_tier('B') + [row['NAME'] for row in game_data['M']]
 
 # Every current row's label, resolved to its card's *current* NAME when it's stale (e.g. "訓練場の支配"
 # -> "訓練場の支配LV1") by matching whichever target-order name it's a prefix/rename of via physicalId --
@@ -85,7 +87,7 @@ for label in existing_rows:
 relabeled = []
 unmatched = []
 for label, id_ in id_by_existing_label.items():
-    if label == 'D':
+    if label == 'D' or label in D_LABELS:
         continue  # not a real card, no physicalId/NAME to resolve -- see the write loop's own handling
     if id_ is None:
         unmatched.append(label)
@@ -106,8 +108,14 @@ next_row = 2
 for name in target_order:
     # 'D' (gained a new colored die) isn't a real card -- no physicalId/NAME to resolve, its existing
     # row (if any) carries straight over unchanged, matched by its own literal label.
-    if name == 'D':
-        src_label = 'D' if 'D' in existing_rows else None
+    if name in D_LABELS:
+        src_label = name if name in existing_rows else None
+        if src_label is None:
+            # まだ行が無い(古い 'D' の行しか無い表)なら、名前だけの空の行を作る。古い 'D' の値は分け方が違うので写さない。
+            ws.cell(row=next_row, column=1).value = name
+            next_row += 1
+            written += 1
+            continue
     else:
         # Find the existing row whose (possibly stale) label resolves to this target name's physicalId.
         src_label = None
