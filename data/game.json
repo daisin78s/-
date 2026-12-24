@@ -1017,12 +1017,12 @@
       "VP": 1,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "ADD(7K)",
+      "TAP": "ADD(8K)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると〇7個を得る"
+      "INST": "タップすると〇8個を得る"
     },
     {
       "ID": "C202B",
