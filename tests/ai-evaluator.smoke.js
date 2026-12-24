@@ -57,6 +57,9 @@ for (const r of [1, 2, 3, 4]) evalTable[r]['残りダイス'] = 0;
 // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える (2026-11-30, eval-table.jsのresourceHoldingValue)。
 const hv = (round, resource, count) => resourceHoldingValue(evalTable, round, resource, count);
 const evaluator = new Evaluator(index, evalTable);
+// A/B/Cカード1枚の点 = 評価値 + カードのVP欄 × VPの重み (evaluator.js と同じ。2026-12-24: 通常カードLV1にもVPが付いたので)
+const { getCardRow } = require('../src/data-loader');
+const cv = (round, id) => (evalTable[round][id] || 0) + (Number(getCardRow(index, id).VP) || 0) * evalTable[round].VP;
 const evaluatorQstAware = new Evaluator(index, evalTable, { qstAware: true }); // see AI LV3's own doc in main.js
 const evaluatorConBuildAware = new Evaluator(index, evalTable, { conBuildAware: true }); // see AI LV4's own doc in main.js
 const evaluatorMonumentIncentiveAware = new Evaluator(index, evalTable, { monumentIncentiveAware: true }); // see AI LV4's own doc in main.js
@@ -272,7 +275,7 @@ function dominate(state, mapId, playerId) {
   const state = freshState(1);
   giveCard(state, 'A004A', 'P1'); // alone -- no redundancy yet, but still trips the farm synergy
   dominate(state, 'MAP002', 'P1');
-  check('A single GROUP_A card (小麦畑) alone gets no redundancy penalty', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A));
+  check('A single GROUP_A card (小麦畑) alone gets no redundancy penalty', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A004A')));
 }
 {
   const state = freshState(1);
@@ -280,7 +283,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A005A', 'P1'); // 農園 -- 2nd GROUP_A member
   dominate(state, 'MAP001', 'P1');
   dominate(state, 'MAP002', 'P1');
-  check('小麦畑 + 農園: no redundancy penalty any more (removed 2026-12-02)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A));
+  check('小麦畑 + 農園: no redundancy penalty any more (removed 2026-12-02)', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A004A') + cv(1, 'A005A')));
 }
 {
   const state = freshState(1);
@@ -289,13 +292,13 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A006A', 'P1'); // 歓楽街 -- 3rd GROUP_A member (not itself farm-synergy, nor in any FEE_OPPORTUNITY group)
   dominate(state, 'MAP001', 'P1');
   dominate(state, 'MAP002', 'P1');
-  check('小麦畑 + 農園 + 歓楽街: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A + evalTable[1].A006A));
+  check('小麦畑 + 農園 + 歓楽街: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A004A') + cv(1, 'A005A') + cv(1, 'A006A')));
 }
 {
   const state = freshState(1);
   giveCard(state, 'C001A', 'P1'); // 代官
   giveCard(state, 'C002A', 'P1'); // 修道士 -- 2nd GROUP_B member (neither is in any FEE_OPPORTUNITY group)
-  check('代官 + 修道士: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(evalTable[1].C001A + evalTable[1].C002A));
+  check('代官 + 修道士: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(cv(1, 'C001A') + cv(1, 'C002A')));
 }
 {
   // 歓楽街(A006) sits in BOTH groups (per user confirmation "歓楽街は両方です") -- owning it alongside one
@@ -306,7 +309,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A001A', 'P1'); // 城下町 -- makes GROUP_B have 2 members (歓楽街 + 城下町)
   dominate(state, 'MAP002', 'P1'); // 農園's map -- neutralizes 小麦畑's own FEE_OPPORTUNITY_GROUP_A check
   dominate(state, 'MAP004', 'P1'); // 大聖堂's map -- neutralizes 城下町's own FEE_OPPORTUNITY_GROUP_B check
-  check('歓楽街 + 小麦畑 + 城下町: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A006A + evalTable[1].A004A + evalTable[1].A001A));
+  check('歓楽街 + 小麦畑 + 城下町: no redundancy penalty any more', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A006A') + cv(1, 'A004A') + cv(1, 'A001A')));
 }
 {
   // A202(訓練場)/A201(孤児院)/A301(元老院) are deliberately excluded from both groups. An unplaced die is
@@ -317,7 +320,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A202A', 'P1'); // 訓練場 -- NOT in any group
   dominate(state, 'MAP002', 'P1'); // 農園's map -- neutralizes 小麦畑's own FEE_OPPORTUNITY_GROUP_A check
   state.players[0].dice.push(createDie('d1', 'COLOR'));
-  check('訓練場 owned alongside a GROUP_A card triggers no redundancy penalty at all', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A202A + evalTable[1].D + hv(1, 'K', 3)));
+  check('訓練場 owned alongside a GROUP_A card triggers no redundancy penalty at all', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A004A') + cv(1, 'A202A') + evalTable[1].D + hv(1, 'K', 3)));
 }
 {
   // 旧「兆し重複ペナルティ」(B004-B006) は外した (2026-12-01): 交渉術・研究・土木技術を何枚持ってもペナルティなし。
@@ -325,7 +328,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'B004A', 'P1'); // 交渉術
   giveCard(state, 'B005A', 'P1'); // 研究
   giveCard(state, 'B006A', 'P1'); // 土木技術
-  check('交渉術 + 研究 + 土木技術 get no redundancy penalty', round6(evaluator.score(state, 'P1')), round6(evalTable[1].B004A + evalTable[1].B005A + evalTable[1].B006A));
+  check('交渉術 + 研究 + 土木技術 get no redundancy penalty', round6(evaluator.score(state, 'P1')), round6(cv(1, 'B004A') + cv(1, 'B005A') + cv(1, 'B006A')));
 }
 
 // ---------------------------------------------------------------------------
@@ -337,7 +340,7 @@ function dominate(state, mapId, playerId) {
   const state = freshState(1);
   giveCard(state, 'A004A', 'P1'); // 小麦畑, sibling 農園(MAP002) never claimed by anyone in this state
   dominate(state, 'MAP001', 'P1'); // 小麦畑's own map -- doesn't disqualify ITS OWN bonus, only checks OTHERS
-  check('Owning 小麦畑 while 農園 remains unclaimed: no fee-opportunity bonus any more (2026-12-06: ALL*ALLで役目を終えて外した)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A));
+  check('Owning 小麦畑 while 農園 remains unclaimed: no fee-opportunity bonus any more (2026-12-06: ALL*ALLで役目を終えて外した)', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A004A')));
 }
 {
   const state = freshState(2);
@@ -357,7 +360,7 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A005A', 'P1');
   dominate(state, 'MAP001', 'P1');
   dominate(state, 'MAP002', 'P1');
-  check('Owning BOTH 小麦畑 and 農園 credits no fee-opportunity bonus for either (self-cannibalized)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A004A + evalTable[1].A005A));
+  check('Owning BOTH 小麦畑 and 農園 credits no fee-opportunity bonus for either (self-cannibalized)', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A004A') + cv(1, 'A005A')));
 }
 {
   // 3-member group: owning one requires BOTH others to still be unclaimed, not just one of them. Note
@@ -368,13 +371,13 @@ function dominate(state, mapId, playerId) {
   giveCard(state, 'A001A', 'P1'); // 城下町
   dominate(state, 'MAP003', 'P1');
   dominate(state, 'MAP004', 'P1'); // 大聖堂's map already claimed -- ギルド alone being open isn't enough
-  check('城下町 owned with only ONE of the other 2 GROUP_B members unclaimed credits no bonus', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A001A));
+  check('城下町 owned with only ONE of the other 2 GROUP_B members unclaimed credits no bonus', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A001A')));
 }
 {
   const state = freshState(1);
   giveCard(state, 'A001A', 'P1'); // 城下町, both 大聖堂(MAP004) and ギルド(MAP005) still unclaimed
   dominate(state, 'MAP003', 'P1');
-  check('城下町 owned with BOTH other GROUP_B members unclaimed: no fee-opportunity bonus any more (2026-12-06: ALL*ALLで役目を終えて外した)', round6(evaluator.score(state, 'P1')), round6(evalTable[1].A001A));
+  check('城下町 owned with BOTH other GROUP_B members unclaimed: no fee-opportunity bonus any more (2026-12-06: ALL*ALLで役目を終えて外した)', round6(evaluator.score(state, 'P1')), round6(cv(1, 'A001A')));
 }
 
 // ---------------------------------------------------------------------------
@@ -1135,7 +1138,7 @@ index.raw.QST = [
   check(
     '聖女 + an UNTAPPED ラウンドタップ card credits only its own base value, no synergy bonus',
     Math.round((evaluator.score(withUntapped(), 'P1') - evaluator.score(base(), 'P1')) * 1e6) / 1e6,
-    Math.round(evalTable[round].C001A * 1e6) / 1e6,
+    Math.round(cv(round, 'C001A') * 1e6) / 1e6,
   );
 }
 {
@@ -1146,7 +1149,7 @@ index.raw.QST = [
   check(
     'A tapped ラウンドタップ card with no 聖女/王女 owned credits nothing',
     evaluator.score(state, 'P1'),
-    evaluator.score(freshState(3), 'P1') + evalTable[3].C001A,
+    evaluator.score(freshState(3), 'P1') + cv(3, 'C001A'),
   );
 }
 {
@@ -1205,7 +1208,7 @@ index.raw.QST = [
   check(
     '元老院 + 導き(運命の導きLV1) credits the synergy bonus once (+15)',
     round6(evaluator.score(withMichibiki(), 'P1') - evaluator.score(base(), 'P1')),
-    round6(evalTable[round].B003A), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した)
+    round6(cv(round, 'B003A')), // 元老院支配拡張相性 (2026-12-06: ALL*ALLで役目を終えて外した)
   );
   check(
     '元老院 + JOB010/宮廷人 credits the synergy bonus once (+15)',
@@ -1220,7 +1223,7 @@ index.raw.QST = [
   check(
     '運命の導き owned with no 元老院 credits only its own base value, no synergy bonus',
     evaluator.score(state, 'P1'),
-    evaluator.score(freshState(3), 'P1') + evalTable[3].B003A,
+    evaluator.score(freshState(3), 'P1') + cv(3, 'B003A'),
   );
 }
 {
@@ -1247,7 +1250,7 @@ index.raw.QST = [
   const { Evaluator: Ev } = require('../src/ai/evaluator');
   const ev2 = new Ev(index, table, {});
   const ev0 = new Ev(index, (() => { const t = JSON.parse(JSON.stringify(table)); for (const r of [1, 2, 3, 4]) { t[r]['LVアップ見込み'] = 0; t[r]['LVアップ見込み資源'] = 0; } return t; })(), {});
-  const diff = table[3].C301B - table[3].C301A + table[3].VP;
+  const diff = table[3].C301B - table[3].C301A + (getCardRow(index, 'C301B').VP - getCardRow(index, 'C301A').VP) * table[3].VP; // VPの差はカードのVP欄から (2026-12-24: 通常/強化カードのVP変更)
   const state = freshState(3);
   giveCard(state, 'C301A', 'P1');
   check('LVアップの見込み: 資源0なら 差 × 0.3', Math.round((ev2.score(state, 'P1') - ev0.score(state, 'P1')) * 1000) / 1000, Math.round(diff * 0.3 * 1000) / 1000);
