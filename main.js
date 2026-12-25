@@ -9344,7 +9344,7 @@ function turnEndWarnings(state, playerId) {
   // 赤〇/青〇/黄〇の使用料が足りない時 (2026-11-09): 足りない分は-1VPずつになることを知らせる。
   const feeShort = nonKFeeShortfall(state, player);
   if (feeShort > 0) {
-    warnings.push({ physicalId: null, warningText: `使用料の${FEE_RESOURCE_NAMES[player.pendingFee.resource]}が${feeShort}つ足りないため、-${feeShort}VPになります`, kind: 'FEE_SHORT' });
+    warnings.push({ physicalId: null, warningText: `使用料の${FEE_RESOURCE_NAMES[player.pendingFee.resource]}が${feeShort}つ足りないため、-${feeShort}VPして代わりに払います`, kind: 'FEE_SHORT' });
   }
   return warnings;
 }
@@ -9373,7 +9373,9 @@ function turnEndAnyPayKAmount(state, playerId, resources) {
   return kPaid;
 }
 
-const FEE_RESOURCE_NAMES = { A: '赤〇', B: '青〇', C: '黄〇', K: '〇' };
+// Z〇 (2026-12-25, per user:「使用料が足りない警告文」に undefined と出ていた → 人脈も入れて「あいこんにして」)。
+// 警告の画面では renderInstBody で 赤〇/青〇/黄〇/〇/Z〇 をアイコンにして出す (renderTurnEndWarningModal)。
+const FEE_RESOURCE_NAMES = { A: '赤〇', B: '青〇', C: '黄〇', K: '〇', Z: 'Z〇' };
 /** 〇で払う使用料の額 (赤〇/青〇/黄〇の使用料なら0)。 */
 function pendingKFeeAmount(player) {
   return player.pendingFee && (player.pendingFee.resource || 'K') === 'K' ? player.pendingFee.amount : 0;
@@ -10352,6 +10354,13 @@ function renderTurnEndWarningModal() {
   const body = document.getElementById('turn-end-warning-body');
   body.innerHTML = '';
   for (const warning of pendingTurnEndWarning.warnings) {
+    // 使用料不足の警告は、資源の名前をアイコンで出す (2026-12-25, per user「あいこんにして」)。ほかの警告は今まで通り文字のまま。
+    if (warning.kind === 'FEE_SHORT') {
+      const p = el('p', 'turn-end-warning__text');
+      renderInstBody(p, warning.warningText);
+      body.appendChild(p);
+      continue;
+    }
     body.appendChild(el('p', 'turn-end-warning__text', warning.warningText));
   }
   if (pendingTurnEndWarning.feeConversionPlan) {
