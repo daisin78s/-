@@ -655,12 +655,12 @@
       "VP": 2,
       "LEVEL": 2,
       "ONCE": "ADD(wD)",
-      "TAP": "SET_WILDCARD(SELF,THIS_TURN);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
+      "TAP": "SET_DIE_VALUE(SELF1|1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「☆」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要\n☆ダイスは1～6どの目としても扱える"
+      "INST": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「1」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要"
     },
     {
       "ID": "B002B",
@@ -670,12 +670,12 @@
       "VP": 2,
       "LEVEL": 2,
       "ONCE": "ADD(wD)",
-      "TAP": "SET_DIE_VALUE(SELF7|7);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
+      "TAP": "SET_DIE_VALUE(SELF6|6);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「7」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要"
+      "INST": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「6」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要"
     },
     {
       "ID": "B003B",
