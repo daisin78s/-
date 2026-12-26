@@ -292,8 +292,35 @@ class Evaluator {
     // 悪い」-- 小麦畑で6K取ってから学者(CHANGE(K,B,7))をタップすると、Kが0で使用料2Kが払えない一瞬の盤面に
     // LOCKOUT_PENALTYがつき、1Kしか替えられない「先にタップ」が選ばれていた。実際はB→Kの変換ですぐ払える)。
     const fixed = this.#stateWithFeeConverted(state, playerId);
+    // まだ払っていない使用料は、手番の終わりと同じ払い方で払った盤面で点をつける (2026-12-26, per user「1から全部調べて直して」--
+    // ナビの問題点の1「使用料不足(-1VP)を数えない」。手番の途中の盤面では使用料をまだ払っていないので、Z(赤〇・青〇・黄〇)の
+    // 使用料が足りなくても-1VPが点に入らず、他人の元老院にZ無しで置く手・置いた後に「交換 Z→〇」でZを手放す手が、実際より
+    // 良く見えていた。〇の使用料も、払う〇がまだ手元にある分だけ高く見えていた)。
+    const settled = this.#stateWithFeeSettled(fixed || state, playerId);
     // 評価の間は盤面を変えないので、持っているカードの一覧を使い回す(executor.withReadOnlyOwnedCache参照)。
-    return executor.withReadOnlyOwnedCache(() => this.#scoreInner(fixed || state, playerId));
+    return executor.withReadOnlyOwnedCache(() => this.#scoreInner(settled || fixed || state, playerId));
+  }
+
+  /** player.pendingFeeを手番の終わりと同じ払い方(executor.planPendingFeePayment)で払った盤面(浅い写し)。払う使用料が無い時・
+   * 〇の使用料が変換しないと払えずターンを終われない時(LOCKOUTのまま点をつける)はnull。元の盤面は変えない。 */
+  #stateWithFeeSettled(state, playerId) {
+    if (!state || !Array.isArray(state.players)) return null;
+    const player = state.players.find((p) => p.id === playerId);
+    if (!player || !player.pendingFee) return null;
+    const check = executor.canEndTurn(state, this.index, playerId);
+    if (check.violations.some((v) => v.type === 'USAGE_FEE')) return null;
+    const plan = executor.planPendingFeePayment(state, this.index, player);
+    if (!plan) return null;
+    const resources = { ...player.resources };
+    for (const r of Object.keys(plan.pay)) resources[r] -= plan.pay[r];
+    if (plan.shortfall > 0) resources.VP = (resources.VP || 0) - plan.shortfall;
+    const maps = { ...state.maps };
+    const mapId = player.pendingFee.mapId;
+    if (!player.pendingFee.discard && maps[mapId]) {
+      maps[mapId] = { ...maps[mapId], accumulatedFee: (maps[mapId].accumulatedFee || 0) + plan.amount, accumulatedFeeResource: plan.resource };
+    }
+    const players = state.players.map((p) => (p === player ? { ...p, resources, pendingFee: null } : p));
+    return { ...state, players, maps };
   }
 
   /** ターンを終われない理由が「食料(K)の使用料が足りない」だけで、変換で払えるなら、変換した後の盤面(写し)。それ以外はnull。 */

@@ -2098,6 +2098,30 @@ function turnEndOrderPreferred(opts) {
   return a === o ? null : a > o;
 }
 
+/** 手番の終わりに払う使用料(player.pendingFee)の払い方 (2026-12-26、applyTurnEndから切り出した)。資源は変えない。
+ * {amount, resource, pay: {資源: 払う数}, shortfall: 足りない数(1つにつき-1VP)}。pendingFeeが無ければnull。
+ * AIの評価(evaluator.jsの#stateWithFeeSettled)も、手番の途中の盤面をこれと同じ払い方で精算してから点をつける。 */
+function planPendingFeePayment(state, index, player) {
+  if (!player || !player.pendingFee) return null;
+  const amount = player.pendingFee.amount;
+  const resource = feeResource(player.pendingFee);
+  let shortfall = amount;
+  // 〇以外の使用料 (2026-11-09, per user: 「使用料 変更しました」+ 回答): その資源 -> 人脈(Z) -> (赤〇の使用料で
+  // 権力者なら)〇 の順に払い、それでも足りない1つにつき-1VP。〇の使用料は今まで通り〇から(足りなければ-1VP)。
+  // 権力者の赤〇の使用料は、〇の後に青〇・黄〇(多い方から)でも払える (2026-12-09, per user「権力者はAを払うとき BやCでも払える」
+  // + 回答「赤〇の支払い全部」)。
+  const payFrom = resource === 'K' ? ['K']
+    : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, player.id)
+      ? ['K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))] : [])];
+  const pay = {};
+  for (const r of payFrom) {
+    const paid = Math.min(shortfall, player.resources[r] || 0);
+    if (paid > 0) pay[r] = (pay[r] || 0) + paid;
+    shortfall -= paid;
+  }
+  return { amount, resource, pay, shortfall };
+}
+
 function applyTurnEnd(state, index, playerId) {
   const player = getPlayer(state, playerId);
   // 自分の手番を終えた数 (2026-11-30, AIの「見込み」を取ってからの手番の数で減らすため。evaluator.jsの#potentialDecay)。
@@ -2116,21 +2140,8 @@ function applyTurnEnd(state, index, playerId) {
   // note on why K itself isn't part of that check). Whatever K is missing is paid via VP instead (1 VP per
   // missing 1K, per user spec) -- the map's owner still gets the fee's full amount either way.
   if (player.pendingFee) {
-    const amount = player.pendingFee.amount;
-    const resource = feeResource(player.pendingFee);
-    let shortfall = amount;
-    // 〇以外の使用料 (2026-11-09, per user: 「使用料 変更しました」+ 回答): その資源 -> 人脈(Z) -> (赤〇の使用料で
-    // 権力者なら)〇 の順に払い、それでも足りない1つにつき-1VP。〇の使用料は今まで通り〇から(足りなければ-1VP)。
-    // 権力者の赤〇の使用料は、〇の後に青〇・黄〇(多い方から)でも払える (2026-12-09, per user「権力者はAを払うとき BやCでも払える」
-    // + 回答「赤〇の支払い全部」)。
-    const payFrom = resource === 'K' ? ['K']
-      : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, playerId)
-        ? ['K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))] : [])];
-    for (const r of payFrom) {
-      const paid = Math.min(shortfall, player.resources[r] || 0);
-      player.resources[r] -= paid;
-      shortfall -= paid;
-    }
+    const { amount, resource, pay, shortfall } = planPendingFeePayment(state, index, player);
+    for (const r of Object.keys(pay)) player.resources[r] -= pay[r];
     if (shortfall > 0) {
       player.resources.VP = (player.resources.VP || 0) - shortfall;
       // 人生の記録: 使用料を払えなかった分の-VP(ラウンドごとに「使用料を支払えず（-nVP）」、2026-12-05)。
@@ -2579,6 +2590,7 @@ module.exports = {
   activeResourceLimits,
   canEndTurn,
   applyTurnEnd,
+  planPendingFeePayment,
   turnEndOrderOptions,
   turnEndOrderAutoChoice,
   turnEndOrderPreferred,

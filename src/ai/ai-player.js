@@ -757,6 +757,7 @@ class AIPlayer {
 
     let best = scored[0].move;
     let bestDeepScore = -Infinity;
+    let contestedNow = null; // 相手に取られる心配のある店のカード(同点の時だけ、要る時に1回作る)
     // 研究LV2(B005B)のタップは、上位に入っていなくても必ず先読みする。先読みの点が同じなら研究を先に使う手を選ぶ
     // (2026-11-25, per user「レベルを上げるとき研究LV2があったらダイス置くより研究LV2を使うの優先にするのはどう それから研究LV2をもっていて あとでLVUPしても先にしてもいっしょなら先にする 理由 分岐が減り計算が早くなる 支配系のLVを先にあげることによって使用料が増える」→「はい」) + 「ダイスを置く前と置いた後どちらで使うか考えれる(同じなら先に使う)」。
     const isResearchTap = (m) => m.type === 'BARE_TAP' && state.cards[m.physicalId] && state.cards[m.physicalId].currentFaceId === 'B005B';
@@ -859,9 +860,15 @@ class AIPlayer {
       // 同点なら: 研究のタップを先に(上の研究のコメント)。メインアクション同士ならその場の点が高い方 (mainActionTieBreak)。
       // アンタップの枠を埋めるために先にタップしてから取る形(move.untapFill)は、点が同じなら選ぶ (2026-12-07, per user
       // 「どうせアンタップするので 商人を使っておいて損はない」)。
+      // ただし、相手が今の資源で払える店のカード(contestedBuildKeys)を取る手と同点の時は、研究より先にそのカードを取る
+      // (2026-12-26, per user「1から全部調べて直して」-- ナビの問題点の5「取り合いになるカードが同点の時に後回しになる」。
+      // 研究のLVアップ(自分のカード)は相手に取られないので後でも同じだが、店のカードは次の手番までに取られることがある)。
+      const takesContested = (m) => !!(m && m.buildCandidateKey && !String(m.buildCandidateKey).startsWith('U:')
+        && (contestedNow || (contestedNow = contestedBuildKeys(state, this.index, playerId))).has(m.buildCandidateKey));
       const tieWins = deepScore === bestDeepScore && bestEntry && (
         (candidate.move.untapFill && !best.untapFill && candidate.move.buildCandidateKey === best.buildCandidateKey) ||
-        (isResearchTap(candidate.move) && !isResearchTap(best))
+        (isResearchTap(candidate.move) && !isResearchTap(best) && !takesContested(best))
+        || (isResearchTap(best) && !isResearchTap(candidate.move) && takesContested(candidate.move))
         || (this.mainActionTieBreak && isMainAction(candidate.move) && isMainAction(best) && !best.buildCandidateKey && candidate.score > bestEntry.candidate.score));
       if (deepScore > bestDeepScore || tieWins) {
         bestDeepScore = deepScore;

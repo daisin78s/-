@@ -1102,8 +1102,14 @@ class MoveGenerator {
     if (!hasDiceLeft) return moves;
     let limits = null;
     let buildKeysNow = null;
+    // 5. この手番の使用料が足りない時、足りない数を減らせるタップ(総督CHANGE(K,Z,..)で〇→Z、農場主で〇を増やしてから〇→Zの札を
+    //    使えるなど)は後回しにしない (2026-12-26, per user「1から全部調べて直して」-- ナビの問題点の2。6戦目、巫女で農場主→総督の
+    //    タップで元老院の使用料Zを払えたのに、どちらも候補に出ず-1VPになった)。
+    const feePlan0 = executor.planPendingFeePayment(state, index, player);
+    const feeShort0 = feePlan0 ? feePlan0.shortfall : 0;
     return moves.filter((m) => {
       if (m.type !== 'BARE_TAP') return true;
+      if (feeShort0 > 0 && this.#tapReducesFeeShortfall(state, index, playerId, player, m, feePlan0)) return true;
       const card = state.cards[m.physicalId];
       let commands;
       try { commands = lowerProgram(parse(getCardRow(index, card.currentFaceId).TAP || '')); } catch (e) { return true; }
@@ -1127,6 +1133,27 @@ class MoveGenerator {
       if (!r || !r.success) return false;
       const after = this.generateMoves(clone, index, playerId, { ...context, noDeferConversion: true });
       return after.some((x) => x.buildCandidateKey && !buildKeysNow.has(x.buildCandidateKey));
+    });
+  }
+
+  /** タップmを打つと、この手番の使用料の足りない数(executor.planPendingFeePayment)が減るか。減らなくても、mで〇が増え、
+   * まだタップしていない「〇→使用料の資源」の札(CHANGE(K,<資源>,..))があれば、減らせるとみなす(農場主→総督)。 */
+  #tapReducesFeeShortfall(state, index, playerId, player, m, feePlan0) {
+    const clone = cloneState(state);
+    let r;
+    try { r = applyInPlace(clone, index, m); } catch (e) { return false; }
+    if (!r || !r.success) return false;
+    const after = clone.players.find((p) => p.id === playerId);
+    const plan1 = executor.planPendingFeePayment(clone, index, after);
+    if (!plan1 || plan1.shortfall < feePlan0.shortfall) return true;
+    if (feePlan0.resource === 'K' || (after.resources.K || 0) <= (player.resources.K || 0)) return false;
+    const toFee = new RegExp(`CHANGE\\(K,${feePlan0.resource},`);
+    return after.ownedCardPhysicalIds.some((id) => {
+      if (id === m.physicalId) return false;
+      const c = clone.cards[id];
+      if (!c || c.tapped) return false;
+      const row = getCardRow(index, c.currentFaceId);
+      return !!row && toFee.test(String(row.TAP || ''));
     });
   }
 
