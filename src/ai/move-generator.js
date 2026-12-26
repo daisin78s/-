@@ -593,11 +593,16 @@ class MoveGenerator {
     // 考慮時間も減るはず」。取った〇もすぐ全部換わるので、上限は関係ない。
     if (feeMapIdsBeforeConvertAll.length > 0 && !context.hasPlacedDieThisTurn) {
       const convertsAllK = /^CHANGE\(K,[ABC],ALL\)/;
-      for (const pm of moves) {
+      // 手を書き換えず、新しい手に置き換える (2026-12-26, per user「2秒縛りで強くなる案」→「1から順にお願い」で見つけた不具合):
+      // 置く手は試しに置いた盤面を覚えていて(rememberPlacedDryRun)、点数をつける時(Simulator.apply)にそれを使い回す。同じ手に
+      // preCollectを足すと、使用料を取っていない盤面がそのまま使われ、取った使用料が点に入っていなかった。新しい手には覚えた盤面が
+      // 無いので、applyInPlaceが先に使用料を取ってから置き直す。
+      for (let i = 0; i < moves.length; i++) {
+        const pm = moves[i];
         if (!pm.mapId || pm.preCollect || pm.buildCandidateKey) continue;
         if (pm.type !== 'PLACE_DIE' && pm.type !== 'PLACE_WILDCARD_DIE') continue;
         if (convertsAllK.test(String(getAreaRow(index, state.maps[pm.mapId].currentAreaId).ACTION || '').trim())) {
-          pm.preCollect = { mapId: feeMapIdsBeforeConvertAll[0], mapIds: feeMapIdsBeforeConvertAll };
+          moves[i] = { ...pm, preCollect: { mapId: feeMapIdsBeforeConvertAll[0], mapIds: feeMapIdsBeforeConvertAll } };
         }
       }
     }
