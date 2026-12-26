@@ -7369,7 +7369,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     // board.hereticBorrowedAreaRow's own doc).
     tall = true;
     const noteEl = el('div', 'card-note');
-    noteEl.appendChild(document.createTextNode('ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)。2026-12-14: 白ダイスでも発動になり「ダイス配置時」(per user「かえて」)
+    noteEl.appendChild(document.createTextNode('色ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)。2026-12-14: 白ダイスでも発動になり「ダイス配置時」(per user「かえて」)。2026-12-27: また色ダイスだけになり「色ダイス配置時」(per user「「色ダイス配置時」に変える」)
     noteEl.appendChild(actionTrigger());
     const iconRow = el('span', 'job-note-icon-row');
     // 2026-12-14: 「自分が支配していないエリアは1つ上のレベルとして扱う」になり、LV0→LV1 から LV+1 に (per user「LV+1 に変える」)。

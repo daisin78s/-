@@ -1897,8 +1897,10 @@ function grantLandlordBonusIfEarned(state, index, context, mapId, ownColorDiceAl
 // 2026-12-09, per user (game.xlsxの異端者の文を「色ダイスを置いたとき」に変更): 色ダイスなら目に関係なく(1・2も)発動、白ダイスは発動しない。
 // ☆ダイスも色ダイスの時だけ (per user「色ダイスの☆だけ発動」)。
 // 2026-12-14, per user のエクセル「支配者のいないエリアにダイスを置いたとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
+// 2026-12-27, per user のエクセル「自分が支配していないエリアに色ダイスを置いたとき」: また色ダイスだけ(目に関係なく)。白ダイスは
+// 発動しない。☆ダイスも色ダイスの☆だけ (per user「色ダイスの☆だけ」)。グループは色ダイスが1個でもあれば発動(placeDiceGroup)。
 function hereticDieQualifies(die) {
-  return !!die;
+  return !!die && die.kind === 'COLOR';
 }
 
 // 2026-12-14, per user のエクセル「自分が支配していないエリアにダイスを置いたとき１つ上のレベルとして扱う」: 支配者のいないLV0(A面)は

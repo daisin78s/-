@@ -1336,14 +1336,14 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   // tests just above still use that stand-in rather than the real, now-differently-shaped AREA010C). A
   // non-owner can reach the ANY slot now, owing the AREA row's own fee (getAreaRow(...).fee, not a
   // flat per-tier constant -- see board.wouldOweFee's own doc) -- but the EX slots stay owner-only.
-  // fee lowered 3->2 (2026-10-12, per user data edit).
+  // fee lowered 3->2 (2026-10-12, per user data edit). 2026-12-27: 2->3 (per user のエクセル「孤児院変えました」)。
   const state = freshStateWithShops();
   state.maps['MAP010'] = mapWithArea('MAP010', 'AREA010C', 3, 'P1');
   player(state, 'P2').resources.K = 20;
   const die = giveDie(state, 'P2', 1);
   const result = board.placeDice(state, index, { playerId: 'P2' }, die.id, 'MAP010', 0);
   check('孤児院LV2 (AREA010C): a non-owner can now place at its ANY slot (slot 0)', result.success, true);
-  check('...and owes the AREA row\'s own 2K fee', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 2 });
+  check('...and owes the AREA row\'s own 3K fee', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 3 });
 }
 {
   const state = freshStateWithShops();
@@ -2551,7 +2551,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...and no fee', p1.pendingFee, null);
 }
 {
-  // 2026-12-14 (エクセル「支配者のいないエリアにダイスを置いたとき」): 白ダイスでも発動する -- 目3のWHITEダイスでLV1の効果(6K)。
+  // 2026-12-27 (エクセル「色ダイスを置いたとき」): 白ダイスでは発動しない -- 目3のWHITEダイスは元の効果(3K)だけ。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2560,8 +2560,8 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 2);
-  check('異端者: a WHITE die (value 3) gets the LV1 effect (7K)', p1.resources.K - beforeK, 7);
-  check('...and self-charges the LV1 fee (discarded)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
+  check('異端者: a WHITE die (value 3) gets only the base 3K, no LV1 override', p1.resources.K - beforeK, 3);
+  check('...and no self-charged fee', p1.pendingFee, null);
 }
 {
   // 2026-12-09: 色ダイスなら目が1でも発動する。
@@ -2588,7 +2588,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
-  // 2026-12-14: 白ダイスの☆でも発動する(エクセル「ダイスを置いたとき」)。
+  // 2026-12-27 (per user「色ダイスの☆だけ」): 白ダイスの☆では発動しない。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2597,7 +2597,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const result = board.placeWildcardDie(state, index, { playerId: 'P1' }, wd.id, 'MAP001');
   check('異端者: a WHITE ☆ die placement succeeds', result.success, true);
-  check('...and gets the LV1 fee (白ダイスの☆でも発動)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
+  check('...but gets no LV1 fee (白ダイスの☆では発動しない)', p1.pendingFee, null);
 }
 {
   // Group placement (2026-10-11, per user follow-up: "元老院にダイスを２個置いても 2Kもらって 1Kエリアに
@@ -2617,7 +2617,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...self-charges AREA009B\'s own fee (1K) exactly ONCE, not once per die', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1, discard: true });
 }
 {
-  // Group placement, all WHITE dice (6,6): 2026-12-14 から白ダイスだけのグループでも発動する(元老院LV1のADD(2K)と使用料〇1)。
+  // Group placement, all WHITE dice (6,6): 2026-12-27 から白ダイスだけのグループでは発動しない(元老院LV0は〇なし)。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2628,8 +2628,8 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K;
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [w1.id, w2.id], 'MAP009');
   check('異端者: an all-WHITE-dice group at 元老院 succeeds', result.success, true);
-  check('...gets the LV1 ADD(2K) (白ダイスでも発動)', p1.resources.K - beforeK, 2);
-  check('...and self-charges the LV1 fee (discarded)', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1, discard: true });
+  check('...gets no LV1 ADD(2K) (白ダイスでは発動しない)', p1.resources.K - beforeK, 0);
+  check('...and no self-charged fee', p1.pendingFee, null);
 }
 
 // ---------------------------------------------------------------------------
