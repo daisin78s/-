@@ -6263,15 +6263,14 @@ function buildChangeDieValueIcon(actionText) {
 }
 
 /** MONUMENT_DICE_DISCOUNT(n,THIS_TURN)だけのタップ(幾何学、2026-12-22, per user「幾何学変えたい エクセル見て」→ アイコンは「おまかせ」):
- * 「⤵ モニュメント / 目-n」の2行。「目-n」は前の幾何学の「目+2」と同じ大きさ・濃さ。 */
+ * 「⤵ 必要ダイス目-n」の1行 (2026-12-27, per user「幾何学アイコン 必要ダイス目-2 必要ダイス目-4 に」→「モニュメント」の行は「消す」。
+ * 前は「⤵ モニュメント / 目-n」の2行)。「-n」は前と同じ大きさ・濃さ。 */
 function buildMonumentDiscountIcon(actionText) {
   const match = /^MONUMENT_DICE_DISCOUNT\((\d+),THIS_TURN\)$/.exec(String(actionText || '').trim());
   if (!match) return null;
-  const stack = el('div', 'action-icons-stack');
-  stack.appendChild(actionRow([actionSuffix('モニュメント')]));
-  const dieLabel = actionSuffix('目');
-  stack.appendChild(actionRow([dieLabel, el('span', 'action-count action-count--large', `-${match[1]}`)]));
-  return stack;
+  const row = actionRow([actionSuffix('必要ダイス目'), el('span', 'action-count action-count--large', `-${match[1]}`)]);
+  row.classList.add('action-icons--nowrap', 'action-icons--keep-items'); // 「⤵」と折り返して2段にならないように
+  return row;
 }
 
 /** ADD(COUNT(emblem)*wD): the die count is dynamic (however many of that emblem the player owns),
@@ -6921,6 +6920,8 @@ function buildEffectRow(effect, allowTextFallback = true) {
   const row = el('div', 'action-icons');
   // Flattening drops the builder's own row element, so carry its "don't wrap" modifier over (料理人, see buildChangeQuantityIcon).
   if (icons && icons.classList.contains('action-icons--nowrap')) row.classList.add('action-icons--nowrap');
+  // 「字やアイコンを縮めて割らない」も同じく引き継ぐ (2026-12-27, 幾何学の「⤵ 必要ダイス目-2」)。
+  if (icons && icons.classList.contains('action-icons--keep-items')) row.classList.add('action-icons--keep-items');
   if (effect.source === 'TAP' && !tapPrefixEmbedded) row.appendChild(actionEmoji(TAP_COST_ICON));
   if (icons) {
     Array.from(icons.childNodes).forEach((child) => row.appendChild(child));
