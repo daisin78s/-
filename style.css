@@ -1485,6 +1485,13 @@ body.story-mode .change-highlight {
   overflow: visible;
 }
 
+/* 行の中の字やアイコンも縮めて割らない(「色D」が「色／D」に割れないように) (2026-12-27, per user「百人隊長 … 2行にしない 横に
+   はみ出してもいい」、main.jsのbuildOnGetAddMultiIcon参照)。 */
+.action-icons--keep-items > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* A compound effect that needs >1 line within a single ONCE/TAP slot (e.g. BUILD icon + "軽減Z" text
    for a trailing ADD(BZ)), confirmed 2026-07-29 -- kept separate from the multi-effect stacking on
    .shop-card__effect itself, which is for a card having both a ONCE row and a TAP row. */
@@ -7050,6 +7057,15 @@ body.opening-hide-res .card-group__onboard-resources > .owned-card-cell {
 .shop-card.shop-card--tier3[data-deck="A"] { background: #ffcccc; }
 .shop-card.shop-card--tier3[data-deck="B"] { background: #cddfff; }
 .shop-card.shop-card--tier3[data-deck="C"] { background: #fff0a0; }
+/* 領地・学問・人材カードの裏(LV2)は金色の太枠 (2026-12-27, per user「通常カード 強化カードの表裏を 直感的にわかりやすくしたい」
+   → 「裏は金色の太枠」「全部の画面」、main.jsのbuildCardVisual参照)。カードの外寸は決まっている(border-box)ので、枠線は2pxのまま
+   金色にして内側に2pxの金色の線(inset box-shadow)を重ね、中身の配置を変えずに4pxの太枠に見せる。マウスを乗せた時・選んだ時の
+   影も、金色の線を残したまま重ねる。 */
+.shop-card.shop-card--lv2[data-deck] { border-color: #d4a017; box-shadow: inset 0 0 0 2px #d4a017; }
+@media (hover: hover) and (pointer: fine) {
+  .shop-card.shop-card--lv2[data-deck]:not(.shop-card--empty):hover { box-shadow: inset 0 0 0 2px #d4a017, var(--shadow-lg); }
+}
+.owned-card-cell--selected .shop-card.shop-card--lv2[data-deck] { box-shadow: inset 0 0 0 2px #d4a017, 0 0 0 2px var(--accent-soft); }
 /* 強化モニュメント(M400番台)は通常のモニュメント(緑12%)より緑を濃く (2026-10-27, main.jsのbuildCardVisual参照)。 */
 .shop-card.shop-card--enhanced-monument[data-deck="M"] { background: color-mix(in srgb, var(--monument) 30%, var(--surface-sunken)); }
 @media (prefers-color-scheme: dark) {
@@ -8538,6 +8554,13 @@ body.online-spectator #online-spectator-badge {
   top: 4px;
   right: 6px;
   line-height: 1;
+}
+/* 初期資源カードのSPの数字(「SP1」の「1」)だけを大きく濃く (2026-12-27, per user「初期資源カードの SP1 の 数字部分を 大きく濃く」
+   「すべて」)。「SP」の字はそのまま。性格カードのSPは変えない。 */
+.shop-card--resource .shop-card__start-order .shop-card__start-order-number {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
 }
 /* 正方形カードで効果の行どうしが縮んで重ならないように(はみ出す分は下へ)。 */
 .shop-card--square .shop-card__effect > * {
