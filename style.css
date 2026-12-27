@@ -7057,15 +7057,18 @@ body.opening-hide-res .card-group__onboard-resources > .owned-card-cell {
 .shop-card.shop-card--tier3[data-deck="A"] { background: #ffcccc; }
 .shop-card.shop-card--tier3[data-deck="B"] { background: #cddfff; }
 .shop-card.shop-card--tier3[data-deck="C"] { background: #fff0a0; }
-/* 領地・学問・人材カードの裏(LV2)は金色の太枠 (2026-12-27, per user「通常カード 強化カードの表裏を 直感的にわかりやすくしたい」
-   → 「裏は金色の太枠」「全部の画面」、main.jsのbuildCardVisual参照)。カードの外寸は決まっている(border-box)ので、枠線は2pxのまま
-   金色にして内側に2pxの金色の線(inset box-shadow)を重ね、中身の配置を変えずに4pxの太枠に見せる。マウスを乗せた時・選んだ時の
-   影も、金色の線を残したまま重ねる。 */
-.shop-card.shop-card--lv2[data-deck] { border-color: #d4a017; box-shadow: inset 0 0 0 2px #d4a017; }
-@media (hover: hover) and (pointer: fine) {
-  .shop-card.shop-card--lv2[data-deck]:not(.shop-card--empty):hover { box-shadow: inset 0 0 0 2px #d4a017, var(--shadow-lg); }
+/* 領地・学問・人材カードの表(LV1)は、下半分(線より下の効果の欄)の背景を白に (2026-12-27, per user「表面 下半分の背景色を 白に」、
+   main.jsのbuildCardVisual参照)。効果の欄は線からカードの下の内側まで(VPと「1R〜4R」はその上に重ねて置かれている)。下の余白
+   (4px)の分も白くするため、欄を下へ4px伸ばし(margin-bottom:-4px)、同じだけ内側の余白を足して中身の配置は変えない。
+   ダーク表示は字が白いので変えない。 */
+@media (prefers-color-scheme: light), (prefers-color-scheme: no-preference) {
+  .shop-card.shop-card--lv1[data-deck] .shop-card__effect {
+    background: #fff;
+    margin-bottom: -4px;
+    padding-bottom: 4px;
+    border-radius: 0 0 calc(var(--radius-sm) - 2px) calc(var(--radius-sm) - 2px);
+  }
 }
-.owned-card-cell--selected .shop-card.shop-card--lv2[data-deck] { box-shadow: inset 0 0 0 2px #d4a017, 0 0 0 2px var(--accent-soft); }
 /* 強化モニュメント(M400番台)は通常のモニュメント(緑12%)より緑を濃く (2026-10-27, main.jsのbuildCardVisual参照)。 */
 .shop-card.shop-card--enhanced-monument[data-deck="M"] { background: color-mix(in srgb, var(--monument) 30%, var(--surface-sunken)); }
 @media (prefers-color-scheme: dark) {
