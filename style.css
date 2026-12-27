@@ -7057,28 +7057,17 @@ body.opening-hide-res .card-group__onboard-resources > .owned-card-cell {
 .shop-card.shop-card--tier3[data-deck="A"] { background: #ffcccc; }
 .shop-card.shop-card--tier3[data-deck="B"] { background: #cddfff; }
 .shop-card.shop-card--tier3[data-deck="C"] { background: #fff0a0; }
-/* 領地・学問・人材カードの表(LV1)は、上半分(線より上の名前・必要資源)の背景を白に、下半分(線より下)は今までの色のまま
-   (2026-12-27, per user「表面 下半分の背景色を 白に」→「上を白に 下を 有色に入れ替えてみて」、main.jsのbuildCardVisual参照)。
-   線の位置は必要資源の行の高さでカードごとに少し違うので、カードの背景を白にして、線より下の効果の欄に元の色(上の
-   .shop-card[data-deck]・tier1・tier3と同じ色)を塗る。効果の欄は線からカードの下の内側まで(VPと「1R〜4R」はその上に重ねて
-   置かれている)。下の余白(4px)の分も塗るため欄を下へ4px伸ばし、同じだけ内側の余白を足して中身の配置は変えない。
-   ダーク表示は字が白いので変えない。 */
+/* 領地・学問・人材カードの表(LV1)は、下半分(線より下の効果の欄)の背景を白に (2026-12-27, per user「表面 下半分の背景色を 白に」、
+   main.jsのbuildCardVisual参照。「上を白に 下を 有色に入れ替えてみて」も試したが「もっと微妙になりました 上下戻して」でこの形に戻した)。
+   効果の欄は線からカードの下の内側まで(VPと「1R〜4R」はその上に重ねて置かれている)。下の余白(4px)の分も白くするため、欄を下へ
+   4px伸ばし(margin-bottom:-4px)、同じだけ内側の余白を足して中身の配置は変えない。ダーク表示は字が白いので変えない。 */
 @media (prefers-color-scheme: light), (prefers-color-scheme: no-preference) {
-  .shop-card.shop-card--lv1[data-deck] { background: #fff; }
   .shop-card.shop-card--lv1[data-deck] .shop-card__effect {
+    background: #fff;
     margin-bottom: -4px;
     padding-bottom: 4px;
     border-radius: 0 0 calc(var(--radius-sm) - 2px) calc(var(--radius-sm) - 2px);
   }
-  .shop-card.shop-card--lv1[data-deck="A"] .shop-card__effect { background: color-mix(in srgb, var(--emblem-chi) 8%, var(--surface-sunken)); }
-  .shop-card.shop-card--lv1[data-deck="B"] .shop-card__effect { background: color-mix(in srgb, var(--emblem-ten) 8%, var(--surface-sunken)); }
-  .shop-card.shop-card--lv1[data-deck="C"] .shop-card__effect { background: color-mix(in srgb, var(--emblem-jin) 10%, var(--surface-sunken)); }
-  .shop-card.shop-card--lv1.shop-card--tier1[data-deck] .shop-card__effect {
-    background-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5));
-  }
-  .shop-card.shop-card--lv1.shop-card--tier3[data-deck="A"] .shop-card__effect { background: #ffcccc; }
-  .shop-card.shop-card--lv1.shop-card--tier3[data-deck="B"] .shop-card__effect { background: #cddfff; }
-  .shop-card.shop-card--lv1.shop-card--tier3[data-deck="C"] .shop-card__effect { background: #fff0a0; }
 }
 /* 強化モニュメント(M400番台)は通常のモニュメント(緑12%)より緑を濃く (2026-10-27, main.jsのbuildCardVisual参照)。 */
 .shop-card.shop-card--enhanced-monument[data-deck="M"] { background: color-mix(in srgb, var(--monument) 30%, var(--surface-sunken)); }

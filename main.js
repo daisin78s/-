@@ -7539,9 +7539,9 @@ function buildCardVisual(faceId, options = {}) {
   // 強化モニュメント(M400番台、4Rに出る)は背景の緑を濃く (2026-10-27, per user request: "強化モニュメント 背景の色
   // 緑を濃く変えて")。style.cssの.shop-card--enhanced-monument参照。
   if (/^M4\d\d$/.test(faceId || '')) node.classList.add('shop-card--enhanced-monument');
-  // 領地・学問・人材カード(通常・強化とも)の表(LV1、番号の最後がA)は、上半分(線より上)の背景を白に (2026-12-27, per user
+  // 領地・学問・人材カード(通常・強化とも)の表(LV1、番号の最後がA)は、下半分(線より下)の背景を白に (2026-12-27, per user
   // 「通常カード 強化カードの表裏を 直感的にわかりやすくしたい」→ 裏の金色の太枠は「いまいちでした もどして」「表面 下半分の
-  // 背景色を 白に」→「上を白に 下を 有色に入れ替えてみて」)。style.cssの.shop-card--lv1参照。
+  // 背景色を 白に」。上下の入れ替えは「もっと微妙」で戻した)。style.cssの.shop-card--lv1参照。
   if (/^[ABC]\d{3}A$/.test(faceId || '')) node.classList.add('shop-card--lv1');
   // ダイス目を1.2倍にした時、必要資源が右上の数字にかぶりそうなモニュメント(凱旋門・中央広場・帝都建設)だけ必要資源を少し下へ
   // (2026-11-02, per user「モニュメントのダイス目 １．２倍に 必要資源にかぶりそうなら そのカードだけ必要資源を少し下に」)。
