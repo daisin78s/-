@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "87d5a7fee4ec7b8a",
- "generatedAt": "2026-12-27T14:30:28.492Z",
+ "gameDataVersion": "a1445f4696992d04",
+ "generatedAt": "2026-12-27T15:17:58.178Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -21,7 +21,7 @@
    "sheet": "M",
    "name": "騎馬像",
    "DICE": ">=10",
-   "COST": "3A,B",
+   "COST": "2A,B",
    "VP": 6
   },
   "M004": {
@@ -42,7 +42,7 @@
    "sheet": "M",
    "name": "テルマエ",
    "DICE": ">=7",
-   "COST": "2B,C",
+   "COST": "2B",
    "VP": 5
   },
   "M007": {
