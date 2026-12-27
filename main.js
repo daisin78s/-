@@ -4617,7 +4617,9 @@ const CARD_LIST_FLAT_CATEGORIES = {
   // on 2026-08-22).
   // keepIdHoles (2026-10-27, per user request: "初期資源カード ２枚 減らしました" + "カードリストは 詰めずに 今までの
   // 表示 穴あきになってもいい"): 消したカード(R003/R012)の場所は空けたまま、残りのカードは元の位置に並べる。
-  initialResource: { label: '初期資源一覧', columns: 6, isQst: false, keepIdHoles: true, faceIds: () => INDEX.raw.RESOURCE.map((r) => r.ID) },
+  // SP順 (2026-12-27, per user「カードリストは SP順にしてほしい」「1行目は4枚」): SP(START_ORDER)の小さい順、同じSPはID順。
+  // 番号の位置に並べる穴あき(keepIdHoles)はやめた。1行目だけ4枚(残り2マスは空き)、2行目からは6枚ずつ。
+  initialResource: { label: '初期資源一覧', columns: 6, firstRowCount: 4, isQst: false, faceIds: () => INDEX.raw.RESOURCE.slice().sort((a, b) => (Number(a.START_ORDER) || 0) - (Number(b.START_ORDER) || 0) || String(a.ID).localeCompare(String(b.ID))).map((r) => r.ID) },
   monument: { label: 'モニュメントカード一覧', columns: 6, isQst: false, faceIds: () => INDEX.raw.M.map((r) => r.ID) },
   qst: { label: 'クエスト一覧', columns: 4, isQst: true, faceIds: () => INDEX.raw.QST.map((r) => r.ID) },
 };
@@ -4752,7 +4754,12 @@ function renderCardListFlatCategory(key, container) {
       for (const faceId of tierIds) grid.appendChild(buildCardListCell(faceId, true));
     }
   } else {
-    for (const faceId of faceIds) grid.appendChild(buildCardListCell(faceId, config.isQst));
+    faceIds.forEach((faceId, i) => {
+      grid.appendChild(buildCardListCell(faceId, config.isQst));
+      if (config.firstRowCount && i === config.firstRowCount - 1) {
+        for (let k = config.firstRowCount; k < config.columns; k++) grid.appendChild(el('div', 'card-list-cell--hole'));
+      }
+    });
   }
   container.appendChild(grid);
   if (config.isQst) setTimeout(() => fitCardListQstGridToScreen(grid), 0);
