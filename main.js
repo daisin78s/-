@@ -4894,8 +4894,11 @@ function renderCardListAbcCategory(sheet, container) {
     }
     (tier === 'A' ? specialTierA : specialTierB).push({ faceId: row.ID, num });
   }
-  specialTierA.sort((x, y) => x.num - y.num);
-  specialTierB.sort((x, y) => x.num - y.num);
+  // 領地カード一覧だけ、訓練場の支配(A202)を孤児院の支配(A201)より前に (2026-12-28, per user「訓練場と 孤児院
+  // カードリストの位置を逆にして」) -- 並べる順番だけの変更で、カード番号や登場ラウンドは変えない。
+  const listOrder = (num) => (sheet === 'A' && num === 202 ? 200.5 : num);
+  specialTierA.sort((x, y) => listOrder(x.num) - listOrder(y.num));
+  specialTierB.sort((x, y) => listOrder(x.num) - listOrder(y.num));
 
   const wrap = el('div', 'card-list-abc-wrap');
   const buildRow = (faceIds) => {

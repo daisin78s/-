@@ -8662,6 +8662,14 @@ body.online-spectator #online-spectator-badge {
 .shop-card__cost .resource-badge { font-size: 13.65px; }
 .shop-card__cost .resource-badge__dot { width: 13.65px; height: 13.65px; }
 .shop-card__cost-empty { font-size: 13.65px; }
+/* 必要資源の数字が無い札(訓練場の支配 A,B / 天文学 1B,1C / 農場主 1A,1C)も、数字がある札と同じ行の高さに
+   (2026-12-28, per user「強化カードの 真ん中の横線の位置 訓練場の支配 天文学 農場主 だけ 位置が違う」) --
+   数字はバッジ内の文字なので、数字が無いと行が〇の高さだけになり、区切りの線が上にずれていた。幅0の文字を
+   足して文字1行分の高さを常に持たせる(margin-leftでflexのgapを打ち消し、横の位置は変えない)。 */
+.shop-card__cost .resource-badge::after {
+  content: '\200b';
+  margin-left: -3px;
+}
 /* 必要資源が大きくなった分、名前を上へ上げて区切りの線の位置は変えない (per user「その分NAMEをうえにあげて」「線は下げない」)。 */
 .shop-card.shop-card--square[data-deck] {
   padding-top: 1px;
