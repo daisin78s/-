@@ -5567,6 +5567,8 @@ function renderUsageFeeLabel(container, fees) {
   // (2026-10-23, per user request、style.cssの.usage-fee-label__text参照)。
   container.appendChild(el('span', 'usage-fee-label__text', '使用料'));
   for (const fee of list) {
+    // VPの使用料(孤児院、2026-12-28)は、カードの効果と同じ「1VP」「2VP」の文字で。
+    if (fee.resource === 'VP') { container.appendChild(actionCount(`${fee.amount}VP`)); continue; }
     for (const node of resourceCountIconNodes(fee.resource, fee.amount)) container.appendChild(node);
   }
 }
@@ -8919,8 +8921,12 @@ function renderBoard(state, next) {
         const feeAmountEl = feeEl.querySelector('.map-tile__fee-amount');
         if (mapState.accumulatedFee > 0) {
           feeAmountEl.textContent = '';
-          feeAmountEl.appendChild(actionDot(mapState.accumulatedFeeResource || 'K'));
-          feeAmountEl.appendChild(document.createTextNode(String(mapState.accumulatedFee)));
+          // VPの使用料(孤児院、2026-12-28)は「2VP」の文字で。
+          if (mapState.accumulatedFeeResource === 'VP') feeAmountEl.appendChild(actionCount(`${mapState.accumulatedFee}VP`));
+          else {
+            feeAmountEl.appendChild(actionDot(mapState.accumulatedFeeResource || 'K'));
+            feeAmountEl.appendChild(document.createTextNode(String(mapState.accumulatedFee)));
+          }
         } else {
           feeAmountEl.remove();
           if (feeRates.length === 0 && tutorialAreaFeeGlowMapId !== mapId) feeEl.remove();
@@ -9406,7 +9412,8 @@ function feeShortfallPaidWithK(state, player) {
 /** 赤〇/青〇/黄〇の使用料で、払えずに-1VPになる数。 */
 function nonKFeeShortfall(state, player) {
   const fee = player.pendingFee;
-  if (!fee || (fee.resource || 'K') === 'K') return 0;
+  // VPの使用料(孤児院、2026-12-28)はVPから直接減らすので「足りない」は無い。
+  if (!fee || (fee.resource || 'K') === 'K' || fee.resource === 'VP') return 0;
   const rest = Math.max(0, fee.amount - (player.resources[fee.resource] || 0) - (player.resources.Z || 0));
   const afterK = rest - feeShortfallPaidWithK(state, player);
   // 権力者の赤〇の使用料は〇の後に青〇・黄〇でも払える (2026-12-09、executor.applyTurnEndと同じ)。
@@ -11889,7 +11896,7 @@ function renderFeeCollectButton(container, state, player, canAct) {
     const r = state.maps[mapId].accumulatedFeeResource || 'K';
     byResource.set(r, (byResource.get(r) || 0) + state.maps[mapId].accumulatedFee);
   }
-  renderUsageFeeLabel(btn, ['K', 'A', 'B', 'C'].filter((r) => byResource.has(r)).map((r) => ({ resource: r, amount: byResource.get(r) })));
+  renderUsageFeeLabel(btn, ['K', 'A', 'B', 'C', 'Z', 'VP'].filter((r) => byResource.has(r)).map((r) => ({ resource: r, amount: byResource.get(r) })));
   btn.type = 'button';
   btn.addEventListener('click', () => {
     // 複数エリア分をまとめて1回のUndoで取り消せるよう、ループの前に1回だけスナップショットを取る

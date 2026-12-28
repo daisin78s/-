@@ -288,6 +288,12 @@ function endRound(state, index) {
   if (state.round < 4) rerollDiceForNextRound(state);
   if (state.round >= 4) {
     state.phase = 'GAME_END';
+    // ゲーム終了時、すべてのエリアにたまっている使用料を、支配している人が自動で回収する (2026-12-28, per user「ゲーム終了時
+    // すべてのエリアの使用料が自動で回収されるように」)。手で回収した時と同じ executor.collectUsageFee で(払われた資源のまま)。
+    // 晩餐会の自動変換・QSTの報酬より先に (回収した〇も晩餐会で数える)。
+    for (const map of Object.values(state.maps)) {
+      if (map.feeOwnerId && map.accumulatedFee > 0) executorApi.collectUsageFee(state, index, { playerId: map.feeOwnerId }, map.mapId);
+    }
     // 晩餐会(物理id M401->M403, 2026-10-13の宝物庫追加に伴うモニュメント再編で移動)自身の「ゲーム終了時
     // 持っている1Kにつき1VP(MAXは晩餐会自身のPASSIVE列の数値)」(2026-09-14, per user request: "晩餐会を
     // 持っているときにゲームエンドしたときA→KやZ→Kなどをこの上限まで自動でやるようにしてほしい"):

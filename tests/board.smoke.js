@@ -1336,14 +1336,14 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   // tests just above still use that stand-in rather than the real, now-differently-shaped AREA010C). A
   // non-owner can reach the ANY slot now, owing the AREA row's own fee (getAreaRow(...).fee, not a
   // flat per-tier constant -- see board.wouldOweFee's own doc) -- but the EX slots stay owner-only.
-  // fee lowered 3->2 (2026-10-12, per user data edit). 2026-12-27: 2->3 (per user のエクセル「孤児院変えました」)。
+  // fee lowered 3->2 (2026-10-12, per user data edit). 2026-12-27: 2->3 (per user のエクセル「孤児院変えました」)。2026-12-28: 3K->2VP (per user「酒場孤児院変えました」)。
   const state = freshStateWithShops();
   state.maps['MAP010'] = mapWithArea('MAP010', 'AREA010C', 3, 'P1');
   player(state, 'P2').resources.K = 20;
   const die = giveDie(state, 'P2', 1);
   const result = board.placeDice(state, index, { playerId: 'P2' }, die.id, 'MAP010', 0);
   check('孤児院LV2 (AREA010C): a non-owner can now place at its ANY slot (slot 0)', result.success, true);
-  check('...and owes the AREA row\'s own 3K fee', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'K', amount: 3 });
+  check('...and owes the AREA row\'s own 2VP fee', player(state, 'P2').pendingFee, { mapId: 'MAP010', resource: 'VP', amount: 2 });
 }
 {
   const state = freshStateWithShops();

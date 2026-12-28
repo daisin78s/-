@@ -2110,6 +2110,9 @@ function planPendingFeePayment(state, index, player) {
   // 権力者なら)〇 の順に払い、それでも足りない1つにつき-1VP。〇の使用料は今まで通り〇から(足りなければ-1VP)。
   // 権力者の赤〇の使用料は、〇の後に青〇・黄〇(多い方から)でも払える (2026-12-09, per user「権力者はAを払うとき BやCでも払える」
   // + 回答「赤〇の支払い全部」)。
+  // VPの使用料 (2026-12-28, per user回答「VPから直接減らす」): 人脈では払えず、VPが足りなくてもそのまま減らす(マイナスになる)。
+  // 「使用料を支払えず」の-VPではないので shortfall は0。
+  if (resource === 'VP') return { amount, resource, pay: { VP: amount }, shortfall: 0 };
   const payFrom = resource === 'K' ? ['K']
     : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, player.id)
       ? ['K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))] : [])];

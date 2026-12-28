@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "a1445f4696992d04",
- "generatedAt": "2026-12-27T15:17:58.178Z",
+ "gameDataVersion": "0c5a74b10f9aaf7d",
+ "generatedAt": "2026-12-28T00:13:56.594Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1175,7 +1175,7 @@
    "SLOT4": "NONE",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
-   "fee": "K",
+   "fee": "VP",
    "ACTION": "CHANGE(ANY,VP,5)",
    "inst": "資源1個を1VPに変換する（MAX5）\n〇以外の資源でもよい。払える分は必ず変換する"
   },
@@ -1248,7 +1248,7 @@
    "SLOT4": "NONE",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
-   "fee": "2K",
+   "fee": "Z",
    "ACTION": "CHANGE(3ANY,7Z)",
    "inst": "資源3個を人脈7個に変換する\n〇以外の資源でもよい"
   },
@@ -1286,7 +1286,7 @@
    "SLOT4": "NONE",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
-   "fee": "3K",
+   "fee": "2VP",
    "ACTION": "CHANGE(ANY,VP,7)",
    "inst": "資源1個を1VPに変換する（MAX7）\n〇以外の資源でもよい。払える分は必ず変換する"
   }

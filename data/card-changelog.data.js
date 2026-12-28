@@ -1,6 +1,9 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-28","ver":"1.4890","id":"AREA010C","name":"エリア 孤児院LV2","kind":"変更","changes":[{"label":"使用料","before":"〇3個","after":"2VP"}]},
+{"date":"2026-12-28","ver":"1.4890","id":"AREA010B","name":"エリア 孤児院LV1","kind":"変更","changes":[{"label":"使用料","before":"〇1個","after":"1VP"}]},
+{"date":"2026-12-28","ver":"1.4890","id":"AREA006C","name":"エリア 酒場LV2","kind":"変更","changes":[{"label":"使用料","before":"〇2個","after":"人脈1個"}]},
 {"date":"2026-12-28","ver":"1.4853","id":"M006","name":"テルマエ","kind":"強化","changes":[{"label":"費用","before":"2B,C","after":"2B"}]},
 {"date":"2026-12-28","ver":"1.4853","id":"M003","name":"騎馬像","kind":"強化","changes":[{"label":"費用","before":"3A,B","after":"2A,B"}]},
 {"date":"2026-12-27","ver":"1.4844","id":"R001","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"0","after":"2"}]},

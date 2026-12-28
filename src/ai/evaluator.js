@@ -598,7 +598,8 @@ class Evaluator {
       // 〇・赤〇・青〇・黄〇・人脈は「何個持っているか」の段の表で数える(eval-table.jsのresourceHoldingValue、2026-11-30)。BZは今まで通り。
       total += resource === 'BZ' ? effective * v(resource) : resourceHoldingValue(this.evalTable, round, resource, effective);
     }
-    total += (player.resources.VP || 0) * v('VP');
+    // 自分のエリアにたまっているVPの使用料(孤児院、2026-12-28)も、持っているVPと同じに数える (ゲーム終了時は自動で回収される)。
+    total += ((player.resources.VP || 0) + (pendingHolding.VP || 0)) * v('VP');
 
     // アンタップの見込み (2026-11-30, per user「皇女や 軍団長のレベルを上げると 潜在的に アンタップされる（得がある）ことを
     // 理解させれないかな / 逆に アンタップさせれるカードがないと得がないことも」→「レベルアップくらい できると思う ... レベルアップ

@@ -636,5 +636,25 @@ function giveM403(s, playerId) {
   check('心配+パンとサーカス: 資源なし -> -1VP', p1.resources.VP, 9);
 }
 
+// ゲーム終了時、すべてのエリアにたまっている使用料を支配している人が自動で回収する (2026-12-28)。
+{
+  const { createEmptyGameState: freshEmptyState } = require('../src/game-state');
+  const s = freshEmptyState('game-end-fee-collect-smoke');
+  setup.createPlayers(s, ['Alice', 'Bob']);
+  setup.prepareMaps(s, index);
+  setup.prepareShops(s, index);
+  s.turnOrder = ['P1', 'P2'];
+  s.round = 4;
+  const [mapA, mapB] = Object.keys(s.maps).slice(0, 2);
+  s.maps[mapA].feeOwnerId = 'P1'; s.maps[mapA].accumulatedFee = 3; s.maps[mapA].accumulatedFeeResource = 'K';
+  s.maps[mapB].feeOwnerId = 'P2'; s.maps[mapB].accumulatedFee = 2; s.maps[mapB].accumulatedFeeResource = 'VP';
+  const k0 = s.players[0].resources.K || 0;
+  const vp0 = s.players[1].resources.VP || 0;
+  turnFlow.endRound(s, index);
+  check('GAME_END reached', s.phase, 'GAME_END');
+  check('Game end auto-collects every area fee to its owner (K to P1, VP to P2)', [(s.players[0].resources.K || 0) - k0, (s.players[1].resources.VP || 0) - vp0], [3, 2]);
+  check('...and clears the areas', [s.maps[mapA].accumulatedFee, s.maps[mapB].accumulatedFee], [0, 0]);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

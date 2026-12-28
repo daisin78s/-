@@ -76,7 +76,9 @@ function wouldOweFee(index, map, playerId, feeRow = null) {
  * 図書館=B, 市場=C, everything else K). A bare number (the old format) still means that many K. */
 function parseFee(value) {
   if (typeof value === 'number') return value > 0 ? { resource: 'K', amount: value } : null;
-  const match = /^(\d*)\s*([KABCZ])$/.exec(String(value || '').trim());
+  // VP (2026-12-28, per user「酒場孤児院変えました」: 孤児院LV1=VP・LV2=2VP): 使った人のVPから直接減らす(人脈では払えない、
+  // 0でもマイナスになる)。たまったVPは今の使用料と同じく支配している人が回収する (executor.planPendingFeePayment参照)。
+  const match = /^(\d*)\s*(VP|[KABCZ])$/.exec(String(value || '').trim());
   if (!match) return null;
   const amount = match[1] ? Number(match[1]) : 1;
   return amount > 0 ? { resource: match[2], amount } : null;

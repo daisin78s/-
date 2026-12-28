@@ -1671,5 +1671,29 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   check('dominance: needs VP etc. >=', dom({ B: 2, VP: 0 }, { K: 1, VP: 1 }, false), false);
 }
 
+// ---------------------------------------------------------------------------
+// VPの使用料 (2026-12-28, 孤児院LV1=VP・LV2=2VP): VPから直接減らす(人脈では払えない、マイナスになる)、エリアにたまって
+// 支配している人がVPのまま回収する。
+// ---------------------------------------------------------------------------
+{
+  const board = require('../src/board');
+  check('parseFee reads VP', board.parseFee('VP'), { resource: 'VP', amount: 1 });
+  check('parseFee reads 2VP', board.parseFee('2VP'), { resource: 'VP', amount: 2 });
+  const state = freshState();
+  state.players.push(require('../src/game-state').createPlayer('P2', 'Bob'));
+  state.maps['MAP001'] = createMapState('MAP001', 'AREA010C');
+  state.maps['MAP001'].feeOwnerId = 'P1';
+  const p2 = getPlayerRef(state, 'P2');
+  p2.resources.VP = 1;
+  p2.resources.Z = 3;
+  p2.pendingFee = { mapId: 'MAP001', resource: 'VP', amount: 2 };
+  check('VP fee plan pays VP only (no Z), no shortfall', executor.planPendingFeePayment(state, index, p2), { amount: 2, resource: 'VP', pay: { VP: 2 }, shortfall: 0 });
+  executor.applyTurnEnd(state, index, 'P2');
+  check('VP fee: payer VP goes 1 -> -1, Z untouched', [p2.resources.VP, p2.resources.Z], [-1, 3]);
+  check('VP fee accumulates on the map as VP', [state.maps['MAP001'].accumulatedFee, state.maps['MAP001'].accumulatedFeeResource], [2, 'VP']);
+  const collected = executor.collectUsageFee(state, index, { playerId: 'P1' }, 'MAP001');
+  check('Owner collects the VP fee as VP', [collected.resource, collected.amount, getPlayerRef(state, 'P1').resources.VP || 0], ['VP', 2, 2]);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);
