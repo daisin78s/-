@@ -20,6 +20,7 @@ Usage: python tools/ai_data_reorder_abcm_rows.py [xlsxPath]
 
 import sys
 import json
+import copy
 import openpyxl
 
 XLSX_PATH = sys.argv[1] if len(sys.argv) > 1 else 'AI.DATA.xlsx'
@@ -35,10 +36,14 @@ max_col = ws.max_column
 # {label text: [full row values, columns 1..max_col]} -- captured before anything is cleared, so every
 # row's own accumulated data survives the move regardless of which label it's currently filed under.
 existing_rows = {}
+# 文字の書式(色など)も行といっしょに動かす (2026-12-28, per user「AIDATAの 文字の色を 元のエクセルの色に合わせて」: 前は値だけ
+# 動かしていたので、手番1〜4の行を足した時に色が4行ずれた)。
+existing_fonts = {}
 r = 2
 while ws.cell(row=r, column=1).value:
     label = ws.cell(row=r, column=1).value
     existing_rows[label] = [ws.cell(row=r, column=c).value for c in range(1, max_col + 1)]
+    existing_fonts[label] = [copy.copy(ws.cell(row=r, column=c).font) for c in range(1, max_col + 1)]
     r += 1
 last_row = r - 1
 
@@ -115,6 +120,10 @@ for name in target_order:
         src_label = name if name in existing_rows else None
         if src_label is None:
             # まだ行が無い(古い 'D' の行しか無い表)なら、名前だけの空の行を作る。古い 'D' の値は分け方が違うので写さない。
+            # 書式は今ある D の行(無ければ1行目)と同じに。
+            style_src = next((existing_fonts[l] for l in D_LABELS if l in existing_fonts), None)
+            for c in range(1, max_col + 1):
+                if style_src: ws.cell(row=next_row, column=c).font = copy.copy(style_src[c - 1])
             ws.cell(row=next_row, column=1).value = name
             next_row += 1
             written += 1
@@ -132,6 +141,7 @@ for name in target_order:
     values = existing_rows[src_label]
     for c, v in enumerate(values, start=1):
         ws.cell(row=next_row, column=c).value = v if c > 1 else name  # column 1 gets the current NAME
+        ws.cell(row=next_row, column=c).font = copy.copy(existing_fonts[src_label][c - 1])
     next_row += 1
     written += 1
 
