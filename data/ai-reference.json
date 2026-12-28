@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "29a862bbc87fa2ea",
- "generatedAt": "2026-12-28T08:20:08.208Z",
+ "gameDataVersion": "18437768ecd86d85",
+ "generatedAt": "2026-12-28T11:53:58.335Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1078,7 +1078,7 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2K",
-   "ACTION": "ADD(7K)"
+   "ACTION": "ADD(6K)"
   },
   "AREA002B": {
    "sheet": "AREA",
