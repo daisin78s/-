@@ -294,6 +294,16 @@ function createAggregate(index, highScoreThreshold, saved) {
         // +回答「何個目の色ダイスか」「D3に含める」)。D1 = その試合で1個目の色ダイスをこのラウンドに増やした、D2 = 2個目、
         // D3 = 3個目(以降)。1つのラウンドで2個増やしたら、そのラウンドの D1 と D2 の両方に1回ずつ数える。色ダイスは3個で始まり、
         // 上限は5個(訓練場LV2で6個)なので、増やせるのは最大3個(4個目は無い)。前は1個以上増やしたら 'D' に1回だった。
+        // そのラウンドの手番 (2026-12-28, per user「AIDATAで 各ラウンドの手番順による平均順位も知りたい」+ 回答「D1の上に 手番1〜手番4」):
+        // 手番1 = そのラウンドで最初に手番だった人。試行回数・平均得点・平均順位を D の行と同じように数える。
+        const turnPos = detail.turnPositionByRound && detail.turnPositionByRound[round];
+        if (turnPos) {
+          const e = abcmEntry('手番' + turnPos, round);
+          e.count++;
+          e.scoreSum += detail.finalScore - detail.qstScore;
+          e.qstScoreSum += detail.qstScore;
+          e.rankSum += h.rank;
+        }
         const gained = detail.colorDiceGainedByRound[round] || 0;
         if (gained > 0) {
           let before = 0;

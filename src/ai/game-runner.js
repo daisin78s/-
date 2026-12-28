@@ -225,6 +225,9 @@ function createGameRecorder(state, index) {
   const colorDiceCountAtRoundStart = {};
   const colorDiceGainedByRound = {};
   const areaFeeByPlayerAndCard = {}; // playerId -> {faceId: totalAmountThisGame}, see AREA_CARD_BY_MAP
+  // ラウンドごとの手番順 (2026-12-28, per user「AIDATAで 各ラウンドの手番順による平均順位も知りたい」): round -> turnOrder の写し。
+  // 手番順はラウンドの間は変わらない(次のラウンドの順は endRound で決まる)ので、手番のたびに今のラウンドの順で上書きする。
+  const turnOrderByRound = {};
   for (const player of state.players) {
     round1ColorDiceBefore[player.id] = player.dice.filter((d) => d.kind === 'COLOR').length;
     buildsByRound[player.id] = { 1: [], 2: [], 3: [], 4: [] };
@@ -264,6 +267,7 @@ function createGameRecorder(state, index) {
 
   return {
     afterTurn(playerId, roundBeforeTurn, moves) {
+      if (Array.isArray(state.turnOrder) && state.turnOrder.length > 0) turnOrderByRound[state.round] = state.turnOrder.slice();
       // Re-checks every round-1 turn for this player (not just their first) until a build is actually
       // found -- a player typically gets *several* separate turns during round 1 (one per die, per
       // "1ターン＝ダイス1個の配置"), so their first build easily happens on turn 2, 3, etc., not
@@ -366,6 +370,11 @@ function createGameRecorder(state, index) {
         roundDetailByPlayerId[player.id] = {
           buildsByRound: buildsByRound[player.id],
           colorDiceGainedByRound: colorDiceGainedByRound[player.id],
+          // そのラウンドの手番 (1-4、1=最初に手番)。分からないラウンドは null (2026-12-28、AIDATAの手番1〜手番4の行)。
+          turnPositionByRound: Object.fromEntries([1, 2, 3, 4].map((r) => {
+            const pos = turnOrderByRound[r] ? turnOrderByRound[r].indexOf(player.id) : -1;
+            return [r, pos >= 0 ? pos + 1 : null];
+          })),
           areaFeeByRoundAndCard,
           job008BonusVp,
           // 孤児院(A201A/A201B) AIDATA.xlsx column, 2026-08-28 (see PlayerState.orphanageVpGained's own doc)

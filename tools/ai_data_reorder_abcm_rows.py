@@ -56,6 +56,9 @@ def names_for_tier(tier_suffix):
 
 # 'D' は D1・D2・D3 (何個目の色ダイスか) に分けた (2026-12-24, per user「AIDATAのDのぶぶん D1 D2D3にしたい」)。
 D_LABELS = ['D1', 'D2', 'D3']
+# 手番1〜手番4 (そのラウンドの手番順、2026-12-28, per user「D1の上に 手番1 手番2 手番3 手番4」)。D と同じくカードではない行。
+TURN_LABELS = ['手番1', '手番2', '手番3', '手番4']
+D_LABELS = TURN_LABELS + D_LABELS
 target_order = D_LABELS + names_for_tier('A') + names_for_tier('B') + [row['NAME'] for row in game_data['M']]
 
 # Every current row's label, resolved to its card's *current* NAME when it's stale (e.g. "訓練場の支配"

@@ -108,6 +108,10 @@ check('A full game reaches GAME_END, not stuck at MAX_ITERATIONS', state1.phase,
     ranks.push(h.rank);
   }
   check('The 4 players\' ranks are exactly 1,2,3,4 (no ties -- turn-order tie-break always resolves them)', ranks.sort(), [1, 2, 3, 4]);
+  // そのラウンドの手番 (2026-12-28、AIDATAの手番1〜手番4): どのラウンドも4人で1〜4が1つずつ。
+  for (const r of [1, 2, 3, 4]) {
+    check(`turnPositionByRound[${r}] is 1-4 once each`, Object.keys(roundDetail1).map((id) => roundDetail1[id].turnPositionByRound[r]).sort(), [1, 2, 3, 4]);
+  }
 }
 
 // ---------------------------------------------------------------------------
