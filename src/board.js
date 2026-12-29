@@ -325,7 +325,7 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
   const mapWasEmptyOfDice = isMapEmptyOfDice(map);
   // 地主 (2026-08-17): same "read before mutation" requirement -- see grantLandlordBonusIfEarned's own doc.
-  const ownColorDiceAlreadyThere = countOwnColorDiceInMapSlots(state, map, context.playerId);
+  const ownColorDiceAlreadyThere = landlordOwnAreaBonusVp(map, context.playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
   const requirements = getSlotRequirements(areaRow);
 
@@ -958,7 +958,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
   // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
   const mapWasEmptyOfDice = isMapEmptyOfDice(map);
   // 地主 (2026-08-17): same "read before mutation" requirement -- see grantLandlordBonusIfEarned's own doc.
-  const ownColorDiceAlreadyThere = countOwnColorDiceInMapSlots(state, map, playerId);
+  const ownColorDiceAlreadyThere = landlordOwnAreaBonusVp(map, playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
   const requirements = getSlotRequirements(areaRow);
   // JOB003/道化 (2026-08-19): every die in this group is this player's own, so wildcard-ness is a single
@@ -1273,7 +1273,7 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
   const mapWasEmptyOfDice = isMapEmptyOfDice(map);
   // 地主 (2026-08-17): same "read before mutation" requirement -- see grantLandlordBonusIfEarned's own doc.
-  const ownColorDiceAlreadyThere = countOwnColorDiceInMapSlots(state, map, context.playerId);
+  const ownColorDiceAlreadyThere = landlordOwnAreaBonusVp(map, context.playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
   const requirements = getSlotRequirements(areaRow);
   // 異端者 (2026-12-02, per user「☆ダイスOK」): ☆ダイスでも、支配者のいないエリアならLV1の効果 (placeDiceのhereticRow参照)。
@@ -1861,6 +1861,14 @@ function hasLandlordAbility(state, index, playerId) {
 function isLandlordEligibleArea(mapCurrentAreaId) {
   const { tier } = splitCardId(mapCurrentAreaId);
   return !!tier && tier !== 'A';
+}
+
+/** 地主のVP (2026-12-30, per user「地主変更したい」→ Excel の説明「支配者のいるエリアにダイスを配置した時〇を得る
+ * そのエリアが自分の支配するエリアならさらに1VP得る」): 置く前にそのエリアの支配者(map.feeOwnerId)が自分なら1VP、ちがえば0。
+ * 前は「そのエリアにすでにある自分の色ダイスの数だけVP」(countOwnColorDiceInMapSlots)。呼ぶ所は前と同じく置く前に読む
+ * (置いた手で支配者が変わっても、置く前の支配者で決める)。 */
+function landlordOwnAreaBonusVp(map, playerId) {
+  return map && map.feeOwnerId === playerId ? 1 : 0;
 }
 
 /** Grants 地主's bonus if earned by this placement: 1K always, PLUS VP equal to however many of the

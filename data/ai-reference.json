@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "c0fcda75716183f5",
- "generatedAt": "2026-12-29T13:47:38.396Z",
+ "gameDataVersion": "20c4156b45477584",
+ "generatedAt": "2026-12-29T15:23:58.037Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -779,7 +779,7 @@
   "JOB009": {
    "sheet": "JOB",
    "name": "地主",
-   "inst": "支配者のいるエリアにダイスを配置した時〇を得る\nそのエリアに自分の色ダイスがすでにあるならさらにその数だけVPを得る"
+   "inst": "支配者のいるエリアにダイスを配置した時〇を得る\nそのエリアが自分の支配するエリアならさらに1VP得る"
   },
   "JOB010": {
    "sheet": "JOB",

@@ -2438,7 +2438,13 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK2 = p1.resources.K;
   board.placeDice(state, index, { playerId: 'P1' }, d2.id, 'MAP002', 1);
   check('...2nd placement still grants 5K (area) + 1K (地主, always) = 6', p1.resources.K - beforeK2, 6);
-  check('...and grants 1VP ADDITIONALLY (2026-08-20: changed from "instead of"), since P1 already had a color die here', p1.resources.VP, 1);
+  // 2026-12-30: 地主のVPは「自分の支配するエリアなら1VP」(前は「すでにある自分の色ダイスの数だけVP」)。MAP002は誰も支配していない。
+  check('...but no VP: P1 already has a color die here, yet does not own this area (2026-12-30 rule)', p1.resources.VP || 0, 0);
+  state.maps['MAP002'].feeOwnerId = 'P1';
+  const d3 = giveDie(state, 'P1', 6);
+  state.maps['MAP002'].slots[0] = [];
+  board.placeDice(state, index, { playerId: 'P1' }, d3.id, 'MAP002', 0);
+  check('...on an area P1 owns, 地主 grants 1VP (2026-12-30: 自分の支配するエリアならさらに1VP)', p1.resources.VP, 1);
 }
 {
   // Base (not-yet-upgraded) tier: no 地主 bonus at all, only the AREA's own ADD(3K).
@@ -2707,7 +2713,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
   check('地主: placing at 孤児院LV1 succeeds', result.success, true);
   check('...the 2K (1 starting + 1 from 地主) was all converted (under CHANGE(K,VP,3)\'s cap of 3), leaving 0', p1.resources.K, 0);
-  check('...and 2VP was granted', p1.resources.VP, 2);
+  check('...and 3VP was granted: 2 converted + 1 from 地主 (P1 owns this area, 2026-12-30 rule)', p1.resources.VP, 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -2750,7 +2756,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
   check('地主: with an existing own color die already there, the K bonus still bridges the shortfall', result.success, true);
   check('...the 1K from 地主 was granted, ADD(2VP) leaves K untouched (1+1=2, reserved for the pending fee)', p1.resources.K, 2);
-  check('...ADD(2VP) granted 2VP, plus 1 more from 地主\'s own bonus (already had a color die here) = 3', p1.resources.VP, 3);
+  check('...ADD(2VP) granted 2VP, and no 地主 VP: an own color die is already there, but P2 owns the area (2026-12-30 rule)', p1.resources.VP, 2);
   check('...the usage fee is now pending, not yet deducted', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
 {
@@ -2776,7 +2782,8 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('地主: placement with 2 pre-existing own color dice succeeds', result.success, true);
   // Total VP = AREA999C's own ACTION=ADD(2VP) (always) + 地主's bonus now scaled to the 2 pre-existing
   // own color dice (2, not the old flat 1) = 4.
-  check('...grants 4VP total: 2 (area\'s own ADD(2VP)) + 2 (地主, matching the 2 pre-existing own color dice, not a flat 1)', p1.resources.VP - beforeVp, 4);
+  // 2026-12-30: 色ダイスの数ではなく「自分の支配するエリアなら1VP」になったので、P2のエリアでは地主のVPは無い。
+  check('...grants 2VP total: only the area\'s own ADD(2VP) -- 2 own color dice there, but P2 owns it (2026-12-30 rule)', p1.resources.VP - beforeVp, 2);
 }
 // placeDiceGroup x 地主 (2026-09-07): group placement only ever succeeds against a monument-buildable
 // candidate (confirmed empirically -- getBuildCandidates(['M'],...) gates it), and of the only 2 maps
@@ -2804,7 +2811,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [die1.id, die2.id], 'MAP009');
   check('地主: group placement at 元老院 succeeds (M006 reachable via the combined 3+4=7 buildValue)', result.success, true);
   check('地主: bonus applies here too -- AREA009C\'s own ADD(2BZ) gives no K (2026-12-16) + 1K (地主, no prior own color die here) = 1', p1.resources.K - beforeK, 1);
-  check('...and no VP either (no prior own color die there)', p1.resources.VP || 0, 0);
+  check('...and 1VP from 地主: P1 owns this 元老院 (2026-12-30: 自分の支配するエリアなら1VP)', p1.resources.VP || 0, 1);
 }
 
 // ---------------------------------------------------------------------------
