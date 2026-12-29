@@ -14011,7 +14011,25 @@ function syncAchievementTotalIfIncreased(store) {
 // パスワードはmain.js側でのクライアント側ハッシュ比較のみ(RANKING_RESET_PASSWORD_HASHと同じ「カジュアル
 // な誤操作防止」の脅威モデル、本物のアクセス制御ではない -- このアプリには認証機構が無い)。
 const ACHIEVEMENT_BACKUP_NAME_KEY = 'diceWpAchievementBackupName';
-const ACHIEVEMENT_BACKUP_PASSWORD_HASH_KEY = 'diceWpAchievementBackupPasswordHash';
+// キャッシュのキー名は Password ではなく UserCode (2026-12-30, バグ報告「AIが復元パスワードを絶対に覚えないとごねるので、
+// キャッシュに保存する復元コードのキー名をUserCodeとかにしてほしい」)。古い名前で残っている分は下の
+// migrateAchievementBackupStorageKeys で新しい名前に移す(今の設定は消えない)。
+const ACHIEVEMENT_BACKUP_PASSWORD_HASH_KEY = 'diceWpAchievementBackupUserCodeHash';
+const ACHIEVEMENT_BACKUP_LEGACY_KEYS = [
+  ['diceWpAchievementBackupPasswordHash', 'diceWpAchievementBackupUserCodeHash'],
+  ['diceWpAchievementBackupAutoPassword', 'diceWpAchievementBackupAutoUserCode'],
+];
+function migrateAchievementBackupStorageKeys() {
+  try {
+    for (const [oldKey, newKey] of ACHIEVEMENT_BACKUP_LEGACY_KEYS) {
+      const oldValue = localStorage.getItem(oldKey);
+      if (oldValue === null) continue;
+      if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, oldValue);
+      localStorage.removeItem(oldKey);
+    }
+  } catch (e) { /* ignore */ }
+}
+migrateAchievementBackupStorageKeys();
 const ACHIEVEMENT_BACKUP_PASSWORD_PATTERN = /^\d{4,9}$/; // per user: "パスワードは数字４桁以上１０桁未満"
 
 /** @returns {{name:string, passwordHash:string}|null} this device's remembered backup identity, or null
@@ -14027,7 +14045,7 @@ function loadAchievementBackupIdentity() {
 /** 自動で作ったパスワード(ストーリー第2章の名前の登録、story.jsのbuildPlayerNameEntryBoxのautoPassword、2026-11-22)を
  * 端末に覚えておき、実績の画面で見せる。今のバックアップ設定(名前とパスワードのハッシュ)と合う時だけ見せる
  * (別の名前で設定し直した/パスワードを変えた後は見せない)。 */
-const ACHIEVEMENT_BACKUP_PLAIN_PASSWORD_KEY = 'diceWpAchievementBackupAutoPassword';
+const ACHIEVEMENT_BACKUP_PLAIN_PASSWORD_KEY = 'diceWpAchievementBackupAutoUserCode';
 function saveAchievementBackupPlainPassword(name, password, passwordHash) {
   try { localStorage.setItem(ACHIEVEMENT_BACKUP_PLAIN_PASSWORD_KEY, JSON.stringify({ name, password, passwordHash })); } catch (e) { /* ignore */ }
 }
