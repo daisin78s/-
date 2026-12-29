@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "c1c24fdad75f9ef9",
- "generatedAt": "2026-12-29T12:45:58.582Z",
+ "gameDataVersion": "c0fcda75716183f5",
+ "generatedAt": "2026-12-29T13:47:38.396Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1161,7 +1161,7 @@
    "SLOT2": "ANY",
    "SLOT3": "ANY",
    "SLOT4": "ANY",
-   "SLOT5": "ANY",
+   "SLOT5": "EX",
    "SLOT6": "EX",
    "fee": "K",
    "ACTION": "BUILD();ADD(2K)"
