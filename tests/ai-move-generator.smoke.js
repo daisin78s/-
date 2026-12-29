@@ -1011,5 +1011,36 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   index.byId.set('JOB011', patched);
 }
 
+{
+  // ラウンド最後の手番(ダイスが残っていない)なら、商人は必ず使ってから終える (2026-12-29, per user「ラウンド最後なら必ず使うように」)。
+  const make = (k, diceLeft) => {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    const inst = createCardInstance('C003A'); // 商人LV1: TAP=CHANGE(K,C,7)
+    inst.ownerId = 'P1';
+    state.cards[inst.physicalId] = inst;
+    p1.ownedCardPhysicalIds.push(inst.physicalId);
+    p1.resources.K = k;
+    if (diceLeft) { const d = createDie('merchant-d1', 'COLOR'); d.value = 3; p1.dice.push(d); }
+    return { state, inst };
+  };
+  const ends = (st) => movesOfType(moveGenerator.generateMoves(st, index, 'P1', { hasPlacedDieThisTurn: true }), 'END_TURN').length > 0;
+  const taps = (st, inst) => movesOfType(moveGenerator.generateMoves(st, index, 'P1', { hasPlacedDieThisTurn: true }), 'BARE_TAP').some((m) => m.physicalId === inst.physicalId);
+  {
+    const { state, inst } = make(5, false);
+    check('商人: ラウンド最後の手番(ダイス0・〇5)はターン終了が無く、商人のタップがある', [ends(state), taps(state, inst)], [false, true]);
+    state.cards[inst.physicalId].tapped = true;
+    check('...商人を使った後はターン終了できる', ends(state), true);
+  }
+  {
+    const { state } = make(5, true);
+    check('商人: まだダイスが残っている時は今まで通りターン終了がある', ends(state), true);
+  }
+  {
+    const { state } = make(0, false);
+    check('商人: 〇0(使っても何も変わらない)なら今まで通りターン終了がある', ends(state), true);
+  }
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

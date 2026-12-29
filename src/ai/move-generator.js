@@ -563,7 +563,15 @@ class MoveGenerator {
     moves = this.#withBzPreferVariants(state, index, player, moves);
     moves = this.#withoutDieUpgradesResearchCanDo(state, index, playerId, moves);
     moves.push(...this.#tapReactionMoves(state, playerId));
-    if (context.hasPlacedDieThisTurn && executor.canEndTurn(state, index, playerId).ok) {
+    // ラウンド最後の手番(自分のダイスがもう残っていない)なら、商人は必ず使ってからターンを終える (2026-12-29, per user の
+    // ナビのバグ報告「ナビが商人をタップする手をすすめてこない」→「ラウンド最後なら必ず使うように」)。タップ済みのカードは
+    // 次のラウンドの始めに戻るので、使わずに残しても得が無い(評価値の「アンタップの商人+10」で使わずに終わっていた)。
+    // 〇を黄〇にしたあと使用料や心配で〇が要る時は、黄〇→〇の交換(1対1)で戻せる(使用料はforcedFeeConversionMove、
+    // 心配は交換の手と比べる) -- per user「使ったうえでC⤵Kすればいいのでは」。商人のタップが打てる時だけターン終了を外す。
+    const merchantMustTap = context.hasPlacedDieThisTurn && (player.resources.K || 0) > 0
+      && !player.dice.some((d) => d.placedMapId === null && !d.passed)
+      && moves.some((m) => m.type === 'BARE_TAP' && state.cards[m.physicalId] && /^C003[AB]$/.test(state.cards[m.physicalId].currentFaceId));
+    if (context.hasPlacedDieThisTurn && !merchantMustTap && executor.canEndTurn(state, index, playerId).ok) {
       // 巫女とパンとサーカスの順番 (2026-12-13、executor.turnEndOrderOptions参照): 結果が変わる時は、損の無い方が
       // あればその順番、一長一短なら両方の順番を候補にして評価値で選ぶ(AIは得な方を選ぶ)。
       const orderOpts = executor.turnEndOrderOptions(state, index, playerId);
