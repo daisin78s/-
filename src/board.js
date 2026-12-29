@@ -945,7 +945,7 @@ function groupBuildWouldBeAffordable(candidateState, index, context, playerId, a
   return { ok: candidates.some((c) => isCandidateAffordable(checkState, index, playerId, c)) };
 }
 
-function placeDiceGroup(state, index, context, dieIds, mapId) {
+function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex = null) {
   const { playerId } = context;
   const player = state.players.find((p) => p.id === playerId);
   const dice = dieIds.map((id) => player.dice.find((d) => d.id === id && d.placedMapId === null && !d.passed));
@@ -1013,7 +1013,30 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
   const usedSlots = new Set();
   const slotForDie = new Map();
   const slotJoinedOccupied = new Map(); // targetSlot -> boolean
+  // 押した枠に1個入れる (2026-12-29, per user バグ報告「EXANYANYとダイスを置きたい」→ 回答「押した枠に1個入れる」):
+  // 「初めに選んだダイスを 押したスロットに」(同): preferredSlotIndex(画面で押した枠)が渡されたら、dieIdsの先頭
+  // (=画面で最初に選んだダイス)をその枠に入れ、残りは今まで通り左の空いている枠から入れる。最初に選んだダイスが
+  // その枠に置けない時は、今まで通り(押した枠は使わない)。
+  // AI・ナビ(simulator/move-generator)は渡さないので、置き方は今までと同じ。
+  const slotFitsDie = (die, i) => {
+    const { value } = die;
+    const bypass = dieIsWildcard || die.placeAnywhereThisTurn;
+    const slotsForAllowedCheck = map.slots.map((occ, j) => (usedSlots.has(j) ? [{ virtual: true }] : occ));
+    if (usedSlots.has(i)) return false;
+    if (!bypass && !isAllowedSlotForValue(requirements, slotsForAllowedCheck, i, value, dieIsWildcard)) return false;
+    if (bypass && !dieIsWildcard && requirements[i] !== 'EX' && !placeAnywhereAllowedSlots(requirements, slotsForAllowedCheck, value).includes(i)) return false;
+    return slotAcceptsValue(map, mapId, playerId, requirements[i], map.slots[i], value, bypass, dieIsWildcard);
+  };
+  if (Number.isInteger(preferredSlotIndex) && preferredSlotIndex >= 0 && preferredSlotIndex < requirements.length) {
+    const first = dice[0];
+    if (slotFitsDie(first, preferredSlotIndex)) {
+      usedSlots.add(preferredSlotIndex);
+      slotJoinedOccupied.set(preferredSlotIndex, map.slots[preferredSlotIndex].length > 0);
+      slotForDie.set(first.id, preferredSlotIndex);
+    }
+  }
   for (const die of dice) {
+    if (slotForDie.has(die.id)) continue; // 押した枠に入れたダイス
     const { value } = die;
     // dieIsWildcard forces bypass unconditionally (2026-08-19) -- a ☆ die can always join an occupied
     // slot as part of a deliberate group placement, same as if it always carried GRANT_PLACE_ANYWHERE
@@ -1189,9 +1212,9 @@ function placeDiceGroup(state, index, context, dieIds, mapId) {
  * slot indices the dice would land on (read back off the clone by dieId membership, not re-derived) --
  * the caller doesn't get to pick a slot for a group placement (board.placeDiceGroup auto-assigns), so
  * the UI needs this to know which slots to light up. Never touches the real state. */
-function previewPlaceDiceGroup(state, index, context, dieIds, mapId) {
+function previewPlaceDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex = null) {
   const clone = cloneState(state);
-  const result = placeDiceGroup(clone, index, context, dieIds, mapId);
+  const result = placeDiceGroup(clone, index, context, dieIds, mapId, preferredSlotIndex);
   if (!result.success) return { ok: false, touchedSlots: [] };
   if (result.actionResult && result.actionResult.success === false) return { ok: false, touchedSlots: [] };
   const dieIdSet = new Set(dieIds);
@@ -1199,7 +1222,9 @@ function previewPlaceDiceGroup(state, index, context, dieIds, mapId) {
   clone.maps[mapId].slots.forEach((occupants, i) => {
     if (occupants.some((o) => dieIdSet.has(o.dieId))) touchedSlots.push(i);
   });
-  return { ok: true, touchedSlots };
+  // firstDieSlot (2026-12-29): 最初に選んだダイス(dieIds[0])が入った枠 -- 画面で「押した枠に最初のダイスが入るか」を光らせるのに使う。
+  const firstDieSlot = clone.maps[mapId].slots.findIndex((occupants) => occupants.some((o) => o.dieId === dieIds[0]));
+  return { ok: true, touchedSlots, firstDieSlot };
 }
 
 /**

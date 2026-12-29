@@ -8667,8 +8667,13 @@ function renderBoard(state, next) {
         }
       } else if (highlightOwner && selectedDieIds.length > 1
         && (mapId === boardMod.CASTLE_MAP_ID || mapId === boardMod.AREA009_MAP_ID)) {
-        const preview = boardMod.previewPlaceDiceGroup(state, INDEX, { playerId: highlightOwner.id }, selectedDieIds, mapId);
-        if (preview.ok) highlightedSlots = new Set(preview.touchedSlots);
+        // 押した枠に最初に選んだダイスが入る (2026-12-29, board.placeDiceGroupのpreferredSlotIndex参照) -- 枠ごとに試して、
+        // そこへ最初に選んだダイスが入れる枠を全部光らせる(EXを押せば「EX・ANY・ANY」も選べると分かるように)。
+        highlightedSlots = new Set();
+        for (let i = 0; i < slots.length; i++) {
+          const preview = boardMod.previewPlaceDiceGroup(state, INDEX, { playerId: highlightOwner.id }, selectedDieIds, mapId, i);
+          if (preview.ok && preview.firstDieSlot === i) highlightedSlots.add(i);
+        }
       }
       // 怠惰 (2026-11-02, per user「そもそも置けないように」) -- the unleveled 訓練場 isn't even clickable for a
       // 怠惰 owner's normal (non-☆) die, instead of clicking and getting a refusal message. Only when no slot
@@ -9023,10 +9028,10 @@ function fitDesktopAreaNames() {
 function attemptPlaceSelectedDie(state, mapId, slotIndex) {
   // 2+ selected dice on the castle/AREA009 (2026-08-02, per user feedback) is a monument-only *group*
   // placement instead of a normal single-die one -- see placeSelectedDiceGroup/board.placeDiceGroup.
-  // Which exact slot cell was clicked doesn't matter for a group (board.placeDiceGroup auto-assigns one
-  // per distinct value), so every slot on these two tiles funnels into the same call.
+  // 押した枠(slotIndex)には最初に選んだダイスが入り、残りは自動で入る (2026-12-29, per user「初めに選んだダイスを
+  // 押したスロットに」-- board.placeDiceGroupのpreferredSlotIndex参照)。最初に選んだダイスがそこに置けない時は今まで通り自動。
   if (selectedDieIds.length > 1 && (mapId === boardMod.CASTLE_MAP_ID || mapId === boardMod.AREA009_MAP_ID)) {
-    placeSelectedDiceGroup(state, mapId);
+    placeSelectedDiceGroup(state, mapId, slotIndex);
     return;
   }
   // Otherwise: a normal single-die placement using whichever die was selected *last* (confirmed
@@ -9257,7 +9262,7 @@ function placeSelectedWildcardDieCommit(state, player, dieId, mapId, preferredSl
  * needs its own slot except same-value dice which share one, monument-only candidates). Always clears
  * the whole selection up front, same as placeSelectedDie -- whether the group placement succeeds or
  * not, this turn's one main action is spent either way. */
-function placeSelectedDiceGroup(state, mapId) {
+function placeSelectedDiceGroup(state, mapId, slotIndex = null) {
   const dieIds = selectedDieIds;
   const player = state.players.find((p) => p.dice.some((d) => d.id === dieIds[0]));
   // JOB007/宮廷人 tap-first offer -- see placeSelectedDie's own doc for the pattern. Especially relevant
@@ -9265,32 +9270,32 @@ function placeSelectedDiceGroup(state, mapId) {
   // MONUMENT_DICE_DISCOUNT can turn an otherwise-unreachable monument into a real candidate.
   withJob007TapPrompt(
     state, player.id, dieIds[0],
-    (clone) => boardMod.placeDiceGroup(clone, INDEX, { playerId: player.id }, dieIds, mapId),
-    () => placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId),
+    (clone) => boardMod.placeDiceGroup(clone, INDEX, { playerId: player.id }, dieIds, mapId, slotIndex),
+    () => placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, false, slotIndex),
   );
 }
 
-function placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, wrathConfirmed = false) {
+function placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, wrathConfirmed = false, slotIndex = null) {
   const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId);
   if (wrathText) {
-    pendingWhiteOverflowConfirm = { text: wrathText, onConfirm: () => placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, true) };
+    pendingWhiteOverflowConfirm = { text: wrathText, onConfirm: () => placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, true, slotIndex) };
     render(STATE);
     return;
   }
   // wD-overflow confirm -- see placeSelectedDie's own doc for the pattern.
-  if (wouldCauseWhiteOverflow(state, (clone) => boardMod.placeDiceGroup(clone, INDEX, { playerId: player.id }, dieIds, mapId))) {
-    pendingWhiteOverflowConfirm = { onConfirm: () => placeSelectedDiceGroupCommit(state, player, dieIds, mapId) };
+  if (wouldCauseWhiteOverflow(state, (clone) => boardMod.placeDiceGroup(clone, INDEX, { playerId: player.id }, dieIds, mapId, slotIndex))) {
+    pendingWhiteOverflowConfirm = { onConfirm: () => placeSelectedDiceGroupCommit(state, player, dieIds, mapId, slotIndex) };
     render(STATE);
     return;
   }
-  placeSelectedDiceGroupCommit(state, player, dieIds, mapId);
+  placeSelectedDiceGroupCommit(state, player, dieIds, mapId, slotIndex);
 }
 
-function placeSelectedDiceGroupCommit(state, player, dieIds, mapId) {
+function placeSelectedDiceGroupCommit(state, player, dieIds, mapId, slotIndex = null) {
   selectedDieIds = [];
   const preSnapshot = gameStateMod.cloneState(state);
   const preTurnActionTaken = turnActionTaken;
-  const result = boardMod.placeDiceGroup(state, INDEX, { playerId: player.id }, dieIds, mapId);
+  const result = boardMod.placeDiceGroup(state, INDEX, { playerId: player.id }, dieIds, mapId, slotIndex);
   if (result.success) actionCheckpoints.push({ state: preSnapshot, turnActionTaken: preTurnActionTaken });
   applyPlaceDiceResult(result, player.id);
   render(STATE);

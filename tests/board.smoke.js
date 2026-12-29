@@ -1226,6 +1226,41 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   check('...3 landed on SLOT2 (ANY)', d2.placedMapId === 'MAP005' && state.maps['MAP005'].slots[1].some((o) => o.dieId === d2.id), true);
 }
 
+{
+  // 押した枠に最初に選んだダイスが入る (2026-12-29, per user バグ報告「EXANYANYとダイスを置きたい」→「初めに選んだダイスを
+  // 押したスロットに」) -- 元老院LV2(ANY,ANY,ANY,ANY,EX,EX)、SLOT1は相手のダイスで埋まっている。
+  const setup = () => {
+    const state = freshStateWithShops();
+    state.round = 3;
+    state.maps['MAP009'] = mapWithArea('MAP009', 'AREA009C', 6, 'P1');
+    state.maps['MAP009'].slots[0].push({ playerId: 'P2', dieId: 'other', value: 1, seq: 1, countsForTurnOrder: true });
+    Object.assign(player(state, 'P1').resources, { A: 20, B: 20, C: 20, BZ: 20 });
+    const dice = [giveDie(state, 'P1', 4), giveDie(state, 'P1', 4), giveDie(state, 'P1', 3)];
+    return { state, dice };
+  };
+  const slotsOf = (state, dice) => dice.map((d) => state.maps['MAP009'].slots.findIndex((occ) => occ.some((o) => o.dieId === d.id)));
+  {
+    const { state, dice } = setup();
+    const r = board.placeDiceGroup(state, index, { playerId: 'P1' }, dice.map((d) => d.id), 'MAP009', 4);
+    check('グループ配置: EX(SLOT5)を押すと、最初に選んだダイスがEXに、残りはANYの左から', [r.success, slotsOf(state, dice)], [true, [4, 1, 2]]);
+  }
+  {
+    const { state, dice } = setup();
+    const r = board.placeDiceGroup(state, index, { playerId: 'P1' }, dice.map((d) => d.id), 'MAP009');
+    check('...押した枠を渡さなければ今まで通り左から(ANY,ANY,ANY)', [r.success, slotsOf(state, dice)], [true, [1, 2, 3]]);
+  }
+  {
+    const { state, dice } = setup();
+    const r = board.placeDiceGroup(state, index, { playerId: 'P1' }, dice.map((d) => d.id), 'MAP009', 0);
+    check('...最初のダイスが置けない枠(埋まっているSLOT1)を押したら今まで通り', [r.success, slotsOf(state, dice)], [true, [1, 2, 3]]);
+  }
+  {
+    const { state, dice } = setup();
+    const p = board.previewPlaceDiceGroup(state, index, { playerId: 'P1' }, dice.map((d) => d.id), 'MAP009', 5);
+    check('...previewPlaceDiceGroupは最初のダイスの枠(firstDieSlot)を返す', [p.ok, p.firstDieSlot, p.touchedSlots], [true, 5, [1, 2, 5]]);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Usage fee charging (2026-08-04, bug fix -- board.js set nothing toward map.accumulatedFee before this;
 // only executor.collectUsageFee existed, so there was never anything to collect). AREA001B/C are real
