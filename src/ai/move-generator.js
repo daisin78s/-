@@ -494,7 +494,7 @@ class MoveGenerator {
     // 心配 (CON006A)を持っていて〇が0個の時も交換を選べるようにする (2026-11-05, per user「AIは心配を持っているとき
     // a→Kで-1VPされないことを理解していますか」→「1(評価値で比べる) 心配を持っているときのみ」): ターン終了時の-1VPを
     // 避けるかどうかは、END_TURN(-1VP込み)と交換後の状態を評価値で比べて決める。
-    // 巫女(JOB002、ターン終了時〇が4以下なら〇を得る)を持っていれば、心配の判定の前に〇が1個増えるので交換は要らない
+    // 巫女(JOB002、ターン終了時〇が3以下なら〇を得る)を持っていれば、心配の判定の前に〇が1個増えるので交換は要らない
     // (2026-11-26, per user のナビのバグ報告「巫女があるのにA→Kを推奨してくる」。turn-flow.jsでapplyTurnEndの後にapplyWorryPenalty)。
     const ownsFace = (faceId) => player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === faceId);
     const worryNeedsK = (player.resources.K || 0) === 0 && ownsFace('CON006A') && !ownsFace('JOB002');
@@ -666,7 +666,7 @@ class MoveGenerator {
   }
 
   /** 巫女か暴食を持っている時の農場主(LV2のADD(6K)もLV1のADD(3K)も、per user「LV1も…LV2も」)は、〇を全部変えるエリア(ローマ市街・図書館・市場、ACTIONがCHANGE(K,…,ALL))に
-   * 置く直前に使う (2026-11-26 Ver.1.1752, per user「ローマ市街 図書館 市場 の直前が望ましい」)。巫女はターン終了に〇が5以上だと
+   * 置く直前に使う (2026-11-26 Ver.1.1752, per user「ローマ市街 図書館 市場 の直前が望ましい」)。巫女はターン終了に〇が4以上だと
    * 〇2→青〇、暴食は〇の上限7でターン終了に減るので、もらった〇6をすぐ黄〇・青〇・赤〇に変えれば損が無い。「農場主をタップして
    * からそこに置く」を1つの手(move.preTap {physicalId})にし、ダイスを置く前の農場主だけのタップは出さない。ダイスを置いた後は
    * #withoutDeferrableConversionTapsの決まり(ラウンド最後の手番・建てる手が増える時だけ)。当てはまらない時はnull。 */
@@ -1120,7 +1120,7 @@ class MoveGenerator {
       try { commands = lowerProgram(parse(getCardRow(index, card.currentFaceId).TAP || '')); } catch (e) { return true; }
       // 農場主(LV2のADD(6K)・LV1のADD(3K))も、巫女か暴食を持っている時は同じ扱い(すぐ使わない) (2026-11-26 Ver.1.1750, per user のナビのバグ報告
       // 「ここでも農場主使うように勧めてきますが後で使った方がいいのでは」→「巫女か暴食以外は農場主LV2はすぐ使うでいい」)。
-      // 巫女はターン終了に〇が5以上だと〇2→青〇、暴食は〇の上限7でターン終了に減るので、〇を早く持つと損をする。
+      // 巫女はターン終了に〇が4以上だと〇2→青〇、暴食は〇の上限7でターン終了に減るので、〇を早く持つと損をする。
       const deferFarmer = (card.currentFaceId === 'C201B' || card.currentFaceId === 'C201A') && player.ownedCardPhysicalIds.some((id) => state.cards[id] && (state.cards[id].currentFaceId === 'JOB002' || state.cards[id].currentFaceId === 'CON006B'));
       if (!deferFarmer && (!commands.length || !commands.every((c) => c.type === 'CHANGE' && c.times && (c.times.kind === 'capped' || c.times.kind === 'all')))) return true;
       if (!deferFarmer) for (const c of commands) {
@@ -1671,7 +1671,7 @@ class MoveGenerator {
       const diceLeftThisRound = player.dice.some((d) => d.placedMapId === null && !d.passed);
       if (kLimited && diceLeftThisRound && (cardState.currentFaceId === 'C201A' || cardState.currentFaceId === 'C201B')) continue;
       // 巫女を持っている時の農場主(LV1もLV2も)も同じ(必ずはタップしない) (2026-11-26 Ver.1.1750, per user「巫女か暴食以外は農場主LV2は
-      // すぐ使うでいい」) -- 巫女はターン終了に〇が5以上だと〇2→青〇になるので、〇6を早くもらうと損。普通の候補として比べ、
+      // すぐ使うでいい」) -- 巫女はターン終了に〇が4以上だと〇2→青〇になるので、〇6を早くもらうと損。普通の候補として比べ、
       // ダイスを置いた後は#withoutDeferrableConversionTapsの決まり(ラウンド最後の手番・建てる手が増える時だけ)。
       // ただしラウンドの最後の手番(置けるダイスがもう無い)では、使わないよりは使う(2026-11-26 Ver.1.1753, per user「使わないよりは
       // つかう」) -- ここで使わないとラウンドの初めにアンタップされて無駄になる。
