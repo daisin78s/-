@@ -5572,6 +5572,17 @@ function renderUsageFeeLabel(container, fees) {
   for (const fee of list) {
     // VPの使用料(孤児院、2026-12-28)は、カードの効果と同じ「1VP」「2VP」の文字で。
     if (fee.resource === 'VP') { container.appendChild(actionCount(`${fee.amount}VP`)); continue; }
+    // 白ダイスの使用料(訓練場LV2、2026-12-30)は🎲、色資源(元老院LV2)は赤〇・青〇・黄〇を並べる(訓練場LV1の「赤青黄→追加色D」と同じ書き方)。
+    if (fee.resource === 'wD') {
+      const n = actionEmoji('🎲'); n.classList.add('action-wd'); container.appendChild(n);
+      if (fee.amount > 1) container.appendChild(document.createTextNode(String(fee.amount)));
+      continue;
+    }
+    if (fee.resource === 'COLOR') {
+      for (const r of ['A', 'B', 'C']) container.appendChild(actionDot(r));
+      if (fee.amount > 1) container.appendChild(document.createTextNode(String(fee.amount)));
+      continue;
+    }
     for (const node of resourceCountIconNodes(fee.resource, fee.amount)) container.appendChild(node);
   }
 }
@@ -8930,10 +8941,15 @@ function renderBoard(state, next) {
         if (mapState.accumulatedFee > 0) {
           feeAmountEl.textContent = '';
           // VPの使用料(孤児院、2026-12-28)は「2VP」の文字で。
-          if (mapState.accumulatedFeeResource === 'VP') feeAmountEl.appendChild(actionCount(`${mapState.accumulatedFee}VP`));
-          else {
-            feeAmountEl.appendChild(actionDot(mapState.accumulatedFeeResource || 'K'));
-            feeAmountEl.appendChild(document.createTextNode(String(mapState.accumulatedFee)));
+          // 内訳ごと (2026-12-30、元老院LV2の色資源は違う色がたまる・訓練場LV2は白ダイス。executor.accumulatedFeeParts)。
+          const feeParts = executorMod.accumulatedFeeParts(mapState);
+          for (const r of ['K', 'A', 'B', 'C', 'Z', 'wD', 'VP'].filter((x) => feeParts[x] > 0)) {
+            if (r === 'VP') feeAmountEl.appendChild(actionCount(`${feeParts[r]}VP`));
+            else {
+              if (r === 'wD') { const n = actionEmoji('🎲'); n.classList.add('action-wd'); feeAmountEl.appendChild(n); }
+              else feeAmountEl.appendChild(actionDot(r));
+              feeAmountEl.appendChild(document.createTextNode(String(feeParts[r])));
+            }
           }
         } else {
           feeAmountEl.remove();
@@ -9064,7 +9080,9 @@ function applyPlaceDiceResult(result, playerId) {
       ? '憤怒の効果でダイスを置くことができません'
       : result.reason === 'LAZY_TRAINING_GROUND' // 2026-11-02, see board.isLazyTrainingGroundBlocked
         ? '怠惰の効果でダイスを置くことができません'
-        : `配置できません（${result.reason}）`;
+        : result.reason === 'NO_WHITE_DIE_FOR_FEE' // 2026-12-30, see board.whiteDieFeeUnpayable
+          ? '使用料の白ダイス（置いていない白ダイス）が無いので置けません'
+          : `配置できません（${result.reason}）`;
     return;
   }
   if (result.actionResult && result.actionResult.pendingBuild) {
@@ -9636,6 +9654,55 @@ function showTurnEndOrderPicker(state, playerId, opts, onPick) {
   document.body.appendChild(overlay);
 }
 
+/* 使用料の払い方を選ぶ画面 (2026-12-30, per user「元老院 訓練場変更しました」+ 回答: 元老院LV2の「色資源」は「毎回えらぶ画面を出す」、
+ * 訓練場LV2の「wD」は「払う人が選ぶ」)。選べる物が2つ以上の時だけ(executor.feePaymentChoiceOptions)。人が選んだ物
+ * {playerId, choice}(advanceTurnIfPossibleでplayer.feePaymentChoiceに置いて消す)。ナビがONなら、ナビの払い方を光らせる。 */
+let feePaymentChoiceChosen = null;
+function showFeePaymentPicker(state, playerId, opts, onPick) {
+  const old = document.getElementById('fee-payment-overlay');
+  if (old) old.remove();
+  const player = state.players.find((p) => p.id === playerId);
+  const overlay = el('div', 'card-inst-overlay');
+  overlay.id = 'fee-payment-overlay';
+  const modal = el('div', 'card-inst-modal placement-choice-modal');
+  const header = el('div', 'card-inst-modal__header');
+  header.appendChild(el('span', 'card-inst-modal__title', '使用料の支払い'));
+  modal.appendChild(header);
+  const body = el('div', 'card-inst-modal__body');
+  body.appendChild(el('p', 'turn-end-warning__text', opts.kind === 'COLOR'
+    ? '使用料をどの資源で払うか選んでください' : '使用料にどの白ダイスを払うか選んでください'));
+  const navPick = navModeEnabled && navSuggestedMove && navSuggestedMove.type === 'END_TURN' && navSuggestedMove.playerId === playerId
+    ? navSuggestedMove.feeChoice : undefined;
+  const actions = el('div', 'placement-choice-actions turn-end-order-actions');
+  for (const choice of opts.choices) {
+    const btn = el('button', navPick === choice ? 'nav-highlight' : '', '');
+    btn.type = 'button';
+    const label = el('div', 'turn-end-order__label', '');
+    if (opts.kind === 'COLOR') {
+      label.appendChild(actionDot(choice));
+      btn.appendChild(label);
+      btn.appendChild(el('div', 'turn-end-order__result', `${TURN_END_ORDER_NAMES[choice]} ${player.resources[choice] || 0}→${(player.resources[choice] || 0) - 1}`));
+    } else {
+      const die = player.dice.find((d) => d.id === choice);
+      label.appendChild(renderDie(die));
+      btn.appendChild(label);
+      btn.appendChild(el('div', 'turn-end-order__result', `白ダイス ${die.value}`));
+    }
+    btn.addEventListener('click', () => { overlay.remove(); onPick(choice); });
+    actions.appendChild(btn);
+  }
+  const cancel = el('button', '', '戻る');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => { overlay.remove(); });
+  modal.appendChild(body);
+  modal.appendChild(actions);
+  const back = el('div', 'placement-choice-actions');
+  back.appendChild(cancel);
+  modal.appendChild(back);
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+}
+
 /* 使っていないタップアクションの警告 (2026-12-20, per user「ラウンド最後のターン終了 あるいは ラウンドパスの時に 使っていない
  * タップアクションがあれば警告文が出るように」+ 回答「それで」: 今タップして何か起きるものだけ(A案) / 警告文 / ラウンドパスは確認画面に
  * 一緒に出す)。ラウンドの終わりにカードはすべてアンタップされるので、最後の手番で使わずに残したタップはむだになる。
@@ -9685,6 +9752,18 @@ function attemptAdvanceTurn(state, playerId) {
     if (orderOpts && executorMod.turnEndOrderAutoChoice(orderOpts) === null) {
       showTurnEndOrderPicker(state, playerId, orderOpts, (anyPayFirst) => {
         turnEndOrderChosen = { playerId, anyPayFirst };
+        attemptAdvanceTurn(STATE, playerId);
+        render(STATE);
+      });
+      return;
+    }
+  }
+  if (!(feePaymentChoiceChosen && feePaymentChoiceChosen.playerId === playerId)) {
+    feePaymentChoiceChosen = null;
+    const feeOpts = executorMod.feePaymentChoiceOptions(state, INDEX, playerId);
+    if (feeOpts) {
+      showFeePaymentPicker(state, playerId, feeOpts, (choice) => {
+        feePaymentChoiceChosen = { playerId, choice };
         attemptAdvanceTurn(STATE, playerId);
         render(STATE);
       });
@@ -9745,6 +9824,9 @@ function advanceTurnIfPossible(state, playerId) {
       endingPlayer.turnEndAnyPayFirst = chosen !== null ? chosen : (auto !== null ? auto : false);
     }
   }
+  // 使用料の払い方: 人が選んだ物(上のshowFeePaymentPicker)。選んでいなければ自動(executor.planPendingFeePayment)。
+  if (endingPlayer) endingPlayer.feePaymentChoice = feePaymentChoiceChosen && feePaymentChoiceChosen.playerId === playerId ? feePaymentChoiceChosen.choice : null;
+  feePaymentChoiceChosen = null;
   const result = turnFlowMod.endTurn(state, INDEX, playerId);
   if (!result.success) {
     // result.violations mixes RESOURCE_TOTAL_LIMIT entries (executor.canEndTurn) with at most one
@@ -11901,10 +11983,10 @@ function renderFeeCollectButton(container, state, player, canAct) {
   // 資源ごとにまとめて表示 (例: 使用料 〇2 青〇1)。
   const byResource = new Map();
   for (const mapId of feeMapIds) {
-    const r = state.maps[mapId].accumulatedFeeResource || 'K';
-    byResource.set(r, (byResource.get(r) || 0) + state.maps[mapId].accumulatedFee);
+    const parts = executorMod.accumulatedFeeParts(state.maps[mapId]); // 内訳ごと (2026-12-30)
+    for (const r of Object.keys(parts)) byResource.set(r, (byResource.get(r) || 0) + parts[r]);
   }
-  renderUsageFeeLabel(btn, ['K', 'A', 'B', 'C', 'Z', 'VP'].filter((r) => byResource.has(r)).map((r) => ({ resource: r, amount: byResource.get(r) })));
+  renderUsageFeeLabel(btn, ['K', 'A', 'B', 'C', 'Z', 'wD', 'VP'].filter((r) => byResource.has(r)).map((r) => ({ resource: r, amount: byResource.get(r) })));
   btn.type = 'button';
   btn.addEventListener('click', () => {
     // 複数エリア分をまとめて1回のUndoで取り消せるよう、ループの前に1回だけスナップショットを取る
@@ -23002,6 +23084,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('turn-end-warning-no').addEventListener('click', () => {
     pendingTurnEndWarning = null;
     turnEndOrderChosen = null; // 戻ったら、次のターン終了でまた順番を聞く
+    feePaymentChoiceChosen = null; // 使用料の払い方も聞き直す (2026-12-30)
     render(STATE);
   });
   document.getElementById('turn-end-warning-yes').addEventListener('click', () => {

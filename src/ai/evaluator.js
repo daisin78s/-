@@ -312,14 +312,20 @@ class Evaluator {
     const plan = executor.planPendingFeePayment(state, this.index, player);
     if (!plan) return null;
     const resources = { ...player.resources };
-    for (const r of Object.keys(plan.pay)) resources[r] -= plan.pay[r];
+    let dice = player.dice;
+    for (const r of Object.keys(plan.pay)) {
+      if (r === 'wD') dice = dice.filter((d) => !plan.dieIds.includes(d.id)); // 訓練場LV2の白ダイスの使用料 (2026-12-30)
+      else resources[r] -= plan.pay[r];
+    }
     if (plan.shortfall > 0) resources.VP = (resources.VP || 0) - plan.shortfall;
     const maps = { ...state.maps };
     const mapId = player.pendingFee.mapId;
     if (!player.pendingFee.discard && maps[mapId]) {
-      maps[mapId] = { ...maps[mapId], accumulatedFee: (maps[mapId].accumulatedFee || 0) + plan.amount, accumulatedFeeResource: plan.resource };
+      const m = { ...maps[mapId], accumulatedFeeParts: maps[mapId].accumulatedFeeParts ? { ...maps[mapId].accumulatedFeeParts } : null };
+      executor.addPaidFeeToMap(m, plan);
+      maps[mapId] = m;
     }
-    const players = state.players.map((p) => (p === player ? { ...p, resources, pendingFee: null } : p));
+    const players = state.players.map((p) => (p === player ? { ...p, resources, dice, pendingFee: null, feePaymentChoice: null } : p));
     return { ...state, players, maps };
   }
 
@@ -568,8 +574,12 @@ class Evaluator {
     const pendingHolding = { K: keptDice * 3 };
     for (const mapState of Object.values(state.maps)) {
       if (mapState.feeOwnerId === playerId && mapState.accumulatedFee > 0) {
-        const res = mapState.accumulatedFeeResource || 'K';
-        pendingHolding[res] = (pendingHolding[res] || 0) + mapState.accumulatedFee;
+        // 内訳ごと (2026-12-30、元老院LV2の色資源など)。白ダイス(訓練場LV2のwD)は、残したダイスと同じく1個=〇3 (4Rは数えない)。
+        const parts = executor.accumulatedFeeParts(mapState);
+        for (const res of Object.keys(parts)) {
+          if (res === 'wD') { if (round < 4) pendingHolding.K = (pendingHolding.K || 0) + parts[res] * 3; continue; }
+          pendingHolding[res] = (pendingHolding[res] || 0) + parts[res];
+        }
       }
     }
     // 権力者は赤〇(A)を〇と同じ点で数える (2026-12-09, per user のバグ報告「市場ではなく図書館取りたい」→「権力者を持っているので

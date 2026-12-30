@@ -64,17 +64,50 @@ function repairResourceTiers(table) {
       const value = typeof t[id] === 'number' ? t[id] : 0;
       t[id] = Math.round(Math.max(RESOURCE_TIER_FIRST_MIN[resource], value) * 1000) / 1000;
     }
+    // 1個目の点は いつも 〇 < 赤〇・青〇・黄〇 < 人脈 (2026-12-30, per user「常に A＜Z B＜Z C<Z」「権力者以外は K<A K<B K<C
+    // になるように 評価値も」)。逆になっていたら、上の方(赤〇・青〇・黄〇、人脈)を少し上げる。
+    const k1 = t[resourceTierId('K', 1)];
+    if (typeof k1 === 'number') for (const r of ['A', 'B', 'C']) {
+      const id = resourceTierId(r, 1);
+      if (typeof t[id] === 'number' && t[id] < k1 + RESOURCE_ORDER_STEP) t[id] = Math.round((k1 + RESOURCE_ORDER_STEP) * 1000) / 1000;
+    }
+    const abcMax = Math.max(...['A', 'B', 'C'].map((r) => t[resourceTierId(r, 1)]).filter((x) => typeof x === 'number'));
+    const zId = resourceTierId('Z', 1);
+    if (Number.isFinite(abcMax) && typeof t[zId] === 'number' && t[zId] < abcMax + RESOURCE_ORDER_STEP) t[zId] = Math.round((abcMax + RESOURCE_ORDER_STEP) * 1000) / 1000;
   }
   return table;
 }
 /** resource を count 個持っている時の点(1個目の点から、1個ごとに3%減る)。1個目の行が無ければ「1個の値段 × 個数」。 */
+/* 1個ごとの点の下限 (2026-12-30, per user「常に A＜Z B＜Z C<Z」「権力者以外は K<A K<B K<C になるように 評価値も」→ 案に「OK」):
+ * 3%ずつ減っても、赤〇・青〇・黄〇の1個は〇の1個目より、人脈の1個は赤〇・青〇・黄〇の1個目の一番高い点より、
+ * RESOURCE_ORDER_STEP だけ高い所で止まる。これで何個持っていても 〇 < 赤〇・青〇・黄〇 < 人脈。〇には下限を付けない。
+ * (権力者は赤〇を〇と同じ点で数える -- evaluator.js の powerBrokerAasK -- ので、〇 < 赤〇 の対象外。) */
+const RESOURCE_ORDER_STEP = 0.01;
+function resourceUnitFloor(t, resource) {
+  if (resource === 'A' || resource === 'B' || resource === 'C') {
+    const k1 = t[resourceTierId('K', 1)];
+    return typeof k1 === 'number' ? k1 + RESOURCE_ORDER_STEP : 0;
+  }
+  if (resource === 'Z') {
+    const abc = ['A', 'B', 'C'].map((r) => t[resourceTierId(r, 1)]).filter((x) => typeof x === 'number');
+    return abc.length ? Math.max(...abc) + RESOURCE_ORDER_STEP : 0;
+  }
+  return 0;
+}
+/** resource を count 個持っている時の点(1個目の点から、1個ごとに3%減る。減っても resourceUnitFloor より下がらない)。
+ * 1個目の行が無ければ「1個の値段 × 個数」。 */
 function resourceHoldingValue(table, round, resource, count) {
   if (!(count > 0)) return 0;
   const r = Math.max(1, Math.min(4, round));
   const t = table[r] || {};
   const first = t[resourceTierId(resource, 1)];
   if (!(resource in RESOURCE_TIER_FIRST_MIN) || first === undefined) return count * ((t[resource]) || 0);
-  return first * (1 - Math.pow(RESOURCE_DECAY_PER_UNIT, count)) / (1 - RESOURCE_DECAY_PER_UNIT);
+  const geometric = (n) => first * (1 - Math.pow(RESOURCE_DECAY_PER_UNIT, n)) / (1 - RESOURCE_DECAY_PER_UNIT);
+  const floor = resourceUnitFloor(t, resource);
+  if (!(floor > 0) || first <= floor) return floor > first ? count * floor : geometric(count);
+  // n個目の点 first×0.97^(n-1) が floor 以上でいる個数(c個)までは今まで通り、その先は1個 floor。
+  const c = Math.floor(1 + Math.log(floor / first) / Math.log(RESOURCE_DECAY_PER_UNIT));
+  return count <= c ? geometric(count) : geometric(c) + (count - c) * floor;
 }
 
 /** 資源・ダイス・白ダイス・VPの評価値の下限 (2026-11-30, per user のナビのバグ報告「酒場より1番LV2の方が資源総数増えるけど

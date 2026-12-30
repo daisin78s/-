@@ -900,7 +900,8 @@ class AIPlayer {
 
   /** 持っている〇だけで使う、〇→人脈のタップ(料理人の〇3→人脈2など)で、使った後もそのままターン終了できるもの。 */
   #isPlainKToZTap(state, move) {
-    if (!move || move.type !== 'BARE_TAP' || move.buildCandidateKey || move.preConvert || move.preTap) return false;
+    if (!move || move.type !== 'BARE_TAP' || move.buildCandidateKey || move.preTap) return false;
+    if (move.preConvert && !this.#isFullConvertTopUp(state, move)) return false;
     const card = state.cards && state.cards[move.physicalId];
     if (!card) return false;
     let tap = '';
@@ -909,9 +910,20 @@ class AIPlayer {
   }
 
   /** カードを取らず、資源を換えるだけのタップ(TAPがCHANGEだけのカード、または〇を換えてから使う手)。 */
+  /** 総督LV2・学者LV2・商人LV2(CHANGE(K,Z,14))を、赤〇・青〇・黄〇を〇に換えて14個まで換えてから使う手(move-generatorの
+   * #preConvertedFullTap、2026-12-30, per user「商人などのLV2は 常に C→Kなどをして14個変換するようにする」)。そのままの手の代わりに
+   * 出す手なので、10点の決まりでも、持っている〇だけで使う時と同じ扱いにする(換えた後もターン終了できてVPが減らなければ、
+   * ターン終了と先読みの点でそのまま比べる)。 */
+  #isFullConvertTopUp(state, move) {
+    if (!move || !move.preConvert || Object.keys(move.preConvert).some((r) => !['A', 'B', 'C'].includes(r))) return false;
+    const card = state.cards && state.cards[move.physicalId];
+    if (!card) return false;
+    try { return /^CHANGE\(\d*K,\d*Z,\d+\)$/.test(String(getCardRow(this.index, card.currentFaceId).TAP || '').trim()); } catch (e) { return false; }
+  }
+
   #isConversionOnlyTap(state, move) {
     if (!move || move.type !== 'BARE_TAP' || move.buildCandidateKey) return false;
-    if (move.preConvert) return true;
+    if (move.preConvert && !this.#isFullConvertTopUp(state, move)) return true;
     const card = state.cards && state.cards[move.physicalId];
     if (!card) return false;
     let tap = '';

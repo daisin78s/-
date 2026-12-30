@@ -525,7 +525,9 @@ class MoveGenerator {
       });
       const immediate = [];
       for (const m of feeMoves) {
-        const res = state.maps[m.mapId].accumulatedFeeResource || 'K';
+        // 内訳が2種類以上(色資源など、executor.accumulatedFeeParts)の時は、上限のある資源が入っていればその資源で考える。
+        const feeKinds = Object.keys(executor.accumulatedFeeParts(state.maps[m.mapId]));
+        const res = feeKinds.find((r) => limits[r] !== undefined) || feeKinds[0] || 'K';
         if (limits[res] === undefined) immediate.push(m);
         else if (lastTurnOfGame || (!context.hasPlacedDieThisTurn && usesResource(res))) {
           moves.push(m);
@@ -584,6 +586,10 @@ class MoveGenerator {
         else moves.push({ type: 'END_TURN', playerId, anyPayFirst: false }, { type: 'END_TURN', playerId, anyPayFirst: true });
       }
     }
+    // 使用料の払い方を選べる時(元老院LV2の色資源・訓練場LV2のwD、2026-12-30、executor.feePaymentChoiceOptions参照)は、
+    // ターン終了の手を払い方ごとに分けて、評価値で選ぶ(move.feeChoice -- simulatorがplayer.feePaymentChoiceに置く)。
+    const feeOpts = moves.some((m) => m.type === 'END_TURN') ? executor.feePaymentChoiceOptions(state, index, playerId) : null;
+    if (feeOpts) moves = moves.flatMap((m) => (m.type === 'END_TURN' ? feeOpts.choices.map((c) => ({ ...m, feeChoice: c })) : [m]));
     if (this.policy.deferConversionTaps && context.hasPlacedDieThisTurn && !context.noDeferConversion) {
       moves = this.#withoutDeferrableConversionTaps(state, index, playerId, player, context, moves);
     }
@@ -1080,26 +1086,34 @@ class MoveGenerator {
     return out;
   }
 
+  // 総督LV2・学者LV2・商人LV2(CHANGE(K,Z,14))は、いつも赤〇・青〇・黄〇を〇に換えてから使い、14個まで換える
+  // (2026-12-30, per user のナビのバグ報告「商人タップするならC→Kやった方がいい」→「商人などのLV2は 常に C→Kなどをして
+  // 14個変換するようにする」「あるかぎり」)。足りない時は持っている赤〇・青〇・黄〇を全部(多い順)。そのままの手(持っている〇だけ)は
+  // 候補から外して、換えてから使う手だけにする。換えられる赤〇・青〇・黄〇が無い時は、そのままの手のまま。
   #withPreConvertedTaps(state, index, player, moves) {
     const out = [];
     for (const m of moves) {
-      out.push(m);
-      if (m.type !== 'BARE_TAP' || m.chosenDieId || m.buildCandidateIndex !== undefined) continue;
-      const card = state.cards[m.physicalId];
-      if (!card) continue;
-      let row;
-      try { row = getCardRow(index, card.currentFaceId); } catch (e) { continue; }
-      const t = /^CHANGE\((\d*)K,\d*Z,(\d+)\)$/.exec(String(row.TAP || '').trim());
-      if (!t) continue;
-      const shortfall = (t[1] ? Number(t[1]) : 1) * Number(t[2]) - (player.resources.K || 0);
-      if (shortfall <= 0) continue;
-      const colored = { A: player.resources.A || 0, B: player.resources.B || 0, C: player.resources.C || 0 };
-      const amount = Math.min(shortfall, colored.A + colored.B + colored.C);
-      if (amount <= 0) continue;
-      const plan = executor.defaultAnyPayment({ ...colored, K: 0, Z: 0 }, amount);
-      if (plan) out.push({ ...m, preConvert: plan });
+      const variant = this.#preConvertedFullTap(state, index, player, m);
+      out.push(variant || m);
     }
     return out;
+  }
+
+  #preConvertedFullTap(state, index, player, m) {
+    if (m.type !== 'BARE_TAP' || m.chosenDieId || m.buildCandidateIndex !== undefined || m.preConvert) return null;
+    const card = state.cards[m.physicalId];
+    if (!card) return null;
+    let row;
+    try { row = getCardRow(index, card.currentFaceId); } catch (e) { return null; }
+    const t = /^CHANGE\((\d*)K,\d*Z,(\d+)\)$/.exec(String(row.TAP || '').trim());
+    if (!t) return null;
+    const shortfall = (t[1] ? Number(t[1]) : 1) * Number(t[2]) - (player.resources.K || 0);
+    if (shortfall <= 0) return null;
+    const colored = { A: player.resources.A || 0, B: player.resources.B || 0, C: player.resources.C || 0 };
+    const amount = Math.min(shortfall, colored.A + colored.B + colored.C);
+    if (amount <= 0) return null;
+    const plan = executor.defaultAnyPayment({ ...colored, K: 0, Z: 0 }, amount);
+    return plan ? { ...m, preConvert: plan } : null;
   }
 
   /** deferConversionTaps (AI LV3・ナビだけ、2026-11-24, per user のナビのバグ報告「推奨の手が総督をすぐ使うになっている
@@ -1397,7 +1411,7 @@ class MoveGenerator {
     const fees = this.#feeCollectionMoves(state, playerId);
     if (fees.length === 0) return null;
     const limits = executor.activeResourceLimits(state, index, playerId);
-    return fees.find((m) => limits[state.maps[m.mapId].accumulatedFeeResource || 'K'] === undefined) || null;
+    return fees.find((m) => Object.keys(executor.accumulatedFeeParts(state.maps[m.mapId])).every((r) => limits[r] === undefined)) || null;
   }
 
   /** 上限のある資源(暴食の〇など)の使用料を取って、すぐその資源を換えるタップ(料理人のCHANGE(3K,2Z)など)に使う手 (2026-12-03,

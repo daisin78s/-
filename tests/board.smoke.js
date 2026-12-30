@@ -3395,5 +3395,80 @@ function withWildcardOwner(state) {
   check('幾何学LV1: -2はこのターンだけ', p1.monumentDiceDiscountThisTurn, 0);
 }
 
+// ---------------------------------------------------------------------------
+// 訓練場LV2の使用料「wD」・元老院LV2の使用料「色資源」 (2026-12-30, per user「元老院 訓練場変更しました」+ 回答:
+// wD = 手元の置いていない白ダイスを払う・払えなければ置けない・目はそのまま・手番の終わりに払う・払う人が選ぶ・回収した白ダイスは
+// すぐ使える / 色資源 = 赤〇・青〇・黄〇のどれか、ふだんは一番多い色、毎回選ぶ画面)。
+// ---------------------------------------------------------------------------
+{
+  check('parseFee: wD', board.parseFee('wD'), { resource: 'wD', amount: 1 });
+  check('parseFee: 色資源 -> COLOR', board.parseFee('色資源'), { resource: 'COLOR', amount: 1 });
+}
+{
+  const giveWhite = (state, id, value) => { const d = createDie(`w-${id}-${value}-${Math.random()}`, 'WHITE'); d.value = value; player(state, id).dice.push(d); return d; };
+  // 白ダイスが無いと、ほかの人の訓練場LV2には置けない
+  let state = freshStateWithShops();
+  state.maps['MAP007'] = mapWithArea('MAP007', 'AREA007C', 3, 'P2');
+  let d1 = giveDie(state, 'P1', 3);
+  check('wD fee: no unplaced white die -> cannot place', board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP007', 0), { success: false, reason: 'NO_WHITE_DIE_FOR_FEE' });
+  // 置く白ダイスそのものでは払えない
+  const onlyWhite = giveWhite(state, 'P1', 4);
+  check('wD fee: the white die being placed cannot also pay the fee', board.placeDice(state, index, { playerId: 'P1' }, onlyWhite.id, 'MAP007', 0).reason, 'NO_WHITE_DIE_FOR_FEE');
+  // 白ダイスがあれば置けて、手番の終わりに払う。目はそのままエリアにたまり、支配者が回収するとすぐ使える白ダイスになる
+  state = freshStateWithShops();
+  state.maps['MAP007'] = mapWithArea('MAP007', 'AREA007C', 3, 'P2');
+  d1 = giveDie(state, 'P1', 3);
+  const w2 = giveWhite(state, 'P1', 2);
+  const w6 = giveWhite(state, 'P1', 6);
+  const r = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP007', 0);
+  check('wD fee: placement succeeds with a white die in hand', r.success, true);
+  check('...pendingFee is 1 white die', player(state, 'P1').pendingFee, { mapId: 'MAP007', resource: 'wD', amount: 1 });
+  check('...2 different white dice -> the payer chooses', executor.feePaymentChoiceOptions(state, index, 'P1'), { kind: 'wD', choices: [w2.id, w6.id] });
+  player(state, 'P1').feePaymentChoice = w6.id;
+  executor.applyTurnEnd(state, index, 'P1');
+  check('...the chosen white die (6) was paid', player(state, 'P1').dice.filter((d) => d.kind === 'WHITE').map((d) => d.value), [2]);
+  check('...it sits in the area with its value', [state.maps['MAP007'].accumulatedFee, state.maps['MAP007'].accumulatedFeeResource, state.maps['MAP007'].accumulatedFeeDice], [1, 'wD', [6]]);
+  const before = player(state, 'P2').dice.filter((d) => d.kind === 'WHITE').length;
+  const c = executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP007');
+  check('...owner collects it', c.success, true);
+  const p2White = player(state, 'P2').dice.filter((d) => d.kind === 'WHITE');
+  check('...as an unplaced white die keeping its value 6', [p2White.length - before, p2White[p2White.length - 1].value, p2White[p2White.length - 1].placedMapId], [1, 6, null]);
+  check('...the area is empty again', [state.maps['MAP007'].accumulatedFee, state.maps['MAP007'].accumulatedFeeDice], [0, []]);
+  // 同じ目の白ダイスしか無い時は選ばない
+  const s2 = freshStateWithShops();
+  giveWhite(s2, 'P1', 3); giveWhite(s2, 'P1', 3);
+  player(s2, 'P1').pendingFee = { mapId: 'MAP007', resource: 'wD', amount: 1 };
+  check('wD fee: same values only -> no choice', executor.feePaymentChoiceOptions(s2, index, 'P1'), null);
+}
+{
+  const fresh = (res) => {
+    const state = freshStateWithShops();
+    state.maps['MAP009'] = mapWithArea('MAP009', 'AREA009C', 6, 'P2');
+    Object.assign(player(state, 'P1').resources, { K: 0, A: 0, B: 0, C: 0, Z: 0, VP: 5 }, res);
+    player(state, 'P1').pendingFee = { mapId: 'MAP009', resource: 'COLOR', amount: 1 };
+    return state;
+  };
+  let state = fresh({ A: 2, B: 5 });
+  check('COLOR fee: 2 colors held -> choose', executor.feePaymentChoiceOptions(state, index, 'P1'), { kind: 'COLOR', choices: ['A', 'B'] });
+  executor.applyTurnEnd(state, index, 'P1');
+  check('COLOR fee: no choice -> the most-held color (B)', [player(state, 'P1').resources.A, player(state, 'P1').resources.B], [2, 4]);
+  check('...owner area holds 1 B', [state.maps['MAP009'].accumulatedFee, state.maps['MAP009'].accumulatedFeeResource], [1, 'B']);
+  player(state, 'P1').pendingFee = { mapId: 'MAP009', resource: 'COLOR', amount: 1 };
+  player(state, 'P1').feePaymentChoice = 'A';
+  executor.applyTurnEnd(state, index, 'P1');
+  check('COLOR fee: chosen color (A) is paid', player(state, 'P1').resources.A, 1);
+  check('...the area now holds A and B (MIXED)', [state.maps['MAP009'].accumulatedFee, state.maps['MAP009'].accumulatedFeeResource, state.maps['MAP009'].accumulatedFeeParts], [2, 'MIXED', { B: 1, A: 1 }]);
+  const p2 = player(state, 'P2'); const a0 = p2.resources.A || 0, b0 = p2.resources.B || 0;
+  executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP009');
+  check('...owner collects 1A + 1B', [(p2.resources.A || 0) - a0, (p2.resources.B || 0) - b0], [1, 1]);
+  state = fresh({ Z: 2 });
+  executor.applyTurnEnd(state, index, 'P1');
+  check('COLOR fee: no A/B/C -> paid with 人脈', [player(state, 'P1').resources.Z, state.maps['MAP009'].accumulatedFeeResource], [1, 'Z']);
+  state = fresh({ K: 3 });
+  executor.applyTurnEnd(state, index, 'P1');
+  check('COLOR fee: nothing to pay with -> -1VP, nothing accrues', [player(state, 'P1').resources.VP, player(state, 'P1').resources.K, state.maps['MAP009'].accumulatedFee], [4, 3, 0]);
+  check('COLOR fee: one color only -> no choice', executor.feePaymentChoiceOptions(fresh({ C: 3, Z: 4 }), index, 'P1'), null);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

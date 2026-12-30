@@ -266,6 +266,11 @@ function applyInPlace(state, index, move) {
         const p = state.players.find((x) => x.id === move.playerId);
         if (p) p.turnEndAnyPayFirst = move.anyPayFirst;
       }
+      // 使用料の払い方 (2026-12-30、元老院LV2の色資源・訓練場LV2のwD。executor.feePaymentChoiceOptions参照)。
+      if (move.feeChoice !== undefined) {
+        const p = state.players.find((x) => x.id === move.playerId);
+        if (p) p.feePaymentChoice = move.feeChoice;
+      }
       const result = turnFlow.endTurn(state, index, move.playerId);
       if (!result.success) return result; // RESOURCE_TOTAL_LIMIT block -- caller's problem to resolve first
       if (turnFlow.isRoundOver(state)) {

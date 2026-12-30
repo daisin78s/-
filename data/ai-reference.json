@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "20c4156b45477584",
- "generatedAt": "2026-12-29T15:23:58.037Z",
+ "gameDataVersion": "8d6decc4442d7f78",
+ "generatedAt": "2026-12-30T00:05:41.578Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1255,13 +1255,13 @@
   "AREA007C": {
    "sheet": "AREA",
    "name": "訓練場LV2",
-   "SLOT1": "EX",
+   "SLOT1": "ANY",
    "SLOT2": "EX",
    "SLOT3": "EX",
    "SLOT4": "NONE",
    "SLOT5": "NONE",
    "SLOT6": "NONE",
-   "fee": "2K",
+   "fee": "wD",
    "ACTION": "ADD(D)",
    "inst": "色ダイスの上限は６個"
   },
@@ -1274,7 +1274,7 @@
    "SLOT4": "ANY",
    "SLOT5": "EX",
    "SLOT6": "EX",
-   "fee": "Z",
+   "fee": "色資源",
    "ACTION": "BUILD();ADD(2BZ)"
   },
   "AREA010C": {

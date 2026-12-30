@@ -382,6 +382,81 @@ function feeResource(fee) {
   return (fee && fee.resource) || 'K';
 }
 
+/* たまっている使用料の内訳 (2026-12-30, per user「元老院 訓練場変更しました」: 元老院LV2の使用料「色資源」は赤〇・青〇・黄〇の
+ * どれでも払えるので、同じエリアに違う資源がたまる。訓練場LV2の使用料「wD」は白ダイスを目のまま払う)。
+ * map.accumulatedFeeParts {資源: 数}(白ダイスは 'wD')、map.accumulatedFeeDice [目, ...](白ダイスの目、たまった順)。
+ * map.accumulatedFee は合計の数、map.accumulatedFeeResource は1種類ならその資源、2種類以上なら 'MIXED'。
+ * 内訳の無い古いデータは accumulatedFee と accumulatedFeeResource から読む。 */
+function accumulatedFeeParts(map) {
+  if (!map || !(map.accumulatedFee > 0)) return {};
+  if (map.accumulatedFeeParts && Object.keys(map.accumulatedFeeParts).some((r) => map.accumulatedFeeParts[r] > 0)) {
+    const out = {};
+    for (const r of Object.keys(map.accumulatedFeeParts)) if (map.accumulatedFeeParts[r] > 0) out[r] = map.accumulatedFeeParts[r];
+    return out;
+  }
+  return { [map.accumulatedFeeResource || 'K']: map.accumulatedFee };
+}
+/** map に使用料を足す(map を書き換える)。dieValues: 白ダイスの目(resource==='wD'の時)。 */
+function addAccumulatedFee(map, resource, amount, dieValues = null) {
+  if (!(amount > 0)) return;
+  const parts = accumulatedFeeParts(map);
+  parts[resource] = (parts[resource] || 0) + amount;
+  map.accumulatedFeeParts = parts;
+  map.accumulatedFee = Object.values(parts).reduce((a, b) => a + b, 0);
+  const kinds = Object.keys(parts);
+  map.accumulatedFeeResource = kinds.length === 1 ? kinds[0] : 'MIXED';
+  if (dieValues && dieValues.length) map.accumulatedFeeDice = [...(map.accumulatedFeeDice || []), ...dieValues];
+}
+function clearAccumulatedFee(map) {
+  map.accumulatedFee = 0;
+  map.accumulatedFeeParts = null;
+  map.accumulatedFeeDice = [];
+}
+
+/** 目を決めた白ダイスを1個もらう(使用料の白ダイスの回収、2026-12-30)。上限はふつうの白ダイスと同じ(超えた分はなくなる)。 */
+function grantWhiteDieWithValue(state, index, player, value) {
+  const whiteDiceCapRule = getPassiveRules(state, index, player.id, 'WHITE_DICE_CAP')[0];
+  const cap = whiteDiceCapRule ? whiteDiceCapRule.amount : player.whiteDiceCap;
+  if (whiteDiceCount(player) < cap) {
+    const die = createDie(nextDieId(state), 'WHITE');
+    die.value = value;
+    player.dice.push(die);
+    return true;
+  }
+  state.whiteOverflowEvents.push(player.id);
+  return false;
+}
+
+/** 手番の終わりに払う使用料で、払う人が選べるもの (2026-12-30, per user 回答): 元老院LV2の「色資源」は赤〇・青〇・黄〇のどれで
+ * 払うか(毎回選ぶ画面を出す -- 持っている色が2つ以上の時)、訓練場LV2の「wD」はどの白ダイスで払うか(置いていない白ダイスの目が
+ * 2種類以上の時。同じ目は1つにまとめる)。選べる物が無い・1つだけの時はnull。
+ * @returns {{kind:'COLOR'|'wD', choices:(string)[]}|null} choices: COLOR は 'A'/'B'/'C'、wD はダイスのid */
+function feePaymentChoiceOptions(state, index, playerId) {
+  const player = getPlayer(state, playerId);
+  if (!player || !player.pendingFee) return null;
+  const resource = feeResource(player.pendingFee);
+  if (resource === 'COLOR') {
+    const colors = ['A', 'B', 'C'].filter((r) => (player.resources[r] || 0) > 0);
+    return colors.length >= 2 ? { kind: 'COLOR', choices: colors } : null;
+  }
+  if (resource === 'wD') {
+    const seen = new Set();
+    const ids = [];
+    for (const d of unplacedWhiteDiceForFee(player)) {
+      if (seen.has(d.value)) continue;
+      seen.add(d.value);
+      ids.push(d.id);
+    }
+    return ids.length >= 2 ? { kind: 'wD', choices: ids } : null;
+  }
+  return null;
+}
+/** 使用料に払える白ダイス(置いていない白ダイス。パスした物も手元にあるので含める)。目の小さい順。 */
+function unplacedWhiteDiceForFee(player) {
+  return player.dice.filter((d) => d.kind === 'WHITE' && d.placedMapId === null)
+    .sort((a, b) => (Number(a.value) || 0) - (Number(b.value) || 0));
+}
+
 function hasPowerBrokerAbility(state, index, playerId) {
   const player = getPlayer(state, playerId);
   if (!player.jobCardId) return false;
@@ -466,10 +541,11 @@ function applyPowerBrokerGameEndTopUp(state, index) {
  * foresight the AI's shallow search keeps failing at for the same reason the old 権力者 K->A conversion
  * did; an automatic PAYMENT-TIME substitution needs no such foresight, same as Z->ABC/権力者's A<-K
  * above): real K first, then A/B/C/Z cover any shortfall (Z included same day, per user follow-up:
- * "Zも同様にして"). Non-権力者 players drain whichever of A/B/C/Z they currently hold the MOST of first
+ * "Zも同様にして"). Non-権力者 players drain whichever of A/B/C they currently hold the MOST of first
  * ("多い資源から使われる"); 権力者 owners drain A first specifically (symmetric with their own A<-K
- * substitution just above), falling back to the same most-first order (among B/C/Z) for any shortfall
- * still remaining after A runs out. 孤児院/AREA010's own CHANGE(K,VP,n) action spends K through this
+ * substitution just above), falling back to the same most-first order (among B/C) for any shortfall
+ * still remaining after A runs out. Z always comes last, however much of it is held (2026-12-30, per
+ * user "一番多いので払う Zは除外" / "常に A＜Z B＜Z C<Z"). 孤児院/AREA010's own CHANGE(K,VP,n) action spends K through this
  * exact path (see runChange's own scaledPay), so this also lets a player sitting on plenty of A/B/C/Z
  * but little K actually use it.
  * @returns {{ok:true, items:{resource:string,count:number}[]}|{ok:false, resource:string}}
@@ -504,9 +580,12 @@ function resolvePayment(state, index, playerId, items) {
       if (kUsed > 0) resolved.push({ resource: 'K', count: kUsed });
       let shortfall = item.count - kUsed;
       if (shortfall > 0) {
+        // 人脈(Z)は一番多くても最後 (2026-12-30, per user「一番多いので払う Zは除外」「常に A＜Z B＜Z C<Z」、
+        // バグ報告「商人タップするならC→Kやった方がいい」: 黄9・人脈13で晩餐会(〇10)を取ると人脈から払っていた)。
+        // 赤〇・青〇・黄〇の多い順(同じ数なら赤・青・黄)、権力者は赤〇が先、足りない分だけ人脈。
         const order = powerBroker
-          ? ['A', ...['B', 'C', 'Z'].sort((a, b) => colorPool[b]() - colorPool[a]())]
-          : ['A', 'B', 'C', 'Z'].sort((a, b) => colorPool[b]() - colorPool[a]());
+          ? ['A', ...['B', 'C'].sort((a, b) => colorPool[b]() - colorPool[a]()), 'Z']
+          : [...['A', 'B', 'C'].sort((a, b) => colorPool[b]() - colorPool[a]()), 'Z'];
         for (const r of order) {
           if (shortfall <= 0) break;
           const used = Math.min(colorPool[r](), shortfall);
@@ -1806,9 +1885,24 @@ function collectUsageFee(state, index, context, mapId) {
   if (map.accumulatedFee <= 0) return { success: false, reason: 'NO_FEE_TO_COLLECT' };
   const amount = map.accumulatedFee;
   const resource = map.accumulatedFeeResource || 'K';
-  map.accumulatedFee = 0;
-  grantResourceAndEmitGet(state, index, context, resource, amount);
-  return { success: true, amount, resource };
+  const parts = accumulatedFeeParts(map);
+  const dieValues = [...(map.accumulatedFeeDice || [])];
+  clearAccumulatedFee(map);
+  // 内訳ごとに受け取る (2026-12-30、accumulatedFeeParts参照)。白ダイスは目のまま、すぐ使える白ダイスになる
+  // (per user 回答「すぐ使える白ダイス」-- 上限を超えた分はなくなる)。
+  for (const r of Object.keys(parts)) {
+    if (r === 'wD') {
+      const owner = getPlayer(state, context.playerId);
+      for (let i = 0; i < parts[r]; i++) {
+        const value = i < dieValues.length ? dieValues[i] : rollDie(state.rng);
+        if (grantWhiteDieWithValue(state, index, owner, value)) emitAndResolve(state, index, context, 'GET', 'wD');
+      }
+    } else {
+      grantResourceAndEmitGet(state, index, context, r, parts[r]);
+    }
+  }
+  // ふつうの使用料は今まで通り {success, amount, resource}。違う資源が混ざる時・白ダイスの時だけ内訳も返す。
+  return resource === 'MIXED' || resource === 'wD' ? { success: true, amount, resource, parts, dieValues } : { success: true, amount, resource };
 }
 
 /** Untaps every free action for every player. Call once at ROUND end (not per-turn). */
@@ -2098,6 +2192,18 @@ function turnEndOrderPreferred(opts) {
   return a === o ? null : a > o;
 }
 
+/** 払った使用料(planPendingFeePaymentの結果)をエリアに足す。ふつうの使用料は足りなくても全部の数(今まで通り)。
+ * 「色資源」は払った資源のまま、「wD」は払った白ダイスを目のまま(払えなかった分はたまらない)。 */
+function addPaidFeeToMap(map, plan) {
+  if (plan.resource === 'COLOR') {
+    for (const r of Object.keys(plan.pay)) addAccumulatedFee(map, r, plan.pay[r]);
+  } else if (plan.resource === 'wD') {
+    addAccumulatedFee(map, 'wD', (plan.dieValues || []).length, plan.dieValues || []);
+  } else {
+    addAccumulatedFee(map, plan.resource, plan.amount);
+  }
+}
+
 /** 手番の終わりに払う使用料(player.pendingFee)の払い方 (2026-12-26、applyTurnEndから切り出した)。資源は変えない。
  * {amount, resource, pay: {資源: 払う数}, shortfall: 足りない数(1つにつき-1VP)}。pendingFeeが無ければnull。
  * AIの評価(evaluator.jsの#stateWithFeeSettled)も、手番の途中の盤面をこれと同じ払い方で精算してから点をつける。 */
@@ -2113,6 +2219,32 @@ function planPendingFeePayment(state, index, player) {
   // VPの使用料 (2026-12-28, per user回答「VPから直接減らす」): 人脈では払えず、VPが足りなくてもそのまま減らす(マイナスになる)。
   // 「使用料を支払えず」の-VPではないので shortfall は0。
   if (resource === 'VP') return { amount, resource, pay: { VP: amount }, shortfall: 0 };
+  // 訓練場LV2の「wD」(2026-12-30, per user「手元のおいていないｗDを払う 払えなければ置けない ダイス目はそのまま」+ 回答
+  // 「手番の終わりに払う」「払う人が選ぶ」): 置いていない白ダイスで払う(player.feePaymentChoice のダイス、無ければ目の小さい方から)。
+  // 置く時に払える白ダイスがあるか確かめている(board.whiteDieFeeUnpayable)ので、ふつうは足りなくならない。足りない分は-1VP。
+  if (resource === 'wD') {
+    const whites = unplacedWhiteDiceForFee(player);
+    const chosen = whites.find((d) => d.id === player.feePaymentChoice);
+    const ordered = chosen ? [chosen, ...whites.filter((d) => d !== chosen)] : whites;
+    const dice = ordered.slice(0, amount);
+    return { amount, resource, pay: dice.length ? { wD: dice.length } : {}, dieIds: dice.map((d) => d.id), dieValues: dice.map((d) => d.value), shortfall: amount - dice.length };
+  }
+  // 元老院LV2の「色資源」(2026-12-30, per user「1番 だが 選べるように」+ 回答「毎回えらぶ画面を出す」): 赤〇・青〇・黄〇のどれか
+  // (player.feePaymentChoice の色、無ければ一番多い色 -- 同じなら赤・青・黄の順)、足りなければほかの色(多い順)、その次に人脈、
+  // それでも足りない1つにつき-1VP。払った資源のまま支配者のエリアにたまる。
+  if (resource === 'COLOR') {
+    const res = player.resources;
+    const byMost = ['A', 'B', 'C'].filter((r) => (res[r] || 0) > 0).sort((a, b) => (res[b] || 0) - (res[a] || 0));
+    const first = byMost.includes(player.feePaymentChoice) ? player.feePaymentChoice : byMost[0];
+    const order = [...(first ? [first] : []), ...byMost.filter((r) => r !== first), 'Z'];
+    const pay = {};
+    let rest = amount;
+    for (const r of order) {
+      const paid = Math.min(rest, res[r] || 0);
+      if (paid > 0) { pay[r] = paid; rest -= paid; }
+    }
+    return { amount, resource, pay, shortfall: rest };
+  }
   const payFrom = resource === 'K' ? ['K']
     : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, player.id)
       ? ['K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))] : [])];
@@ -2143,8 +2275,13 @@ function applyTurnEnd(state, index, playerId) {
   // note on why K itself isn't part of that check). Whatever K is missing is paid via VP instead (1 VP per
   // missing 1K, per user spec) -- the map's owner still gets the fee's full amount either way.
   if (player.pendingFee) {
-    const { amount, resource, pay, shortfall } = planPendingFeePayment(state, index, player);
-    for (const r of Object.keys(pay)) player.resources[r] -= pay[r];
+    const plan = planPendingFeePayment(state, index, player);
+    const { amount, resource, pay, shortfall } = plan;
+    for (const r of Object.keys(pay)) {
+      if (r === 'wD') player.dice = player.dice.filter((d) => !plan.dieIds.includes(d.id)); // 白ダイスで払う(目のままエリアへ)
+      else player.resources[r] -= pay[r];
+    }
+    player.feePaymentChoice = null;
     if (shortfall > 0) {
       player.resources.VP = (player.resources.VP || 0) - shortfall;
       // 人生の記録: 使用料を払えなかった分の-VP(ラウンドごとに「使用料を支払えず（-nVP）」、2026-12-05)。
@@ -2152,10 +2289,7 @@ function applyTurnEnd(state, index, playerId) {
     }
     const map = state.maps[player.pendingFee.mapId];
     // 異端者の使用料は捨てる (2026-12-13、board.chargeHereticFee参照) -- エリアには置かない。
-    if (!player.pendingFee.discard) {
-      map.accumulatedFee += amount;
-      map.accumulatedFeeResource = resource; // 回収するとその資源のまま受け取る (per user回答)
-    }
+    if (!player.pendingFee.discard) addPaidFeeToMap(map, plan); // 回収するとその資源のまま受け取る (per user回答)
     player.pendingFee = null;
   }
   // パンとサーカス(TURNENDがCHANGE(nANY,...))は、ほかのターン終了時の効果の後・心配の判定の後に払う
@@ -2590,6 +2724,11 @@ module.exports = {
   canEndTurn,
   applyTurnEnd,
   planPendingFeePayment,
+  addPaidFeeToMap,
+  accumulatedFeeParts,
+  addAccumulatedFee,
+  feePaymentChoiceOptions,
+  unplacedWhiteDiceForFee,
   turnEndOrderOptions,
   turnEndOrderAutoChoice,
   turnEndOrderPreferred,

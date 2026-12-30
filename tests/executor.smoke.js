@@ -920,8 +920,8 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   check('...final resources', player.resources, { K: 0, A: 0, B: 0, C: 1, Z: 0, VP: 0, BZ: 0 });
 }
 {
-  // Z now covers a K shortfall too, same "whichever is largest" rule as A/B/C -- here Z is the biggest
-  // pile, so it gets drained before the smaller A/B/C (all tied at 1).
+  // Z covers a K shortfall too, but always AFTER A/B/C however much Z is held (2026-12-30, per user
+  // 「一番多いので払う Zは除外」「常に A＜Z B＜Z C<Z」) -- A/B/C (1 each) go first, Z covers the rest.
   const state = freshState();
   const player = getPlayerRef(state, 'P1');
   player.resources.K = 5;
@@ -930,8 +930,8 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   player.resources.C = 1;
   player.resources.Z = 20;
   const result = executor.payCostList(state, index, 'P1', [{ resource: 'K', count: 10 }]);
-  check('K shortfall (5) covered by Z (largest pile), A/B/C left untouched', result.success, true);
-  check('...final resources', player.resources, { K: 0, A: 1, B: 1, C: 1, Z: 15, VP: 0, BZ: 0 });
+  check('K shortfall (5) covered by A/B/C first, then Z (even though Z is the largest pile)', result.success, true);
+  check('...final resources', player.resources, { K: 0, A: 0, B: 0, C: 0, Z: 18, VP: 0, BZ: 0 });
 }
 {
   // Real K alone already covers the cost -- A/B/C/Z stay untouched (real-first, same order as every

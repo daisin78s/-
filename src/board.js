@@ -78,10 +78,23 @@ function parseFee(value) {
   if (typeof value === 'number') return value > 0 ? { resource: 'K', amount: value } : null;
   // VP (2026-12-28, per user「酒場孤児院変えました」: 孤児院LV1=VP・LV2=2VP): 使った人のVPから直接減らす(人脈では払えない、
   // 0でもマイナスになる)。たまったVPは今の使用料と同じく支配している人が回収する (executor.planPendingFeePayment参照)。
-  const match = /^(\d*)\s*(VP|[KABCZ])$/.exec(String(value || '').trim());
+  // wD・色資源 (2026-12-30, per user「元老院 訓練場変更しました」: 訓練場LV2=wD、元老院LV2=色資源): wD は置いていない白ダイスを
+  // 目のまま払う、色資源('COLOR')は赤〇・青〇・黄〇のどれか(executor.planPendingFeePayment参照)。
+  const match = /^(\d*)\s*(VP|wD|色資源|[KABCZ])$/.exec(String(value || '').trim());
   if (!match) return null;
   const amount = match[1] ? Number(match[1]) : 1;
-  return amount > 0 ? { resource: match[2], amount } : null;
+  const resource = match[2] === '色資源' ? 'COLOR' : match[2];
+  return amount > 0 ? { resource, amount } : null;
+}
+
+/** 白ダイスの使用料(訓練場LV2の「wD」)を払えないので置けない時 true (2026-12-30, per user「払えなければ置けない」)。
+ * 払えるのは置いていない白ダイス(今置くダイス placingDieIds は除く)。feeRow は異端者の時のエリアの行(wouldOweFee参照)。 */
+function whiteDieFeeUnpayable(state, index, map, playerId, feeRow, placingDieIds) {
+  const fee = wouldOweFee(index, map, playerId, feeRow);
+  if (!fee || fee.resource !== 'wD') return false;
+  const player = state.players.find((p) => p.id === playerId);
+  const have = executor.unplacedWhiteDiceForFee(player).filter((d) => !placingDieIds.includes(d.id)).length;
+  return have < fee.amount;
 }
 
 /** Sets player.pendingFee (see its own doc in game-state.js) if placing on mapId right now means using
@@ -436,6 +449,7 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // 2026-12-09, per user のエクセル「色ダイスを置いたとき」: 色ダイスなら目に関係なく発動、白ダイスは発動しない。
   const hereticRow = hereticDieQualifies(die) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
+  if (whiteDieFeeUnpayable(state, index, map, context.playerId, hereticRow, [die.id])) return { success: false, reason: 'NO_WHITE_DIE_FOR_FEE' };
 
   const actionContext = context;
   // 訓練場LV1/LV2 (2026-08-25) -- see TRAINING_GROUND_COLOR_DIE_CAP's own doc. Set on actionContext (not
@@ -1082,6 +1096,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
   const resolvedAreaRow = hereticRow || areaRow;
   // 怠惰 (2026-11-02) -- see isLazyTrainingGroundBlocked's own doc.
   if (isLazyTrainingGroundBlocked(state, index, playerId, resolvedAreaRow.ID)) return { success: false, reason: 'LAZY_TRAINING_GROUND' };
+  if (whiteDieFeeUnpayable(state, index, map, playerId, hereticRow, dice.map((d) => d.id))) return { success: false, reason: 'NO_WHITE_DIE_FOR_FEE' };
 
   // AREA009C/B's own ACTION grants a trailing bonus after BUILD() (e.g. "BUILD();ADD(2K,BZ)" at LV2) --
   // same shape resolveProgramOrBuild/wouldAreaActionHaveEffect already special-case for the single-die
@@ -1280,6 +1295,7 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   // 2026-12-09: 色ダイスの☆だけ (hereticDieQualifies)。
   const hereticRow = hereticDieQualifies(die) ? hereticBorrowedAreaRow(state, index, context, map) : null;
   const resolvedAreaRow = hereticRow || areaRow;
+  if (whiteDieFeeUnpayable(state, index, map, context.playerId, hereticRow, [die.id])) return { success: false, reason: 'NO_WHITE_DIE_FOR_FEE' };
 
   const eligibleIndexes = [];
   for (let i = 0; i < requirements.length; i++) {
@@ -2420,6 +2436,7 @@ module.exports = {
   canAffordFee,
   planFeeConversion,
   parseFee,
+  whiteDieFeeUnpayable,
   resolveBuild,
   restockShop,
   compactShop,

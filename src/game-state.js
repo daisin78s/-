@@ -250,6 +250,7 @@ function createPlayer(id, name, color = null) {
     blockedBuildCategoriesThisTurn: [],
     monumentDiceDiscountThisTurn: 0,
     pendingFee: null,
+    feePaymentChoice: null, // 使用料の払い方を選んだ物(色資源の色 'A'/'B'/'C'、wDのダイスid)。画面かAIがターン終了の直前に置く (2026-12-30)
     bardEmblemUnitsGranted: 0,
     orphanageVpGained: 0,
     trainingGroundDominationOk: null,
@@ -345,7 +346,7 @@ function createCardInstance(faceCardId) {
  */
 function createMapState(mapId, initialAreaId) {
   return {
-    mapId, currentAreaId: initialAreaId, slots: [], accumulatedFee: 0, accumulatedFeeResource: null, feeOwnerId: null, discardedTurnOrderEntries: [],
+    mapId, currentAreaId: initialAreaId, slots: [], accumulatedFee: 0, accumulatedFeeResource: null, accumulatedFeeParts: null, accumulatedFeeDice: [], feeOwnerId: null, discardedTurnOrderEntries: [],
     // 異端者/JOB006B (2026-10-12) -- playerId of whoever most recently self-charged into accumulatedFee
     // via board.chargeHereticFee, or null if the current accumulatedFee (if any) isn't from that ability.
     // Checked/cleared by executor.runSetCurrentArea: if a NEW real owner turns out to be this same player,
