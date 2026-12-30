@@ -1,6 +1,7 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-30","ver":"1.5055","id":"AREA007C","name":"エリア 訓練場LV2","kind":"変更","changes":[{"label":"スロット1","before":"ANY","after":"EX"},{"label":"使用料","before":"白ダイス1個","after":"〇2個"}]},
 {"date": "2026-12-30", "ver": "1.5001", "id": "AREA009C", "name": "エリア 元老院LV2", "kind": "変更", "changes": [{"label": "使用料", "before": "人脈1個", "after": "色資源1個（赤〇・青〇・黄〇のどれか）"}]},
 {"date": "2026-12-30", "ver": "1.5001", "id": "AREA007C", "name": "エリア 訓練場LV2", "kind": "変更", "changes": [{"label": "スロット1", "before": "EX", "after": "ANY"}, {"label": "使用料", "before": "〇2個", "after": "白ダイス1個"}]},
 {"date": "2026-12-30", "ver": "1.4964", "id": "JOB009", "name": "地主", "kind": "変更", "changes": [{"label": "効果", "before": "支配者のいるエリアにダイスを配置した時〇を得る\nそのエリアに自分の色ダイスがすでにあるならさらにその数だけVPを得る", "after": "支配者のいるエリアにダイスを配置した時〇を得る\nそのエリアが自分の支配するエリアならさらに1VP得る"}]},

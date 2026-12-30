@@ -3405,31 +3405,36 @@ function withWildcardOwner(state) {
   check('parseFee: 色資源 -> COLOR', board.parseFee('色資源'), { resource: 'COLOR', amount: 1 });
 }
 {
+  // 訓練場LV2の使用料はwDから2Kに戻した(2026-12-30「訓練場戻しました」)。wDの使用料の仕組みはコードに残すので、
+  // ここでは使用料をwD・スロット1をANYにした訓練場LV2をテストの中だけで使う。
+  const wdData = withCourtierTestRow(loadGameData(path.join(__dirname, '..', 'data', 'game.json')));
+  Object.assign(wdData.AREA.find((r) => r.ID === 'AREA007C'), { SLOT1: 'ANY', fee: 'wD' });
+  const wdIndex = buildDataIndex(wdData);
   const giveWhite = (state, id, value) => { const d = createDie(`w-${id}-${value}-${Math.random()}`, 'WHITE'); d.value = value; player(state, id).dice.push(d); return d; };
   // 白ダイスが無いと、ほかの人の訓練場LV2には置けない
   let state = freshStateWithShops();
   state.maps['MAP007'] = mapWithArea('MAP007', 'AREA007C', 3, 'P2');
   let d1 = giveDie(state, 'P1', 3);
-  check('wD fee: no unplaced white die -> cannot place', board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP007', 0), { success: false, reason: 'NO_WHITE_DIE_FOR_FEE' });
+  check('wD fee: no unplaced white die -> cannot place', board.placeDice(state, wdIndex, { playerId: 'P1' }, d1.id, 'MAP007', 0), { success: false, reason: 'NO_WHITE_DIE_FOR_FEE' });
   // 置く白ダイスそのものでは払えない
   const onlyWhite = giveWhite(state, 'P1', 4);
-  check('wD fee: the white die being placed cannot also pay the fee', board.placeDice(state, index, { playerId: 'P1' }, onlyWhite.id, 'MAP007', 0).reason, 'NO_WHITE_DIE_FOR_FEE');
+  check('wD fee: the white die being placed cannot also pay the fee', board.placeDice(state, wdIndex, { playerId: 'P1' }, onlyWhite.id, 'MAP007', 0).reason, 'NO_WHITE_DIE_FOR_FEE');
   // 白ダイスがあれば置けて、手番の終わりに払う。目はそのままエリアにたまり、支配者が回収するとすぐ使える白ダイスになる
   state = freshStateWithShops();
   state.maps['MAP007'] = mapWithArea('MAP007', 'AREA007C', 3, 'P2');
   d1 = giveDie(state, 'P1', 3);
   const w2 = giveWhite(state, 'P1', 2);
   const w6 = giveWhite(state, 'P1', 6);
-  const r = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP007', 0);
+  const r = board.placeDice(state, wdIndex, { playerId: 'P1' }, d1.id, 'MAP007', 0);
   check('wD fee: placement succeeds with a white die in hand', r.success, true);
   check('...pendingFee is 1 white die', player(state, 'P1').pendingFee, { mapId: 'MAP007', resource: 'wD', amount: 1 });
-  check('...2 different white dice -> the payer chooses', executor.feePaymentChoiceOptions(state, index, 'P1'), { kind: 'wD', choices: [w2.id, w6.id] });
+  check('...2 different white dice -> the payer chooses', executor.feePaymentChoiceOptions(state, wdIndex, 'P1'), { kind: 'wD', choices: [w2.id, w6.id] });
   player(state, 'P1').feePaymentChoice = w6.id;
-  executor.applyTurnEnd(state, index, 'P1');
+  executor.applyTurnEnd(state, wdIndex, 'P1');
   check('...the chosen white die (6) was paid', player(state, 'P1').dice.filter((d) => d.kind === 'WHITE').map((d) => d.value), [2]);
   check('...it sits in the area with its value', [state.maps['MAP007'].accumulatedFee, state.maps['MAP007'].accumulatedFeeResource, state.maps['MAP007'].accumulatedFeeDice], [1, 'wD', [6]]);
   const before = player(state, 'P2').dice.filter((d) => d.kind === 'WHITE').length;
-  const c = executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP007');
+  const c = executor.collectUsageFee(state, wdIndex, { playerId: 'P2' }, 'MAP007');
   check('...owner collects it', c.success, true);
   const p2White = player(state, 'P2').dice.filter((d) => d.kind === 'WHITE');
   check('...as an unplaced white die keeping its value 6', [p2White.length - before, p2White[p2White.length - 1].value, p2White[p2White.length - 1].placedMapId], [1, 6, null]);
@@ -3438,7 +3443,7 @@ function withWildcardOwner(state) {
   const s2 = freshStateWithShops();
   giveWhite(s2, 'P1', 3); giveWhite(s2, 'P1', 3);
   player(s2, 'P1').pendingFee = { mapId: 'MAP007', resource: 'wD', amount: 1 };
-  check('wD fee: same values only -> no choice', executor.feePaymentChoiceOptions(s2, index, 'P1'), null);
+  check('wD fee: same values only -> no choice', executor.feePaymentChoiceOptions(s2, wdIndex, 'P1'), null);
 }
 {
   const fresh = (res) => {
