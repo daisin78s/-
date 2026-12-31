@@ -1,6 +1,9 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2026-12-31","ver":"1.5103","id":"C004B","name":"貴族LV2","kind":"強化","changes":[{"label":"効果","before":"タップすると赤〇2個〇2個を得る","after":"タップすると赤〇4個を得る"}]},
+{"date":"2026-12-31","ver":"1.5103","id":"C005B","name":"哲学者LV2","kind":"強化","changes":[{"label":"効果","before":"タップすると青〇2個〇2個を得る","after":"タップすると青〇4個を得る"}]},
+{"date":"2026-12-31","ver":"1.5103","id":"C006B","name":"金貸しLV2","kind":"強化","changes":[{"label":"効果","before":"タップすると黄〇2個〇2個を得る","after":"タップすると黄〇4個を得る"}]},
 {"date":"2026-12-30","ver":"1.5055","id":"AREA007C","name":"エリア 訓練場LV2","kind":"変更","changes":[{"label":"スロット1","before":"ANY","after":"EX"},{"label":"使用料","before":"白ダイス1個","after":"〇2個"}]},
 {"date": "2026-12-30", "ver": "1.5001", "id": "AREA009C", "name": "エリア 元老院LV2", "kind": "変更", "changes": [{"label": "使用料", "before": "人脈1個", "after": "色資源1個（赤〇・青〇・黄〇のどれか）"}]},
 {"date": "2026-12-30", "ver": "1.5001", "id": "AREA007C", "name": "エリア 訓練場LV2", "kind": "変更", "changes": [{"label": "スロット1", "before": "EX", "after": "ANY"}, {"label": "使用料", "before": "〇2個", "after": "白ダイス1個"}]},
