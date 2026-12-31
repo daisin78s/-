@@ -168,6 +168,21 @@ function clownJobBonus(jobId) {
   return jobId === CLOWN_JOB_BONUS.jobId ? CLOWN_JOB_BONUS.bonus : 0;
 }
 
+// 権力者(JOB005)は、ジョブを選ぶ時に通常カードのショップに図書館の支配が見えていなければ-20、図書館の支配も酒場の支配も
+// 見えていなければ-40 (2026-12-31, per user「図書館が見えてなければ-20 両方見えていなければ-40」。前に教わった「酒場の支配か
+// 図書館の支配が見えてると権力者に行きやすいが どちらも見えてないとつらい 必ずしもそれらを自分でとる必要はなく ほかの人に
+// とってもらって 強化されたエリアに行けばいい」)。酒場の支配だけ見えていない時は引かない。見るのはその時点のショップの枠だけ。
+const POWER_NEEDS_SHOP = { jobId: 'JOB005', libraryFaceId: 'A002A', tavernFaceId: 'A006A', libraryMissing: 20, bothMissing: 40 };
+function powerShopPenalty(state, jobId) {
+  if (jobId !== POWER_NEEDS_SHOP.jobId) return 0;
+  const slots = Object.values((state.shops && state.shops.NORMAL && state.shops.NORMAL.slots) || {});
+  const library = slots.includes(POWER_NEEDS_SHOP.libraryFaceId);
+  const tavern = slots.includes(POWER_NEEDS_SHOP.tavernFaceId);
+  if (!library && !tavern) return POWER_NEEDS_SHOP.bothMissing;
+  if (!library) return POWER_NEEDS_SHOP.libraryMissing;
+  return 0;
+}
+
 function architectHighDiceBonus(state, playerId, jobId) {
   if (jobId !== ARCHITECT_HIGH_DICE.jobId) return 0;
   const player = state.players.find((p) => p.id === playerId);
@@ -219,6 +234,7 @@ function pickJob(state, index, playerId, synergyTable2, moveGenerator, simulator
     }
     jobValue += architectHighDiceBonus(state, playerId, jobId);
     jobValue += clownJobBonus(jobId);
+    jobValue -= powerShopPenalty(state, jobId);
     if (jobValue > bestValue) {
       bestValue = jobValue;
       bestJobIds = [jobId];
@@ -250,6 +266,6 @@ function pickConFace(state, index, playerId, jobId, synergyTable2, rngState) {
   return values[0] > values[1] ? 'A' : 'B';
 }
 
-module.exports = { pickResourceCards, pickJob, pickConFace, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus, CLOWN_JOB_BONUS, clownJobBonus };
+module.exports = { pickResourceCards, pickJob, pickConFace, COOK_NEEDS_FARM, ARCHITECT_HIGH_DICE, architectHighDiceBonus, CLOWN_JOB_BONUS, clownJobBonus, POWER_NEEDS_SHOP, powerShopPenalty };
 
 })();

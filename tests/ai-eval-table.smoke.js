@@ -110,6 +110,13 @@ check('...while its own 2R (not pinned) passes through unchanged', evalValue(bui
   check('ほかのジョブには足さない', smart.architectHighDiceBonus(withDice([6, 6, 6]), 'P1', 'JOB012'), 0);
   check('道化師はジョブ選びで+10', smart.clownJobBonus('JOB003'), 10);
   check('道化師の+10はほかのジョブに足さない', smart.clownJobBonus('JOB012'), 0);
+  // 権力者(JOB005): ショップに図書館の支配が無ければ-20、図書館の支配も酒場の支配も無ければ-40 (2026-12-31)。
+  const withShop = (faces) => ({ shops: { NORMAL: { slots: Object.fromEntries(faces.map((f, i) => ['SHOP10' + (i + 1), f])) } } });
+  check('権力者: 図書館も酒場も見えていれば0', smart.powerShopPenalty(withShop(['A002A', 'A006A', 'B001A']), 'JOB005'), 0);
+  check('権力者: 図書館だけ見えていれば0', smart.powerShopPenalty(withShop(['A002A', 'B001A']), 'JOB005'), 0);
+  check('権力者: 酒場だけ見えていれば-20', smart.powerShopPenalty(withShop(['A006A', 'B001A']), 'JOB005'), 20);
+  check('権力者: どちらも見えていなければ-40', smart.powerShopPenalty(withShop(['B001A', 'C001A']), 'JOB005'), 40);
+  check('権力者の-20/-40はほかのジョブに引かない', smart.powerShopPenalty(withShop(['B001A']), 'JOB012'), 0);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);
