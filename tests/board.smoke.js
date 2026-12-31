@@ -3475,5 +3475,22 @@ function withWildcardOwner(state) {
   check('COLOR fee: one color only -> no choice', executor.feePaymentChoiceOptions(fresh({ C: 3, Z: 4 }), index, 'P1'), null);
 }
 
+{
+  // 道化師(JOB003): 🎲を獲得した時1VP (取った時の🎲も、2026-12-31)。色ダイスは上限を超えると何ももらえずになくなる(白ダイスにならない)。
+  const state = freshStateWithShops();
+  state.jobPool = ['JOB003', 'JOB001'];
+  const p = player(state, 'P1');
+  setup.chooseJob(state, index, 'P1', 'JOB003');
+  check('道化師: 取った時の🎲で1VP', [p.resources.VP || 0, p.dice.filter((d) => d.kind === 'WHITE').length], [1, 1]);
+  executor.runProgram(state, index, { playerId: 'P1' }, 'ADD(2wD)');
+  check('道化師: 🎲2個で2VP', [p.resources.VP || 0, p.dice.filter((d) => d.kind === 'WHITE').length], [3, 3]);
+  executor.runProgram(state, index, { playerId: 'P1' }, 'ADD(D)');
+  check('道化師: 色ダイスではVPなし', p.resources.VP || 0, 3);
+  const q = player(state, 'P2');
+  for (let i = 0; i < 5; i++) giveDie(state, 'P2', 3);
+  executor.runProgram(state, index, { playerId: 'P2' }, 'ADD(2D)');
+  check('色ダイスの上限を超えた分はなくなる(白ダイスにならない)', [q.dice.filter((d) => d.kind === 'COLOR').length, q.dice.filter((d) => d.kind === 'WHITE').length], [5, 0]);
+}
+
 console.log(`\n${passCount} passed, ${failCount} failed`);
 process.exit(failCount > 0 ? 1 : 0);

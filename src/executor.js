@@ -157,7 +157,8 @@ function whiteDiceCount(player) {
 }
 
 /**
- * Grants one die, applying the overflow-conversion chain (color -> white -> 2K).
+ * Grants one die. A color die past the color cap is simply lost (2026-12-31 -- it used to become a white
+ * die); a white die past the white cap is lost too.
  * A die is rolled once, immediately when gained. If still unplaced in hand at
  * round end it's rerolled in bulk along with every other unplaced die of
  * either kind (confirmed 2026-08-12, see turn-flow.js's rerollDiceForNextRound) --
@@ -183,9 +184,9 @@ function grantOneDie(state, index, player, kind, dieIdFactory, colorDiceCapOverr
       const die = createDie(dieIdFactory(), 'COLOR');
       die.value = rollDie(state.rng);
       player.dice.push(die);
-    } else {
-      grantOneDie(state, index, player, 'WHITE', dieIdFactory);
     }
+    // 上限を超えた色ダイスは、何ももらえずになくなる (2026-12-31, per user「色ダイスが白ダイスになるルールはもうない
+    // 間違えないように削除して」)。以前は白ダイスになっていた。
     return;
   }
   // kind === 'WHITE'. whiteDiceCapFor: player.whiteDiceCap itself is never mutated (stays a fixed 5 for
