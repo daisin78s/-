@@ -3046,8 +3046,9 @@ function withWildcardOwner(state) {
   const d1 = giveDie(state, 'P1', 4);
   const d2 = giveDie(state, 'P1', 5);
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [d1.id, d2.id], board.CASTLE_MAP_ID);
-  check('Group placement of 2 ☆ dice is refused outright', result, { success: false, reason: 'WILDCARD_GROUP_NOT_ALLOWED' });
-  check('...neither die was actually placed', [d1.placedMapId, d2.placedMapId], [null, null]);
+  // 2026-12-31, per user「ダイス2個置いたら 7-12まで選べる」: まとめて置けるようになった(☆は1個6、6+6=12でM001に届く)。
+  check('Group placement of 2 ☆ dice now builds a >=12 monument', [result.success, result.actionResult.pendingBuild.buildValue, result.actionResult.pendingBuild.candidates.map((c) => c.faceId)], [true, 12, ['M001']]);
+  check('...both dice were placed', [d1.placedMapId, d2.placedMapId], [board.CASTLE_MAP_ID, board.CASTLE_MAP_ID]);
 }
 {
   // Regression (2026-08-23, per user report: forced-fallback ☆ placements at 元老院/王宮 could never
@@ -3190,7 +3191,8 @@ function withWildcardOwner(state) {
   const d1 = giveDie(state, 'P1', 3);
   const d2 = giveDie(state, 'P1', 4);
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [d1.id, d2.id], board.CASTLE_MAP_ID);
-  check('Group placement of 2 ☆ dice is refused outright regardless of shop contents', result, { success: false, reason: 'WILDCARD_GROUP_NOT_ALLOWED' });
+  // 2026-12-31: まとめて置けるようになったので、1個で足りる街道(>=1)は出ず、2個が要るオベリスク(>=12)だけが候補。
+  check('2 ☆ dice: only the monument that needs both dice (M001, not M012)', result.actionResult.pendingBuild.candidates.map((c) => c.faceId), ['M001']);
 }
 
 // ---------------------------------------------------------------------------
@@ -3482,6 +3484,40 @@ function withWildcardOwner(state) {
   for (let i = 0; i < 5; i++) giveDie(state, 'P2', 3);
   executor.runProgram(state, index, { playerId: 'P2' }, 'ADD(2D)');
   check('色ダイスの上限を超えた分はなくなる(白ダイスにならない)', [q.dice.filter((d) => d.kind === 'COLOR').length, q.dice.filter((d) => d.kind === 'WHITE').length], [5, 0]);
+}
+
+{
+  // 道化師の☆ダイスのまとめ置き (2026-12-31, per user「ダイス2個置いたら 7-12まで選べる」+ 回答: 3個以上もよい・モニュメントだけ・
+  // 枠は☆1個の時と同じ決まり)。
+  const setupShop = (faces) => {
+    const state = freshStateWithShops();
+    withWildcardOwner(state);
+    Object.assign(player(state, 'P1').resources, { A: 20, B: 20, C: 20, K: 20, BZ: 20 });
+    for (const slotId of Object.keys(state.shops.M.slots)) state.shops.M.slots[slotId] = null;
+    faces.forEach((f, i) => { state.shops.M.slots['SHOP00' + (i + 1)] = f; });
+    return state;
+  };
+  let state = setupShop(['M006', 'M007', 'M402']); // テルマエ>=7, 中央広場>=6, 水道橋>=13
+  let ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 1)];
+  let r = board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
+  check('☆2個: 7以上のテルマエだけ(6の中央広場・13の水道橋は出ない)', r.actionResult.pendingBuild.candidates.map((c) => c.faceId), ['M006']);
+  state = setupShop(['M006', 'M402']);
+  ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 2), giveDie(state, 'P1', 3)];
+  r = board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
+  check('☆3個: 13以上の水道橋だけ', r.actionResult.pendingBuild.candidates.map((c) => c.faceId), ['M402']);
+  // 枠: 空いている枠に左詰め。空きが無ければ一番左の枠から外して置く(2個目は次の枠)。
+  state = setupShop(['M006']);
+  const castle = state.maps[board.CASTLE_MAP_ID];
+  castle.slots[0].push({ playerId: 'P2', dieId: 'x0', value: 3, seq: 1 });
+  ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 1)];
+  board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
+  check('☆2個: 空いている枠(2番目・3番目)に左詰め', [castle.slots[1].map((o) => o.dieId), castle.slots[2].map((o) => o.dieId), castle.slots[0].map((o) => o.dieId)], [[ds[0].id], [ds[1].id], ['x0']]);
+  state = setupShop(['M006']);
+  const castle2 = state.maps[board.CASTLE_MAP_ID];
+  castle2.slots.forEach((occ, i) => occ.push({ playerId: 'P2', dieId: 'y' + i, value: 3, seq: i + 1 }));
+  ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 1)];
+  const r2 = board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
+  check('☆2個: 全部埋まっていたら一番左と2番目のダイスを外して置く', [r2.success, castle2.slots[0].map((o) => o.dieId), castle2.slots[1].map((o) => o.dieId), castle2.slots[2].map((o) => o.dieId)], [true, [ds[0].id], [ds[1].id], ['y2']]);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);

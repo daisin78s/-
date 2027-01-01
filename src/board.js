@@ -988,7 +988,10 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
   // (2026-08-20/21: separate single-die placeWildcardDie actions can no longer reach that either, even
   // repeated onto the same slot -- see that function's own doc and evictSlotOccupants -- so this refusal
   // is now more about keeping the atomic-2-dice-at-once shortcut closed than about a remaining loophole.)
-  if (dieIsWildcard) return { success: false, reason: 'WILDCARD_GROUP_NOT_ALLOWED' };
+  // 2026-12-31, per user「ダイス2個置いたら 7-12まで選べる」+ 回答(3個以上もよい・モニュメントだけ・枠は☆1個の時と同じ決まり):
+  // 道化師も☆ダイスをまとめて置ける(上の「1個でしか使えない」をやめた)。☆は1個6として足すので、2個なら7〜12、3個なら13以上の
+  // モニュメントだけが候補になる(excludeOverfundedMonumentsで、1個少なくても足りるモニュメントは出ない)。まとめ置きはもともと
+  // 皇帝宮殿・元老院の建築だけ。枠は下の「if (dieIsWildcard)」の所で、☆1個の時(placeWildcardDie)と同じ決まりで1個ずつ決める。
   // SET_WILDCARD(THIS_DICE,THIS_TURN) (B001B, 2026-10-19): same solo-only rule as JOB003's ☆ above, but
   // per-die rather than per-player -- only the one flagged die must go solo via placeWildcardDie, so this
   // refuses the group ONLY when it actually contains that die, unlike the player-wide check above.
@@ -1041,42 +1044,67 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
     if (bypass && !dieIsWildcard && requirements[i] !== 'EX' && !placeAnywhereAllowedSlots(requirements, slotsForAllowedCheck, value).includes(i)) return false;
     return slotAcceptsValue(map, mapId, playerId, requirements[i], map.slots[i], value, bypass, dieIsWildcard);
   };
-  if (Number.isInteger(preferredSlotIndex) && preferredSlotIndex >= 0 && preferredSlotIndex < requirements.length) {
-    const first = dice[0];
-    if (slotFitsDie(first, preferredSlotIndex)) {
-      usedSlots.add(preferredSlotIndex);
-      slotJoinedOccupied.set(preferredSlotIndex, map.slots[preferredSlotIndex].length > 0);
-      slotForDie.set(first.id, preferredSlotIndex);
-    }
-  }
-  for (const die of dice) {
-    if (slotForDie.has(die.id)) continue; // 押した枠に入れたダイス
-    const { value } = die;
-    // dieIsWildcard forces bypass unconditionally (2026-08-19) -- a ☆ die can always join an occupied
-    // slot as part of a deliberate group placement, same as if it always carried GRANT_PLACE_ANYWHERE
-    // (see slotAcceptsValue's own doc on why occupied-slot joining still goes through `bypass` even for
-    // wildcard dice, rather than being a separate unconditional branch).
-    const bypass = dieIsWildcard || die.placeAnywhereThisTurn;
-    // isAllowedSlotForValue reads real occupancy (map.slots[i].length) to find "the leftmost still-
-    // available slot" -- but during this dry run, a slot claimed by an *earlier* die in this same group
-    // action (usedSlots) hasn't actually been pushed to map.slots yet, so it would still look "available"
-    // and wrongly win that comparison. This virtual view marks usedSlots members occupied for that check
-    // only, without touching the real (not-yet-committed) map.slots array itself.
-    const slotsForAllowedCheck = map.slots.map((occ, i) => (usedSlots.has(i) ? [{ virtual: true }] : occ));
-    let targetSlot = null;
+  if (dieIsWildcard) {
+    // ☆ダイスのまとめ置きの枠 (2026-12-31): ☆1個の時と同じ決まり -- 他人のEXは使わない、空いている枠に左詰め、空きが無ければ
+    // 一番左の(このまとめ置きでまだ使っていない)枠のダイスを外してそこに置く。押した枠(preferredSlotIndex)は、空いていれば
+    // 最初に選んだダイスをそこに入れる(placeWildcardDieと同じ)。
+    const eligible = [];
     for (let i = 0; i < requirements.length; i++) {
-      if (usedSlots.has(i)) continue;
-      if (!bypass && !isAllowedSlotForValue(requirements, slotsForAllowedCheck, i, value, dieIsWildcard)) continue;
-      // 「どこにでも置ける」ダイス(☆ではない)も置き場所は選べない(2026-11-14) -- placeAnywhereAllowedSlots.
-      if (bypass && !dieIsWildcard && requirements[i] !== 'EX' && !placeAnywhereAllowedSlots(requirements, slotsForAllowedCheck, value).includes(i)) continue;
-      if (!slotAcceptsValue(map, mapId, playerId, requirements[i], map.slots[i], value, bypass, dieIsWildcard)) continue;
-      targetSlot = i;
-      break;
+      if (requirements[i] === 'EX' && map.feeOwnerId !== playerId) continue;
+      eligible.push(i);
     }
-    if (targetSlot === null) return { success: false, reason: 'NO_LEGAL_SLOT_FOR_GROUP' };
-    usedSlots.add(targetSlot);
-    slotJoinedOccupied.set(targetSlot, map.slots[targetSlot].length > 0);
-    slotForDie.set(die.id, targetSlot);
+    if (eligible.length < dice.length) return { success: false, reason: 'NO_LEGAL_SLOT_FOR_GROUP' };
+    if (Number.isInteger(preferredSlotIndex) && eligible.includes(preferredSlotIndex) && map.slots[preferredSlotIndex].length === 0) {
+      usedSlots.add(preferredSlotIndex);
+      slotJoinedOccupied.set(preferredSlotIndex, false);
+      slotForDie.set(dice[0].id, preferredSlotIndex);
+    }
+    for (const die of dice) {
+      if (slotForDie.has(die.id)) continue;
+      let slot = eligible.find((i) => !usedSlots.has(i) && map.slots[i].length === 0);
+      if (slot === undefined) slot = eligible.find((i) => !usedSlots.has(i));
+      usedSlots.add(slot);
+      slotJoinedOccupied.set(slot, map.slots[slot].length > 0);
+      slotForDie.set(die.id, slot);
+    }
+  } else {
+    if (Number.isInteger(preferredSlotIndex) && preferredSlotIndex >= 0 && preferredSlotIndex < requirements.length) {
+      const first = dice[0];
+      if (slotFitsDie(first, preferredSlotIndex)) {
+        usedSlots.add(preferredSlotIndex);
+        slotJoinedOccupied.set(preferredSlotIndex, map.slots[preferredSlotIndex].length > 0);
+        slotForDie.set(first.id, preferredSlotIndex);
+      }
+    }
+    for (const die of dice) {
+      if (slotForDie.has(die.id)) continue; // 押した枠に入れたダイス
+      const { value } = die;
+      // dieIsWildcard forces bypass unconditionally (2026-08-19) -- a ☆ die can always join an occupied
+      // slot as part of a deliberate group placement, same as if it always carried GRANT_PLACE_ANYWHERE
+      // (see slotAcceptsValue's own doc on why occupied-slot joining still goes through `bypass` even for
+      // wildcard dice, rather than being a separate unconditional branch).
+      const bypass = dieIsWildcard || die.placeAnywhereThisTurn;
+      // isAllowedSlotForValue reads real occupancy (map.slots[i].length) to find "the leftmost still-
+      // available slot" -- but during this dry run, a slot claimed by an *earlier* die in this same group
+      // action (usedSlots) hasn't actually been pushed to map.slots yet, so it would still look "available"
+      // and wrongly win that comparison. This virtual view marks usedSlots members occupied for that check
+      // only, without touching the real (not-yet-committed) map.slots array itself.
+      const slotsForAllowedCheck = map.slots.map((occ, i) => (usedSlots.has(i) ? [{ virtual: true }] : occ));
+      let targetSlot = null;
+      for (let i = 0; i < requirements.length; i++) {
+        if (usedSlots.has(i)) continue;
+        if (!bypass && !isAllowedSlotForValue(requirements, slotsForAllowedCheck, i, value, dieIsWildcard)) continue;
+        // 「どこにでも置ける」ダイス(☆ではない)も置き場所は選べない(2026-11-14) -- placeAnywhereAllowedSlots.
+        if (bypass && !dieIsWildcard && requirements[i] !== 'EX' && !placeAnywhereAllowedSlots(requirements, slotsForAllowedCheck, value).includes(i)) continue;
+        if (!slotAcceptsValue(map, mapId, playerId, requirements[i], map.slots[i], value, bypass, dieIsWildcard)) continue;
+        targetSlot = i;
+        break;
+      }
+      if (targetSlot === null) return { success: false, reason: 'NO_LEGAL_SLOT_FOR_GROUP' };
+      usedSlots.add(targetSlot);
+      slotJoinedOccupied.set(targetSlot, map.slots[targetSlot].length > 0);
+      slotForDie.set(die.id, targetSlot);
+    }
   }
   const newValues = dice.map((d) => (dieIsWildcard ? 6 : d.value));
 

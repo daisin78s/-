@@ -170,7 +170,8 @@ function movesOfType(moves, type) { return moves.filter((m) => m.type === type);
   giveDie(state, 'P1', 5);
   giveDie(state, 'P1', 6); // 5+6=11 > 6, would otherwise qualify
   const moves = moveGenerator.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
-  check('A 道化 (JOB003) player never gets a PLACE_DICE_GROUP move, even with a qualifying pair', movesOfType(moves, 'PLACE_DICE_GROUP').length, 0);
+  // 2026-12-31: 道化師も☆ダイスをまとめて置ける(board.placeDiceGroup参照)。
+  check('A 道化 (JOB003) player now gets PLACE_DICE_GROUP moves for a ☆ pair', movesOfType(moves, 'PLACE_DICE_GROUP').length > 0, true);
 }
 
 // ---------------------------------------------------------------------------
