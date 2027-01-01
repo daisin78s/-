@@ -1,6 +1,12 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2027-01-01","ver":"1.5253","id":"R001","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"2","after":"3"}]},
+{"date":"2027-01-01","ver":"1.5253","id":"R002","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"2","after":"3"}]},
+{"date":"2027-01-01","ver":"1.5253","id":"R003","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"2","after":"3"}]},
+{"date":"2027-01-01","ver":"1.5253","id":"R010","name":"初期資源 2A","kind":"強化","changes":[{"label":"SP","before":"3","after":"2"}]},
+{"date":"2027-01-01","ver":"1.5253","id":"R011","name":"初期資源 2B","kind":"強化","changes":[{"label":"SP","before":"3","after":"2"}]},
+{"date":"2027-01-01","ver":"1.5253","id":"R012","name":"初期資源 2C","kind":"強化","changes":[{"label":"SP","before":"3","after":"2"}]},
 {"date":"2027-01-01","ver":"1.5252","id":"CON005A","name":"憤怒","kind":"強化","changes":[{"label":"効果","before":"自分の色ダイスのあるエリアにダイスを置くたびに-1VP","after":"自分の色ダイスのあるエリアに色ダイスを置くたびに-1VP"}]},
 {"date":"2027-01-01","ver":"1.5246","id":"M009","name":"コロッセオ","kind":"強化","changes":[{"label":"費用","before":"4A,4C","after":"4A,3C"}]},
 {"date":"2027-01-01","ver":"1.5246","id":"M010","name":"城壁","kind":"強化","changes":[{"label":"費用","before":"8A","after":"7A"}]},
