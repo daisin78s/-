@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "e977842ae6549557",
- "generatedAt": "2027-01-01T15:14:02.099Z",
+ "gameDataVersion": "6e6df3ab1b00aa8a",
+ "generatedAt": "2027-01-01T15:15:22.555Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -713,7 +713,7 @@
   "CON005B": {
    "sheet": "CON",
    "name": "怠惰",
-   "ONCE": "ADD(2K,A,B,C)",
+   "ONCE": "ADD(A,B,C,2K)",
    "inst": "レベルの上がっていない訓練場のスロットにダイスを置けない\n訓練場LV1　LV2は支配者に関係なくダイスを置ける"
   },
   "CON006B": {
