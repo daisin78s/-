@@ -1129,7 +1129,7 @@
     {
       "ID": "CON006A",
       "NAME": "心配",
-      "ONCE": "ADD(3VP,Z,K,wD)",
+      "ONCE": "ADD(Z,K,wD)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",
@@ -1143,7 +1143,7 @@
     {
       "ID": "CON001B",
       "NAME": "色欲",
-      "ONCE": "ADD(3VP,3Z)",
+      "ONCE": "ADD(3Z)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",
@@ -1199,7 +1199,7 @@
     {
       "ID": "CON005B",
       "NAME": "怠惰",
-      "ONCE": "ADD(3VP,A,B,C)",
+      "ONCE": "ADD(A,B,C,2K)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",

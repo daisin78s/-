@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "72543b1172538829",
- "generatedAt": "2027-01-01T14:54:58.631Z",
+ "gameDataVersion": "e977842ae6549557",
+ "generatedAt": "2027-01-01T15:14:02.099Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -682,13 +682,13 @@
    "sheet": "CON",
    "name": "心配",
    "WARNING": "〇がありません。\nターン終了時に-1VPされます。\nよろしいですか？",
-   "ONCE": "ADD(3VP,Z,K,wD)",
+   "ONCE": "ADD(Z,K,wD)",
    "inst": "ターン終了時〇がないと-1VP\n\nQ.「心配」と「パンとサーカス」を両方持っている時、パンとサーカスで〇が0になったらどうなりますか？\nA.-1VPされません（心配はパンとサーカスで変換する前に判定します）"
   },
   "CON001B": {
    "sheet": "CON",
    "name": "色欲",
-   "ONCE": "ADD(3VP,3Z)",
+   "ONCE": "ADD(3Z)",
    "inst": "〇以外の資源を払うとき\nZ〇から優先的に使う"
   },
   "CON002B": {
@@ -713,7 +713,7 @@
   "CON005B": {
    "sheet": "CON",
    "name": "怠惰",
-   "ONCE": "ADD(3VP,A,B,C)",
+   "ONCE": "ADD(2K,A,B,C)",
    "inst": "レベルの上がっていない訓練場のスロットにダイスを置けない\n訓練場LV1　LV2は支配者に関係なくダイスを置ける"
   },
   "CON006B": {

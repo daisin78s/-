@@ -305,17 +305,17 @@ function forceB005ALocation(state, location) {
 }
 {
   // 食料長官(JOB008)は一度に得たVPも別々に半分(切り上げ) (2026-12-28, per user「別々に半分にするように」、2026-11-21の合計してから
-  // 半分はやめた): 怠惰(CON005B 3VP) -> 〇2、R007(1VP,3K、2026-12-05の並び替えでR010→R007) -> 〇1 で合計〇3。
+  // 半分はやめた): R004(1VP,K,Z) -> 〇1、R007(1VP,3K) -> 〇1 で合計〇2(合計してから半分なら〇1)。怠惰は2027-01-02に3VP→〇2。
   const state = createEmptyGameState('chef-initial-batch');
   setup.createPlayers(state, ['Alice', 'Bob', 'Carol', 'Dan']);
   setup.dealConCards(state, { P1: 'CON005' });
-  setup.grantResourceCards(state, index, 'P1', ['R007', 'R010']);
+  setup.grantResourceCards(state, index, 'P1', ['R004', 'R007']);
   setup.dealJobPool(state, index, ['JOB008']);
   setup.chooseJob(state, index, 'P1', 'JOB008');
   setup.chooseConFace(state, index, 'P1', 'B');
   setup.receiveInitialResources(state, index, 'P1');
   const r = state.players[0].resources;
-  check('食料長官: 怠惰3VP + R007 1VP (初期資源) -> VP4, K = R007の3 + 〇2 + 〇1', { VP: r.VP, K: r.K }, { VP: 4, K: 6 });
+  check('食料長官: R004 1VP + R007 1VP (初期資源) -> VP2, K = 怠惰2 + R004の1 + R007の3 + 〇1 + 〇1', { VP: r.VP, K: r.K }, { VP: 2, K: 8 });
 }
 {
   const state = createEmptyGameState('debug-setup-resource');
