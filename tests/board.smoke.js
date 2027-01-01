@@ -245,10 +245,11 @@ function giveJob002(state, playerId) {
   p1.ownedCardPhysicalIds.push(inst.physicalId);
   const beforeK = p1.resources.K || 0;
   setup.receiveInitialResources(state, index, 'P1');
-  check('R004: its printed 2VP is now a live resources.VP grant (badge-visible)', p1.resources.VP || 0, 2);
-  check('...computeFinalScore counts it exactly once (2), not double-counted via cardVp', scoring.computeFinalScore(state, index, 'P1'), 2);
+  // 2027-01-01: R004は2VP -> 1VP (per user「2VP→1VPにします」、名前も「1VP,K,Z」)。
+  check('R004: its printed 1VP is a live resources.VP grant (badge-visible)', p1.resources.VP || 0, 1);
+  check('...computeFinalScore counts it exactly once (1), not double-counted via cardVp', scoring.computeFinalScore(state, index, 'P1'), 1);
   // Total K delta = R004's own ONCE=ADD(K,Z) (1K) + the chef bonus, half its printed VP (2 -> 1) = 2.
-  check('食料長官: receiving R004 (2VP) grants K = ONCE\'s own 1K + a chef bonus of half its printed VP (1)', (p1.resources.K || 0) - beforeK, 2);
+  check('食料長官: receiving R004 (1VP) grants K = ONCE\'s own 1K + a chef bonus of half its VP rounded up (1)', (p1.resources.K || 0) - beforeK, 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -1397,7 +1398,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const die = giveDie(state, 'P2', 1); // SLOT1=1 (SLOT2 is ANY, but the numbered slot is preferred)
   const result = board.placeDice(state, index, { playerId: 'P2' }, die.id, 'MAP001', 0);
   check('Placement succeeds when the AREA\'s own action grants enough to cover the fee, even from 0 starting K', result.success, true);
-  check('...P2 actually has the 6K from ADD(6K)', player(state, 'P2').resources.K, 6);
+  check('...P2 actually has the 7K from ADD(7K)', player(state, 'P2').resources.K, 7);
 }
 {
   // BARE_TAP is allowed even while a usage fee is owed (2026-08-10, per user request: "使用料の支払いが
@@ -2280,7 +2281,7 @@ function giveJob009(state, playerId) {
   const beforeThirdB = p1.resources.C || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d3.id, 'MAP001', 0);
   // AREA001B.ACTION=ADD(6K) (2026-08-27 data edit, was ADD(5K)) + 1B from the 宣教師 bonus.
-  check('宣教師: the trigger condition re-fires after the LVUP and grants again (6K + 1B)', [p1.resources.K - beforeThirdK, (p1.resources.C || 0) - beforeThirdB], [6, 1]);
+  check('宣教師: the trigger condition re-fires after the LVUP and grants again (7K + 1B)', [p1.resources.K - beforeThirdK, (p1.resources.C || 0) - beforeThirdB], [7, 1]);
 
   // A 4th, unrelated fresh-empty-AREA placement (a different map entirely) grants normally too.
   const d4 = giveDie(state, 'P1', 4); // AREA002A (MAP002, still untouched) SLOT1=4
@@ -2482,7 +2483,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   state.maps['MAP001'].currentAreaId = 'AREA001B';
   const d1 = giveDie(state, 'P1', 1); // AREA001B SLOT1=1 (SLOT2 is ANY, but the numbered slot is preferred)
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('A player without 地主 gets only the AREA\'s own 6K, no bonus on top', p1.resources.K, 6);
+  check('A player without 地主 gets only the AREA\'s own 7K, no bonus on top', p1.resources.K, 7);
 }
 {
   // A white die placement still triggers the bonus -- JOB011's own text has no wD exclusion, unlike
@@ -2497,7 +2498,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 0);
-  check('地主: a white die placement still grants the bonus (6K area + 1K 地主)', p1.resources.K - beforeK, 7);
+  check('地主: a white die placement still grants the bonus (7K area + 1K 地主)', p1.resources.K - beforeK, 8);
 }
 
 // ---------------------------------------------------------------------------
@@ -2518,12 +2519,12 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K || 0;
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
   check('異端者: placement on an unowned, still-base-tier AREA succeeds', result.success, true);
-  check('...grants AREA001B\'s own ADD(6K) (the borrowed LV1 action), not AREA001A\'s own ADD(3K)', p1.resources.K - beforeK, 6);
+  check('...grants AREA001B\'s own ADD(7K) (the borrowed LV1 action), not AREA001A\'s own ADD(3K)', p1.resources.K - beforeK, 7);
   check('...self-charges AREA001B\'s own fee (2K) via pendingFee, not an immediate deduction', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
   check('...map.accumulatedFee is untouched until TURNEND actually pays it', state.maps['MAP001'].accumulatedFee, 0);
 
   executor.applyTurnEnd(state, index, 'P1');
-  check('TURNEND: pendingFee is paid from K (6-2=4) and cleared', p1.resources.K, 4);
+  check('TURNEND: pendingFee is paid from K (7-2=5) and cleared', p1.resources.K, 5);
   // 2026-12-13: 異端者の使用料は捨てる(エリアに置かない)。
   check('...but discarded, NOT credited into map.accumulatedFee', state.maps['MAP001'].accumulatedFee, 0);
   check('...pendingFee itself is cleared', p1.pendingFee, null);
@@ -2545,9 +2546,9 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.jobCardId = 'JOB012';
   state.maps['MAP001'].currentAreaId = 'AREA001B';
   state.maps['MAP001'].feeOwnerId = 'P2';
-  const d1 = giveDie(state, 'P1', 1); // AREA001B SLOT1=1 (スロットは本当のLV1のまま)
+  const d1 = giveDie(state, 'P1', 3); // AREA001B SLOT2=ANY (スロットは本当のLV1のまま。2027-01-01から3以上の目で発動)
   const beforeK = p1.resources.K || 0;
-  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
+  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 1);
   check('異端者 on someone else\'s LV1 AREA: gets the LV2 action (8K)', p1.resources.K - beforeK, 8);
   check('...and pays the LV2 usage fee to the owner (not discarded)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2 });
 }
@@ -2562,7 +2563,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K || 0;
   const r = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP002', 0);
   check('異端者 on someone else\'s 農園LV1: placement succeeds', r.success, true);
-  check('...gets 農園LV2\'s ADD(9K)', p1.resources.K - beforeK, 9);
+  check('...gets 農園LV2\'s ADD(10K)', p1.resources.K - beforeK, 10);
   check('...and owes 農園LV2\'s fee (3K) to the owner', p1.pendingFee, { mapId: 'MAP002', resource: 'K', amount: 3 });
 }
 {
@@ -2588,11 +2589,11 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 1);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者 on their own LV1 AREA: just the LV1 action (6K)', p1.resources.K - beforeK, 6);
+  check('異端者 on their own LV1 AREA: just the LV1 action (7K)', p1.resources.K - beforeK, 7);
   check('...and no fee', p1.pendingFee, null);
 }
 {
-  // 2026-12-27 (エクセル「色ダイスを置いたとき」): 白ダイスでは発動しない -- 目3のWHITEダイスは元の効果(3K)だけ。
+  // 2027-01-01 (エクセル「3以上のダイスを置いたとき」+ 回答「白も☆もよい」): 目3の白ダイスでも発動する(LV1の7K+使用料)。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2601,19 +2602,19 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, wd.id, 'MAP001', 2);
-  check('異端者: a WHITE die (value 3) gets only the base 3K, no LV1 override', p1.resources.K - beforeK, 3);
-  check('...and no self-charged fee', p1.pendingFee, null);
+  check('異端者: a WHITE die (value 3) gets the LV1 override (7K)', p1.resources.K - beforeK, 7);
+  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
-  // 2026-12-09: 色ダイスなら目が1でも発動する。
+  // 2027-01-01: 目が1・2のダイスは色ダイスでも発動しない(前は色ダイスなら目が1でも発動)。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
   const d1 = giveDie(state, 'P1', 1); // AREA001A SLOT1=1
   const beforeK = p1.resources.K || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
-  check('異端者: a COLOR die showing 1 now gets the LV1 override (6K)', p1.resources.K - beforeK, 6);
-  check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
+  check('異端者: a COLOR die showing 1 gets only the base 3K (3以上ではない)', p1.resources.K - beforeK, 3);
+  check('...and no self-charged fee', p1.pendingFee, null);
 }
 {
   // ☆ダイス (2026-12-02, per user「☆ダイスOK」): placeWildcardDie でも、目に関係なくLV1の効果+使用料。
@@ -2625,11 +2626,11 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K || 0;
   const result = board.placeWildcardDie(state, index, { playerId: 'P1' }, d1.id, 'MAP001');
   check('異端者: a ☆ die placement succeeds', result.success, true);
-  check('...gets the LV1 override (6K) even though the die showed 1', p1.resources.K - beforeK, 6);
+  check('...gets the LV1 override (7K) even though the die showed 1', p1.resources.K - beforeK, 7);
   check('...and self-charges the LV1 fee', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
-  // 2026-12-27 (per user「色ダイスの☆だけ」): 白ダイスの☆では発動しない。
+  // 2027-01-01 (回答「白も☆もよい」): 白ダイスの☆でも発動する。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2638,7 +2639,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   p1.dice.push(wd);
   const result = board.placeWildcardDie(state, index, { playerId: 'P1' }, wd.id, 'MAP001');
   check('異端者: a WHITE ☆ die placement succeeds', result.success, true);
-  check('...but gets no LV1 fee (白ダイスの☆では発動しない)', p1.pendingFee, null);
+  check('...and self-charges the LV1 fee (白ダイスの☆でも発動)', p1.pendingFee, { mapId: 'MAP001', resource: 'K', amount: 2, discard: true });
 }
 {
   // Group placement (2026-10-11, per user follow-up: "元老院にダイスを２個置いても 2Kもらって 1Kエリアに
@@ -2658,7 +2659,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   check('...self-charges AREA009B\'s own fee (1K) exactly ONCE, not once per die', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1, discard: true });
 }
 {
-  // Group placement, all WHITE dice (6,6): 2026-12-27 から白ダイスだけのグループでは発動しない(元老院LV0は〇なし)。
+  // Group placement, all WHITE dice (6,6): 2027-01-01 から白ダイスでも3以上なら発動(元老院LV1のADD(2K)と使用料1K)。
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB012';
@@ -2669,8 +2670,8 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const beforeK = p1.resources.K;
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [w1.id, w2.id], 'MAP009');
   check('異端者: an all-WHITE-dice group at 元老院 succeeds', result.success, true);
-  check('...gets no LV1 ADD(2K) (白ダイスでは発動しない)', p1.resources.K - beforeK, 0);
-  check('...and no self-charged fee', p1.pendingFee, null);
+  check('...gets the LV1 ADD(2K) (白ダイスでも3以上なら発動)', p1.resources.K - beforeK, 2);
+  check('...and self-charges the LV1 fee once', p1.pendingFee, { mapId: 'MAP009', resource: 'K', amount: 1, discard: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -2685,7 +2686,7 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 3); // AREA001A SLOT3=3
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 2);
   executor.applyTurnEnd(state, index, 'P1');
-  check('異端者: fee paid (6K granted - 2K fee = 4K)', p1.resources.K, 4);
+  check('異端者: fee paid (7K granted - 2K fee = 5K)', p1.resources.K, 5);
   check('...and discarded -- nothing banked in the area', state.maps['MAP001'].accumulatedFee, 0);
   executor.runCommand(state, index, { playerId: 'P2' }, { type: 'SET_CURRENT_AREA', mapId: 'MAP001', value: 'AREA001B' });
   const collectResult = executor.collectUsageFee(state, index, { playerId: 'P2' }, 'MAP001');
@@ -3046,9 +3047,8 @@ function withWildcardOwner(state) {
   const d1 = giveDie(state, 'P1', 4);
   const d2 = giveDie(state, 'P1', 5);
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [d1.id, d2.id], board.CASTLE_MAP_ID);
-  // 2026-12-31, per user「ダイス2個置いたら 7-12まで選べる」: まとめて置けるようになった(☆は1個6、6+6=12でM001に届く)。
-  check('Group placement of 2 ☆ dice now builds a >=12 monument', [result.success, result.actionResult.pendingBuild.buildValue, result.actionResult.pendingBuild.candidates.map((c) => c.faceId)], [true, 12, ['M001']]);
-  check('...both dice were placed', [d1.placedMapId, d2.placedMapId], [board.CASTLE_MAP_ID, board.CASTLE_MAP_ID]);
+  check('Group placement of 2 ☆ dice is refused outright', result, { success: false, reason: 'WILDCARD_GROUP_NOT_ALLOWED' });
+  check('...neither die was actually placed', [d1.placedMapId, d2.placedMapId], [null, null]);
 }
 {
   // Regression (2026-08-23, per user report: forced-fallback ☆ placements at 元老院/王宮 could never
@@ -3191,8 +3191,7 @@ function withWildcardOwner(state) {
   const d1 = giveDie(state, 'P1', 3);
   const d2 = giveDie(state, 'P1', 4);
   const result = board.placeDiceGroup(state, index, { playerId: 'P1' }, [d1.id, d2.id], board.CASTLE_MAP_ID);
-  // 2026-12-31: まとめて置けるようになったので、1個で足りる街道(>=1)は出ず、2個が要るオベリスク(>=12)だけが候補。
-  check('2 ☆ dice: only the monument that needs both dice (M001, not M012)', result.actionResult.pendingBuild.candidates.map((c) => c.faceId), ['M001']);
+  check('Group placement of 2 ☆ dice is refused outright regardless of shop contents', result, { success: false, reason: 'WILDCARD_GROUP_NOT_ALLOWED' });
 }
 
 // ---------------------------------------------------------------------------
@@ -3273,7 +3272,8 @@ function withWildcardOwner(state) {
   const other = giveDie(state, 'P2', 6);
   setup.applyCowardRoundStartDice(state, 'P1');
   setup.applyCowardRoundStartDice(state, 'P2');
-  check('臆病: 1・3・6 → 0・2・5(1は0になる)', dice.map((d) => d.value), [0, 2, 5]);
+  // 2027-01-01: -1 -> -2 (エクセル「ラウンド開始時すべてのダイス目を-2する 1と2の目は0になる」)。
+  check('臆病: 1・3・6 → 0・1・4(1は0になる)', dice.map((d) => d.value), [0, 1, 4]);
   setup.applyCowardRoundStartDice(state, 'P1');
   check('臆病: 0は0のまま', dice[0].value, 0);
   dice[1].value = 2; dice[2].value = 5; white.value = 3;
@@ -3322,7 +3322,9 @@ function withWildcardOwner(state) {
     return [result.success, colorDice(after) - before, after.resources.A, after.resources.B, after.resources.C, after.resources.BZ];
   };
   check('建築家: 5の目で訓練場(赤1・青1) -- 軽減が足りない黄〇の代わりになり色ダイス+1', training('JOB010', 5, { A: 1, B: 1 }), [true, 1, 0, 0, 0, 0]);
-  check('建築家: 3の目では軽減をもらえないので置けない', training('JOB010', 3, { A: 1, B: 1 })[0], false);
+  // 2027-01-01: 4以上 -> 3以上 (エクセル「3以上のダイス目を…置いたとき軽減BZ1を得る」)。
+  check('建築家: 3の目でも軽減をもらえるので置ける', training('JOB010', 3, { A: 1, B: 1 }), [true, 1, 0, 0, 0, 0]);
+  check('建築家: 2の目では軽減をもらえないので置けない', training('JOB010', 2, { A: 1, B: 1 })[0], false);
   check('建築家以外でも、持っている軽減は訓練場で使える', training('JOB001', 3, { A: 1, B: 1, BZ: 1 }), [true, 1, 0, 0, 0, 0]);
   check('軽減は足りない資源の分から当てる(赤・黄があり青が無い時は青の代わり)', training('JOB001', 3, { A: 1, C: 1, BZ: 1 }), [true, 1, 0, 0, 0, 0]);
 
@@ -3484,40 +3486,6 @@ function withWildcardOwner(state) {
   for (let i = 0; i < 5; i++) giveDie(state, 'P2', 3);
   executor.runProgram(state, index, { playerId: 'P2' }, 'ADD(2D)');
   check('色ダイスの上限を超えた分はなくなる(白ダイスにならない)', [q.dice.filter((d) => d.kind === 'COLOR').length, q.dice.filter((d) => d.kind === 'WHITE').length], [5, 0]);
-}
-
-{
-  // 道化師の☆ダイスのまとめ置き (2026-12-31, per user「ダイス2個置いたら 7-12まで選べる」+ 回答: 3個以上もよい・モニュメントだけ・
-  // 枠は☆1個の時と同じ決まり)。
-  const setupShop = (faces) => {
-    const state = freshStateWithShops();
-    withWildcardOwner(state);
-    Object.assign(player(state, 'P1').resources, { A: 20, B: 20, C: 20, K: 20, BZ: 20 });
-    for (const slotId of Object.keys(state.shops.M.slots)) state.shops.M.slots[slotId] = null;
-    faces.forEach((f, i) => { state.shops.M.slots['SHOP00' + (i + 1)] = f; });
-    return state;
-  };
-  let state = setupShop(['M006', 'M007', 'M402']); // テルマエ>=7, 中央広場>=6, 水道橋>=13
-  let ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 1)];
-  let r = board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
-  check('☆2個: 7以上のテルマエだけ(6の中央広場・13の水道橋は出ない)', r.actionResult.pendingBuild.candidates.map((c) => c.faceId), ['M006']);
-  state = setupShop(['M006', 'M402']);
-  ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 2), giveDie(state, 'P1', 3)];
-  r = board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
-  check('☆3個: 13以上の水道橋だけ', r.actionResult.pendingBuild.candidates.map((c) => c.faceId), ['M402']);
-  // 枠: 空いている枠に左詰め。空きが無ければ一番左の枠から外して置く(2個目は次の枠)。
-  state = setupShop(['M006']);
-  const castle = state.maps[board.CASTLE_MAP_ID];
-  castle.slots[0].push({ playerId: 'P2', dieId: 'x0', value: 3, seq: 1 });
-  ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 1)];
-  board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
-  check('☆2個: 空いている枠(2番目・3番目)に左詰め', [castle.slots[1].map((o) => o.dieId), castle.slots[2].map((o) => o.dieId), castle.slots[0].map((o) => o.dieId)], [[ds[0].id], [ds[1].id], ['x0']]);
-  state = setupShop(['M006']);
-  const castle2 = state.maps[board.CASTLE_MAP_ID];
-  castle2.slots.forEach((occ, i) => occ.push({ playerId: 'P2', dieId: 'y' + i, value: 3, seq: i + 1 }));
-  ds = [giveDie(state, 'P1', 1), giveDie(state, 'P1', 1)];
-  const r2 = board.placeDiceGroup(state, index, { playerId: 'P1' }, ds.map((d) => d.id), board.CASTLE_MAP_ID);
-  check('☆2個: 全部埋まっていたら一番左と2番目のダイスを外して置く', [r2.success, castle2.slots[0].map((o) => o.dieId), castle2.slots[1].map((o) => o.dieId), castle2.slots[2].map((o) => o.dieId)], [true, [ds[0].id], [ds[1].id], ['y2']]);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);

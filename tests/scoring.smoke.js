@@ -96,13 +96,14 @@ for (const powerBroker of [true, false]) {
   state.turnOrder = ['P1'];
   giveCard(state, 'M401', 'P1'); // 宝物庫 VP_MODIFIER_FINAL(RESOURCE(A,B,C,Z),10)
   giveCard(state, 'M403', 'P1'); // 晩餐会 VP_MODIFIER_FINAL(PER(K,1),15)
-  giveCard(state, 'CON001A', 'P1'); // 強欲 VP_PENALTY_IF_BELOW(RESOURCE(A,B,C,Z),7)
+  giveCard(state, 'CON001A', 'P1'); // 強欲 VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),7) (2027-01-01から〇も数える)
   if (powerBroker) state.players[0].jobCardId = 'JOB005';
   state.players[0].resources.K = 10;
   state.phase = 'GAME_END';
   const cardVp = (Number(getCardRow(index, 'M401').VP) || 0) + (Number(getCardRow(index, 'M403').VP) || 0);
-  check(powerBroker ? '権力者: 〇10 counts for 晩餐会 AND 宝物庫, 強欲 satisfied' : 'non-権力者: 〇10 counts only for 晩餐会, 強欲 short 7',
-    scoring.computeFinalScore(state, index, 'P1'), powerBroker ? cardVp + 10 + 10 : cardVp + 10 - 7);
+  // 2027-01-01 (エクセル「ゲーム終了時資源7個が必要」+ 回答「〇も数える」): 強欲は〇も数えるので、権力者でなくても〇10で足りる。
+  check(powerBroker ? '権力者: 〇10 counts for 晩餐会 AND 宝物庫, 強欲 satisfied' : 'non-権力者: 〇10 counts only for 晩餐会 (not 宝物庫), 強欲 satisfied',
+    scoring.computeFinalScore(state, index, 'P1'), powerBroker ? cardVp + 10 + 10 : cardVp + 10);
 }
 
 // ---------------------------------------------------------------------------
@@ -199,9 +200,23 @@ for (const powerBroker of [true, false]) {
   giveCard(state, 'A006A', 'P3');
 
   check('嫉妬 (CON004A): rank 1 on the only quest -> 0VP', scoring.conCardVpAdjustment(state, index, 'P1'), 0);
-  check('嫉妬: rank 2 -> -1VP (1 quest not 1st)', scoring.conCardVpAdjustment(state, index, 'P2'), -1);
-  check('嫉妬: rank 3 -> also just -1VP (counts quests, not rank)', scoring.conCardVpAdjustment(state, index, 'P3'), -1);
-  check('嫉妬: rank 4 -> -1VP', scoring.conCardVpAdjustment(state, index, 'P4'), -1);
+  // 2027-01-01: -1VP -> -2VP (エクセル「１位でないクエスト数だけ-2VP」)。
+  check('嫉妬: rank 2 -> -2VP (1 quest not 1st)', scoring.conCardVpAdjustment(state, index, 'P2'), -2);
+  check('嫉妬: rank 3 -> also just -2VP (counts quests, not rank)', scoring.conCardVpAdjustment(state, index, 'P3'), -2);
+  check('嫉妬: rank 4 -> -2VP', scoring.conCardVpAdjustment(state, index, 'P4'), -2);
+}
+{
+  // 強欲 (CON001A) 2027-01-01: 〇も数える -- 〇4 + 赤〇1 = 5個なので、足りない2個で-2VP。
+  const state = createEmptyGameState('scoring-smoke-greed-k');
+  state.players.push(createPlayer('P1', 'Alice'));
+  state.turnOrder = ['P1'];
+  giveCard(state, 'CON001A', 'P1');
+  state.players[0].resources.K = 4;
+  state.players[0].resources.A = 1;
+  state.phase = 'GAME_END';
+  check('強欲: 〇4+赤〇1 = 5個 -> -2VP', scoring.computeFinalScore(state, index, 'P1'), -2);
+  state.players[0].resources.K = 6;
+  check('強欲: 〇6+赤〇1 = 7個 -> 0VP', scoring.computeFinalScore(state, index, 'P1'), 0);
 }
 
 // ---------------------------------------------------------------------------

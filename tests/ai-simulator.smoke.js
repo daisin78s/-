@@ -301,8 +301,8 @@ function giveDie(state, playerId, value) {
 {
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
-  p1.resources.C = 10;
-  p1.resources.BZ = 4; // 10 real C + 4 BZ-discounted = 14, exactly M012's COST
+  p1.resources.C = 9;
+  p1.resources.BZ = 4; // 9 real C + 4 BZ-discounted = 13, exactly M012's COST (2027-01-01: 14C -> 13C)
   const die = giveDie(state, 'P1', 1); // castle SLOTs are all ANY; die value 1 meets M012's DICE">=1"
 
   const probe = applyInPlace(require('../src/game-state').cloneState(state), index, { type: 'PLACE_DIE', playerId: 'P1', dieId: die.id, mapId: 'MAP008', slotIndex: 0 });
@@ -311,9 +311,9 @@ function giveDie(state, playerId, value) {
 
   const move = { type: 'PLACE_DIE', playerId: 'P1', dieId: die.id, mapId: 'MAP008', slotIndex: 0, buildCandidateIndex: m012Index };
   const { state: resultState, result } = simulator.apply(state, index, move);
-  check('M012 (14C) is buildable with only 10 real C, using 4 held BZ to cover the rest', result.success, true);
+  check('M012 (13C) is buildable with only 9 real C, using 4 held BZ to cover the rest', result.success, true);
   const p1After = resultState.players.find((p) => p.id === 'P1');
-  check('All 10 real C were spent', p1After.resources.C, 0);
+  check('All 9 real C were spent', p1After.resources.C, 0);
   check('All 4 BZ were spent as the discount', p1After.resources.BZ, 0);
   check('M012 was actually built', p1After.ownedCardPhysicalIds.length, 1);
 }

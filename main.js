@@ -7397,7 +7397,8 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     // board.hereticBorrowedAreaRow's own doc).
     tall = true;
     const noteEl = el('div', 'card-note');
-    noteEl.appendChild(document.createTextNode('色ダイス配置時\n')); // 2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)。2026-12-14: 白ダイスでも発動になり「ダイス配置時」(per user「かえて」)。2026-12-27: また色ダイスだけになり「色ダイス配置時」(per user「「色ダイス配置時」に変える」)
+    noteEl.style.whiteSpace = 'pre'; // 「３以上のダイス配置時」は折り返さない(はみ出してもよい、嫉妬と同じ)
+    noteEl.appendChild(document.createTextNode('３以上のダイス配置時\n')); // 2027-01-01: 「3以上のダイスを置いたとき」になり「３以上のダイス配置時」(per user「新しい決まりに合わせる」)。2026-12-09: 色ダイス限定に戻した (per user「「色ダイス配置時」に戻す」)。2026-12-14: 白ダイスでも発動になり「ダイス配置時」(per user「かえて」)。2026-12-27: また色ダイスだけになり「色ダイス配置時」(per user「「色ダイス配置時」に変える」)
     noteEl.appendChild(actionTrigger());
     const iconRow = el('span', 'job-note-icon-row');
     // 2026-12-14: 「自分が支配していないエリアは1つ上のレベルとして扱う」になり、LV0→LV1 から LV+1 に (per user「LV+1 に変える」)。
@@ -7410,7 +7411,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     tall = true;
     const noteEl = el('div', 'card-note');
     // アイコンは「ダイス目４以上 / ▽ / 軽減Z〇」(2026-12-22, per user。▽は地主と同じ文字、軽減Z〇は交渉術と同じ書き方)。
-    noteEl.appendChild(document.createTextNode('ダイス目４以上\n▽\n'));
+    noteEl.appendChild(document.createTextNode('ダイス目３以上\n▽\n')); // 2027-01-01: ４以上 -> ３以上 (per user「新しい決まりに合わせる」)
     const iconRow = el('span', 'job-note-icon-row');
     iconRow.appendChild(actionSuffix('軽減'));
     iconRow.appendChild(actionDot('Z'));
@@ -10755,11 +10756,11 @@ function renderPlayers(state, next) {
           // 2026-10-19 (B001B/SET_WILDCARD, per-die): also replaces when some ALREADY-selected die is
           // wildcard -- playerIsWildcard (JOB003) already means every die is, but a lone B001B-flagged die
           // selected first needs this checked explicitly per-die too.
-          // 道化師(playerIsWildcard)は☆ダイスもまとめて選べる (2026-12-31, board.placeDiceGroup参照、☆は1個6)。
-          const anySelectedIsWildcard = selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
+          const anySelectedIsWildcard = playerIsWildcard
+            || selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
           if (idx !== -1) {
             selectedDieIds.splice(idx, 1);
-          } else if (selectedDieIds.length === 0 || (dieWildcard && !playerIsWildcard) || anySelectedIsWildcard) {
+          } else if (selectedDieIds.length === 0 || dieWildcard || anySelectedIsWildcard) {
             // ☆ dice are solo-only (2026-08-20, per user request: "道化の☆ダイスは1個でしか使えない
             // （ダイス目7以上は獲得できない）" -- board.placeDiceGroup now refuses outright for a
             // wildcard-owning player, see that function's own doc). Clicking a different die while one is
@@ -10770,7 +10771,7 @@ function renderPlayers(state, next) {
             // Never reached when either die involved is wildcard (a branch above always replaces
             // instead, so selectedDieIds can never mix a wildcard die with another) -- real dice values
             // only.
-            const prospectiveValues = [...selectedDieIds, die.id].map((id) => (playerIsWildcard ? 6 : player.dice.find((d) => d.id === id).value));
+            const prospectiveValues = [...selectedDieIds, die.id].map((id) => player.dice.find((d) => d.id === id).value);
             if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD)) selectedDieIds.push(die.id);
           }
           render(STATE);
@@ -10889,14 +10890,14 @@ function renderMobileOwnDiceRow(state, next) {
       if (selectedDieIds.includes(die.id)) dieNode.classList.add('die--selected');
       dieNode.addEventListener('click', () => {
         const idx = selectedDieIds.indexOf(die.id);
-        // 道化師(playerIsWildcard)は☆ダイスもまとめて選べる (2026-12-31, board.placeDiceGroup参照、☆は1個6)。
-        const anySelectedIsWildcard = selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
+        const anySelectedIsWildcard = playerIsWildcard
+          || selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
         if (idx !== -1) {
           selectedDieIds.splice(idx, 1);
-        } else if (selectedDieIds.length === 0 || (dieWildcard && !playerIsWildcard) || anySelectedIsWildcard) {
+        } else if (selectedDieIds.length === 0 || dieWildcard || anySelectedIsWildcard) {
           selectedDieIds = [die.id];
         } else {
-          const prospectiveValues = [...selectedDieIds, die.id].map((id) => (playerIsWildcard ? 6 : player.dice.find((d) => d.id === id).value));
+          const prospectiveValues = [...selectedDieIds, die.id].map((id) => player.dice.find((d) => d.id === id).value);
           if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD)) selectedDieIds.push(die.id);
         }
         render(STATE);

@@ -155,12 +155,12 @@ function simulateOnboardingChoice(state, index, playerId, jobId, face) {
  * @returns {string} the chosen jobId.
  */
 
-/** 建築家(JOB010)は4以上の目で働くので、ジョブを選ぶ時に初めの色ダイスで4以上の目が2個以上あれば点数を足す (2026-12-22, per user
+/** 建築家(JOB010)は3以上の目(2027-01-01まで4以上)で働くので、ジョブを選ぶ時に初めの色ダイスで3以上の目が2個以上あれば点数を足す (2026-12-22, per user
  * 「初めのダイス目の456の数の差で選ばれやすくしたい」→「２個以上+30にする？」→ 数えた結果を見て「+30で」)。150試合で、場に出た時に選ばれる
  * 割合が11%から80%(ほかのジョブと同じくらい)になった。続けて「3こいじょうなら+100」(3個以上は+100、2個は+30のまま。
  * 前に数えた「3個+100」の形では、3個の人は建築家が残っていれば13回中13回選んだ)。ジョブを選ぶ時点で持っているのは初期の色ダイスだけ。
  * bonuses: 4以上の目の数 -> 足す点(多い方から見る)。 */
-const ARCHITECT_HIGH_DICE = { jobId: 'JOB010', minValue: 4, bonuses: [{ count: 3, bonus: 100 }, { count: 2, bonus: 30 }] };
+const ARCHITECT_HIGH_DICE = { jobId: 'JOB010', minValue: 3, bonuses: [{ count: 3, bonus: 100 }, { count: 2, bonus: 30 }] };
 // 道化師はどの組も評価値ALLで0点なので、ジョブ選びでいつも+10する (2026-12-22, per user「とりあえず　道化+10して」)。
 // 評価値ALLのマスに書くと進化AIの自動更新で消えるので、ここで足す。
 const CLOWN_JOB_BONUS = { jobId: 'JOB003', bonus: 10 };

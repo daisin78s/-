@@ -650,7 +650,7 @@ function receiveInitialResources(state, index, playerId) {
   return result;
 }
 
-/** 臆病 (CON003B): ラウンド開始時すべてのダイス目を-1する (2026-12-23, per user「臆病の能力を ラウンド開始時すべてのダイス目を-1する
+/** 臆病 (CON003B、今の名前は無知): ラウンド開始時すべてのダイス目を-1する(2027-01-01から-2) (2026-12-23, per user「臆病の能力を ラウンド開始時すべてのダイス目を-1する
  * にしたい」+ 回答: 1Rから / 色ダイスも白ダイスも。同日「ダイス目０になる」で1は0になる(0のダイスは店の通常/強化カードは取れない、
  * レベルアップはできる、モニュメントは必要ダイス目が0なら取れる -- どれも今の店/モニュメントの条件のまま)。前は「モニュメントの必要ダイス目+1」(2026-12-22)、その前は「別の
  * プレイヤーがモニュメントを獲得するまで不可」)。2R〜はturn-flow.rerollDiceForNextRoundで振り直した直後、1Rは性格を選んで初期資源を
@@ -661,7 +661,8 @@ function applyCowardRoundStartDice(state, playerId) {
   if (!player || !player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === COWARD_CON_FACE_ID)) return;
   for (const die of player.dice) {
     if (die.placedMapId !== null || die.passed || typeof die.value !== 'number') continue;
-    if (die.value > 0) die.value -= 1; // 1は0になる、0は0のまま (2026-12-23 「ダイス目０になる」)
+    // -1 -> -2 (2027-01-01, per user のエクセル「ラウンド開始時すべてのダイス目を-2する 1と2の目は0になる」)。0より下にはならない。
+    die.value = Math.max(0, die.value - 2);
   }
 }
 function receiveInitialResourcesInBatch(state, index, playerId) {

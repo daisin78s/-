@@ -170,8 +170,7 @@ function movesOfType(moves, type) { return moves.filter((m) => m.type === type);
   giveDie(state, 'P1', 5);
   giveDie(state, 'P1', 6); // 5+6=11 > 6, would otherwise qualify
   const moves = moveGenerator.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
-  // 2026-12-31: 道化師も☆ダイスをまとめて置ける(board.placeDiceGroup参照)。
-  check('A 道化 (JOB003) player now gets PLACE_DICE_GROUP moves for a ☆ pair', movesOfType(moves, 'PLACE_DICE_GROUP').length > 0, true);
+  check('A 道化 (JOB003) player never gets a PLACE_DICE_GROUP move, even with a qualifying pair', movesOfType(moves, 'PLACE_DICE_GROUP').length, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -933,9 +932,9 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   let moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
   assertTrue('異端者, die 5: 元老院 is kept', offersMapId(moves, die.id, 'MAP009'));
   assertTrue('異端者, die 5: 王宮 is kept too', offersMapId(moves, die.id, 'MAP008'));
-  die.value = 2; // 2026-12-09: 色ダイスなら1・2の目でも発動するので、元老院も残す
+  die.value = 2; // 2027-01-01: 3以上のダイスだけ発動するので、2の目なら今まで通り皇帝宮殿だけ
   moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
-  assertTrue('異端者, color die 2: 元老院 is kept too', offersMapId(moves, die.id, 'MAP009'));
+  assertTrue('異端者, color die 2: 元老院 is dropped', !offersMapId(moves, die.id, 'MAP009'));
 }
 
 // ---------------------------------------------------------------------------

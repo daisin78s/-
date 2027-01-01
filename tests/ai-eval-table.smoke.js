@@ -104,9 +104,10 @@ check('...while its own 2R (not pinned) passes through unchanged', evalValue(bui
   // 建築家(JOB010): 初めの色ダイスで4以上の目が3個以上なら+100、2個なら+30 (2026-12-22)。
   const smart = require('../src/ai/smart-onboarding');
   const withDice = (values) => ({ players: [{ id: 'P1', dice: values.map((v, i) => ({ id: `d${i}`, kind: 'COLOR', value: v })) }] });
-  check('建築家: 4以上が2個なら+30', smart.architectHighDiceBonus(withDice([4, 6, 1]), 'P1', 'JOB010'), 30);
-  check('建築家: 4以上が3個なら+100', smart.architectHighDiceBonus(withDice([5, 5, 4]), 'P1', 'JOB010'), 100);
-  check('建築家: 4以上が1個なら0', smart.architectHighDiceBonus(withDice([4, 3, 1]), 'P1', 'JOB010'), 0);
+  // 2027-01-01: 4以上 -> 3以上 (建築家の文が「3以上のダイス目」になった、per user 回答「3以上に合わせる」)。
+  check('建築家: 3以上が2個なら+30', smart.architectHighDiceBonus(withDice([3, 6, 1]), 'P1', 'JOB010'), 30);
+  check('建築家: 3以上が3個なら+100', smart.architectHighDiceBonus(withDice([5, 3, 4]), 'P1', 'JOB010'), 100);
+  check('建築家: 3以上が1個なら0', smart.architectHighDiceBonus(withDice([3, 2, 1]), 'P1', 'JOB010'), 0);
   check('ほかのジョブには足さない', smart.architectHighDiceBonus(withDice([6, 6, 6]), 'P1', 'JOB012'), 0);
   check('道化師はジョブ選びで+10', smart.clownJobBonus('JOB003'), 10);
   check('道化師の+10はほかのジョブに足さない', smart.clownJobBonus('JOB012'), 0);

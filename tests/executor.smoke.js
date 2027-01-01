@@ -956,11 +956,11 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   giveCard(state, 'M004', 'P1'); // COST=2A,2B,2C (total 6); EMBLEM 地1,天1,人1
   check('COST_TOTAL reads M004\'s printed COST (2A+2B+2C)', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 6);
 
-  giveCard(state, 'M012', 'P1'); // COST=14C (total 14); EMBLEM 人4 (no 天/地)
-  check('COST_TOTAL sums across cards: M004\'s 6 + M012\'s 14', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 20);
+  giveCard(state, 'M012', 'P1'); // COST=13C (total 13、2027-01-01に14C -> 13C); EMBLEM 人4 (no 天/地)
+  check('COST_TOTAL sums across cards: M004\'s 6 + M012\'s 13', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 19);
 
   giveCard(state, 'A001A', 'P1'); // COST=2A (total 2)
-  check('COST_TOTAL keeps summing a 3rd card: 20 + 2', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 22);
+  check('COST_TOTAL keeps summing a 3rd card: 19 + 2', executor.evalMetric(state, index, 'P1', { name: 'COST_TOTAL', args: [] }), 21);
 }
 
 // ---------------------------------------------------------------------------
@@ -1553,7 +1553,9 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
     return [p.resources.K, p.resources.B || 0, p.resources.VP || 0];
   };
   check('巫女 turn end with 〇3 gains 〇 (2026-12-29: 4以下→3以下)', run('JOB002', 3), [4, 0, 0]);
-  check('巫女 turn end with 〇4 pays 〇2 for 青〇', run('JOB002', 4), [2, 1, 0]);
+  // 2027-01-01: 3以下 -> 4以下 (エクセル「〇が4以下なら〇を得る 5以上なら〇2→青〇」)。
+  check('巫女 turn end with 〇4 gains 〇', run('JOB002', 4), [5, 0, 0]);
+  check('巫女 turn end with 〇5 pays 〇2 for 青〇', run('JOB002', 5), [3, 1, 0]);
   check('パンとサーカスLV1 turn end converts 〇 to VP', run('B301A', 3), [2, 0, 1]);
   check('パンとサーカスLV1 turn end with no 〇 does nothing', run('B301A', 0), [0, 0, 0]);
   check('パンとサーカスLV2 turn end converts 3〇 to 3VP (2026-12-16: 2個→3個)', run('B301B', 4), [1, 0, 3]);
@@ -1575,13 +1577,14 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
     const p = getPlayerRef(s, 'P1');
     return [p.resources.K, p.resources.B || 0, p.resources.VP || 0, 'turnEndAnyPayFirst' in p];
   };
-  check('巫女+パンとサーカス 〇4, default (巫女が先): 〇1 青〇1 1VP', end(make(4)), [1, 1, 1, false]);
-  check('...巫女が先 explicitly: same', end(make(4), false), [1, 1, 1, false]);
-  check('...パンとサーカスが先: 〇4 1VP (flag consumed)', end(make(4), true), [4, 0, 1, false]);
-  const opts = executor.turnEndOrderOptions(make(4), index, 'P1');
-  check('turnEndOrderOptions 〇4: differs', [opts.ordinaryFirst.K, opts.ordinaryFirst.B, opts.anyPayFirst.K, opts.anyPayFirst.B], [1, 1, 4, 0]);
-  check('turnEndOrderOptions 〇3: same result -> null', executor.turnEndOrderOptions(make(3), index, 'P1'), null);
-  check('turnEndOrderOptions 〇5: same result -> null', executor.turnEndOrderOptions(make(5), index, 'P1'), null);
+  // 2027-01-01: 巫女が4以下になったので、順番で結果が変わるのは〇5の時 (巫女が先: 〇5→〇3青〇1→パンで〇2 / パンが先: 〇4→巫女で〇5)。
+  check('巫女+パンとサーカス 〇5, default (巫女が先): 〇2 青〇1 1VP', end(make(5)), [2, 1, 1, false]);
+  check('...巫女が先 explicitly: same', end(make(5), false), [2, 1, 1, false]);
+  check('...パンとサーカスが先: 〇5 1VP (flag consumed)', end(make(5), true), [5, 0, 1, false]);
+  const opts = executor.turnEndOrderOptions(make(5), index, 'P1');
+  check('turnEndOrderOptions 〇5: differs', [opts.ordinaryFirst.K, opts.ordinaryFirst.B, opts.anyPayFirst.K, opts.anyPayFirst.B], [2, 1, 5, 0]);
+  check('turnEndOrderOptions 〇4: same result -> null', executor.turnEndOrderOptions(make(4), index, 'P1'), null);
+  check('turnEndOrderOptions 〇6: same result -> null', executor.turnEndOrderOptions(make(6), index, 'P1'), null);
   const s1 = make(4);
   executor.turnEndOrderOptions(s1, index, 'P1');
   check('turnEndOrderOptions does not change the real state', getPlayerRef(s1, 'P1').resources.K, 4);
