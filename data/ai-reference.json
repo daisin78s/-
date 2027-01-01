@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "89cdbc710c625520",
- "generatedAt": "2027-01-01T11:39:38.779Z",
+ "gameDataVersion": "acee38d7cfa918d3",
+ "generatedAt": "2027-01-01T12:06:37.710Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -676,7 +676,7 @@
    "name": "憤怒",
    "WARNING": "自分の色ダイスのあるエリアに置くと-1VPされます\nよろしいですか？",
    "ONCE": "ADD(D)",
-   "inst": "自分の色ダイスのあるエリアにダイスを置くたびに-1VP"
+   "inst": "自分の色ダイスのあるエリアに色ダイスを置くたびに-1VP"
   },
   "CON006A": {
    "sheet": "CON",

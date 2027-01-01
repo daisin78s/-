@@ -2972,8 +2972,11 @@ function renderWhiteOverflowConfirmModal() {
 
 /** 憤怒 (CON005A) の警告文 (2026-11-02, per user「性格の警告文 更新しました」) -- 自分の色ダイスのあるエリアに置こうと
  * した時、置く前に CON005A の WARNING 欄の文で確認する。null = 確認不要。 */
-function wrathPlacementWarningText(state, playerId, mapId) {
-  if (!boardMod.isWrathPenaltyPlacement(state, state.maps[mapId], playerId)) return null;
+// 2027-01-01: 置くダイス(dieIds)が色ダイスの時だけ (憤怒が「色ダイスを置くたびに」になった、board.isWrathPenaltyPlacement参照)。
+function wrathPlacementWarningText(state, playerId, mapId, dieIds) {
+  const player = state.players.find((p) => p.id === playerId);
+  const dice = (dieIds || []).map((id) => player.dice.find((d) => d.id === id));
+  if (!boardMod.isWrathPenaltyPlacement(state, state.maps[mapId], playerId, dice)) return null;
   return dataLoaderMod.getCardRow(INDEX, boardMod.WRATH_CON_FACE_ID).WARNING || null;
 }
 
@@ -9130,7 +9133,7 @@ function placeSelectedDie(state, dieId, mapId, slotIndex) {
 }
 
 function placeSelectedDieAfterJob007Check(state, player, dieId, mapId, slotIndex, wrathConfirmed = false) {
-  const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId);
+  const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId, [dieId]);
   if (wrathText) {
     pendingWhiteOverflowConfirm = { text: wrathText, onConfirm: () => placeSelectedDieAfterJob007Check(state, player, dieId, mapId, slotIndex, true) };
     render(STATE);
@@ -9252,7 +9255,7 @@ function placeSelectedWildcardDie(state, dieId, mapId, preferredSlotIndex) {
 }
 
 function placeSelectedWildcardDieAfterJob007Check(state, player, dieId, mapId, preferredSlotIndex, wrathConfirmed = false) {
-  const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId);
+  const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId, [dieId]);
   if (wrathText) {
     pendingWhiteOverflowConfirm = { text: wrathText, onConfirm: () => placeSelectedWildcardDieAfterJob007Check(state, player, dieId, mapId, preferredSlotIndex, true) };
     render(STATE);
@@ -9295,7 +9298,7 @@ function placeSelectedDiceGroup(state, mapId, slotIndex = null) {
 }
 
 function placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, wrathConfirmed = false, slotIndex = null) {
-  const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId);
+  const wrathText = wrathConfirmed ? null : wrathPlacementWarningText(state, player.id, mapId, dieIds);
   if (wrathText) {
     pendingWhiteOverflowConfirm = { text: wrathText, onConfirm: () => placeSelectedDiceGroupAfterJob007Check(state, player, dieIds, mapId, true, slotIndex) };
     render(STATE);

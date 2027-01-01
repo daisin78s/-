@@ -3174,6 +3174,56 @@ function withWildcardOwner(state) {
   check('憤怒: penalty recorded in liveConVpPenalty (人生の性格/AIDATA)', p1.liveConVpPenalty, -1);
 }
 {
+  // 憤怒 2027-01-01 (エクセル「自分の色ダイスのあるエリアに色ダイスを置くたびに-1VP」): 白ダイスを置いた時はマイナスなし。
+  // まとめて置く時は、色ダイスが1個でもあれば1回だけ-1VP。
+  const make = () => {
+    const state = freshStateWithShops();
+    const con = createCardInstance('CON005A');
+    con.ownerId = 'P1';
+    state.cards[con.physicalId] = con;
+    player(state, 'P1').ownedCardPhysicalIds.push(con.physicalId);
+    const p1 = player(state, 'P1');
+    p1.resources.VP = 10;
+    Object.assign(p1.resources, { K: 30, A: 30, B: 30, C: 30 });
+    return state;
+  };
+  const white = (p, id, v) => { const w = createDie(id, 'WHITE'); w.value = v; p.dice.push(w); return w; };
+  {
+    const state = make();
+    const p1 = player(state, 'P1');
+    const d1 = giveDie(state, 'P1', 1);
+    board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
+    const w = white(p1, 'wrath-w1', 3);
+    const r = board.placeDice(state, index, { playerId: 'P1' }, w.id, 'MAP001', 2);
+    check('憤怒: 白ダイスを自分の色ダイスのあるエリアに置ける', r.success, true);
+    check('...マイナスなし(色ダイスではない)', p1.resources.VP, 10);
+    check('isWrathPenaltyPlacement: 白ダイスなら false', board.isWrathPenaltyPlacement(state, state.maps['MAP001'], 'P1', [white(p1, 'wrath-w9', 2)]), false);
+    check('isWrathPenaltyPlacement: 色ダイスなら true', board.isWrathPenaltyPlacement(state, state.maps['MAP001'], 'P1', [giveDie(state, 'P1', 2)]), true);
+  }
+  {
+    const state = make();
+    const p1 = player(state, 'P1');
+    const d1 = giveDie(state, 'P1', 2);
+    board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP009', 0);
+    const vp0 = p1.resources.VP;
+    const w1 = white(p1, 'wrath-g1', 6), w2 = white(p1, 'wrath-g2', 5);
+    const r = board.placeDiceGroup(state, index, { playerId: 'P1' }, [w1.id, w2.id], 'MAP009');
+    check('憤怒: 白ダイスだけのまとめ置きはできる', r.success, true);
+    check('...マイナスなし', p1.resources.VP, vp0);
+  }
+  {
+    const state = make();
+    const p1 = player(state, 'P1');
+    const d1 = giveDie(state, 'P1', 2);
+    board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP009', 0);
+    const vp0 = p1.resources.VP;
+    const c1 = giveDie(state, 'P1', 6), w1 = white(p1, 'wrath-g3', 5);
+    const r = board.placeDiceGroup(state, index, { playerId: 'P1' }, [c1.id, w1.id], 'MAP009');
+    check('憤怒: 色ダイスが入ったまとめ置きはできる', r.success, true);
+    check('...1回だけ-1VP', p1.resources.VP, vp0 - 1);
+  }
+}
+{
   // A 2-☆-die group placement is refused the same way regardless of what's in the shop (2026-08-20, same
   // rule as the "Contrast" block above) -- this used to be excludeOverfundedMonuments's own wildcard-
   // specific regression case (a 2-☆-die group correctly excluding an already-overfunded monument while
