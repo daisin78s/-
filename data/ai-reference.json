@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "c17510f01f12c606",
- "generatedAt": "2027-01-01T12:09:48.278Z",
+ "gameDataVersion": "822d5438aa752b70",
+ "generatedAt": "2027-01-01T14:24:06.142Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -1213,7 +1213,7 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2A",
-   "ACTION": "CHANGE(K,A,ALL);ADD(4B)"
+   "ACTION": "CHANGE(K,A,ALL);ADD(5B)"
   },
   "AREA004C": {
    "sheet": "AREA",
@@ -1225,7 +1225,7 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2B",
-   "ACTION": "CHANGE(K,B,ALL);ADD(4C)"
+   "ACTION": "CHANGE(K,B,ALL);ADD(5C)"
   },
   "AREA005C": {
    "sheet": "AREA",
@@ -1237,7 +1237,7 @@
    "SLOT5": "NONE",
    "SLOT6": "NONE",
    "fee": "2C",
-   "ACTION": "CHANGE(K,C,ALL);ADD(4A)"
+   "ACTION": "CHANGE(K,C,ALL);ADD(5A)"
   },
   "AREA006C": {
    "sheet": "AREA",

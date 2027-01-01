@@ -1,6 +1,9 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2027-01-01","ver":"1.5256","id":"AREA003C","name":"エリア ローマ市街LV2","kind":"強化","changes":[{"label":"効果","before":"〇をすべて赤〇にして、青〇4個を得る","after":"〇をすべて赤〇にして、青〇5個を得る"}]},
+{"date":"2027-01-01","ver":"1.5256","id":"AREA004C","name":"エリア 図書館LV2","kind":"強化","changes":[{"label":"効果","before":"〇をすべて青〇にして、黄〇4個を得る","after":"〇をすべて青〇にして、黄〇5個を得る"}]},
+{"date":"2027-01-01","ver":"1.5256","id":"AREA005C","name":"エリア 市場LV2","kind":"強化","changes":[{"label":"効果","before":"〇をすべて黄〇にして、赤〇4個を得る","after":"〇をすべて黄〇にして、赤〇5個を得る"}]},
 {"date":"2027-01-01","ver":"1.5253","id":"R001","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"2","after":"3"}]},
 {"date":"2027-01-01","ver":"1.5253","id":"R002","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"2","after":"3"}]},
 {"date":"2027-01-01","ver":"1.5253","id":"R003","name":"初期資源 wD","kind":"弱体化","changes":[{"label":"SP","before":"2","after":"3"}]},

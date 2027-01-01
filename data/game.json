@@ -2038,7 +2038,7 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(K,A,ALL);ADD(4B)",
+      "ACTION": "CHANGE(K,A,ALL);ADD(5B)",
       "fee": "2A",
       "INST": ""
     },
@@ -2051,7 +2051,7 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(K,B,ALL);ADD(4C)",
+      "ACTION": "CHANGE(K,B,ALL);ADD(5C)",
       "fee": "2B",
       "INST": ""
     },
@@ -2064,7 +2064,7 @@
       "SLOT4": "NONE",
       "SLOT5": "NONE",
       "SLOT6": "NONE",
-      "ACTION": "CHANGE(K,C,ALL);ADD(4A)",
+      "ACTION": "CHANGE(K,C,ALL);ADD(5A)",
       "fee": "2C",
       "INST": ""
     },
