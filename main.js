@@ -7378,7 +7378,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
       iconRow.appendChild(actionDot('K'));
       iconRow.appendChild(actionSuffix('/'));
       iconRow.appendChild(actionDot('K'));
-      iconRow.appendChild(actionCount(2));
+      // 2027-01-01: 〇2→青〇 を 〇→青〇 に (TURNEND=IF(RESOURCE(K)<=4,ADD(K),CHANGE(K,B)))
       iconRow.appendChild(actionArrow());
       iconRow.appendChild(actionDot('B'));
     } else {

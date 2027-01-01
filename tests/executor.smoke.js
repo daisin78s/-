@@ -1555,7 +1555,7 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   check('巫女 turn end with 〇3 gains 〇 (2026-12-29: 4以下→3以下)', run('JOB002', 3), [4, 0, 0]);
   // 2027-01-01: 3以下 -> 4以下 (エクセル「〇が4以下なら〇を得る 5以上なら〇2→青〇」)。
   check('巫女 turn end with 〇4 gains 〇', run('JOB002', 4), [5, 0, 0]);
-  check('巫女 turn end with 〇5 pays 〇2 for 青〇', run('JOB002', 5), [3, 1, 0]);
+  check('巫女 turn end with 〇5 pays 〇1 for 青〇', run('JOB002', 5), [4, 1, 0]);
   check('パンとサーカスLV1 turn end converts 〇 to VP', run('B301A', 3), [2, 0, 1]);
   check('パンとサーカスLV1 turn end with no 〇 does nothing', run('B301A', 0), [0, 0, 0]);
   check('パンとサーカスLV2 turn end converts 3〇 to 3VP (2026-12-16: 2個→3個)', run('B301B', 4), [1, 0, 3]);
@@ -1578,11 +1578,11 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
     return [p.resources.K, p.resources.B || 0, p.resources.VP || 0, 'turnEndAnyPayFirst' in p];
   };
   // 2027-01-01: 巫女が4以下になったので、順番で結果が変わるのは〇5の時 (巫女が先: 〇5→〇3青〇1→パンで〇2 / パンが先: 〇4→巫女で〇5)。
-  check('巫女+パンとサーカス 〇5, default (巫女が先): 〇2 青〇1 1VP', end(make(5)), [2, 1, 1, false]);
-  check('...巫女が先 explicitly: same', end(make(5), false), [2, 1, 1, false]);
+  check('巫女+パンとサーカス 〇5, default (巫女が先): 〇3 青〇1 1VP', end(make(5)), [3, 1, 1, false]);
+  check('...巫女が先 explicitly: same', end(make(5), false), [3, 1, 1, false]);
   check('...パンとサーカスが先: 〇5 1VP (flag consumed)', end(make(5), true), [5, 0, 1, false]);
   const opts = executor.turnEndOrderOptions(make(5), index, 'P1');
-  check('turnEndOrderOptions 〇5: differs', [opts.ordinaryFirst.K, opts.ordinaryFirst.B, opts.anyPayFirst.K, opts.anyPayFirst.B], [2, 1, 5, 0]);
+  check('turnEndOrderOptions 〇5: differs', [opts.ordinaryFirst.K, opts.ordinaryFirst.B, opts.anyPayFirst.K, opts.anyPayFirst.B], [3, 1, 5, 0]);
   check('turnEndOrderOptions 〇4: same result -> null', executor.turnEndOrderOptions(make(4), index, 'P1'), null);
   check('turnEndOrderOptions 〇6: same result -> null', executor.turnEndOrderOptions(make(6), index, 'P1'), null);
   const s1 = make(4);
