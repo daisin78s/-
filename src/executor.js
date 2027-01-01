@@ -1329,6 +1329,21 @@ function runChange(state, index, context, cmd) {
     }
   }
 
+  // 孤児院LV1・LV2: 足りなくても1回やる。あるだけ払い、足りない1個につき-1VP (board.areaAllowsAnyShortfallVp)。
+  const anyShort = context.anyShortfallVp && cmd.times.kind === 'literal' && pay.length === 1 && pay[0].resource === 'ANY';
+  if (anyShort && times >= 1 && maxAffordable() < 1) {
+    const need = pay[0].count;
+    const paid = anyPayAvailable(player);
+    const plan = paid > 0 ? resolveAnyPayment(player, paid, anyPayPrimary(state, index, context.playerId)) : {};
+    player.anyPaymentChoice = null;
+    for (const [resource, count] of Object.entries(plan || {})) {
+      if (count > 0 && !tryPay(state, context.playerId, resource, count)) throw new ExecutionError('ANY shortfall payment failed (bug)');
+    }
+    for (const item of gain) grantResourceAndEmitGet(state, index, context, item.resource, item.count);
+    player.resources.VP = (player.resources.VP || 0) - (need - paid);
+    return { success: true, timesExecuted: 1, anyPayment: plan || {}, anyShortfall: need - paid };
+  }
+
   if (times <= 0) return { success: true, timesExecuted: 0 };
 
   // どの資源でも払える支払い(ANY、上のresolveAnyPayment)は、ここで決まった資源で払う。

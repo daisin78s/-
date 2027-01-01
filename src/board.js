@@ -312,6 +312,12 @@ function notifyArchitectBz(state, playerId, count) {
 function areaAcceptsBz(areaRow) {
   return /^AREA007/.test(String(areaRow && areaRow.ID));
 }
+/** 孤児院LV1・LV2(CHANGE(4ANY,5VP)/CHANGE(5ANY,7VP))は、資源が足りなくても置ける: あるだけ払い、足りない1個につき-1VP
+ * (2027-01-01, per user のエクセル「資源4個を5VPに変換する…足りない1つにつき-1VP」+ 回答「あるだけ払い、足りない分-1VP」)。
+ * executor.runChange の anyShortfallVp。 */
+function areaAllowsAnyShortfallVp(areaRow) {
+  return /^AREA010[BC]$/.test(String(areaRow && areaRow.ID));
+}
 
 function placeDiceQuickReject(state, index, context, dieId, mapId, slotIndex) {
   const player = state.players.find((p) => p.id === context.playerId);
@@ -753,7 +759,7 @@ function grantsColorDie(commands) {
 // together, which is exactly what happens at 王宮/元老院's bare BUILD() (defaults to every category at
 // once).
 function wouldAreaActionHaveEffect(state, index, context, areaRow, buildValue, monumentBuildValue = buildValue) {
-  context = { ...context, areaBzPayment: areaAcceptsBz(areaRow) };
+  context = { ...context, areaBzPayment: areaAcceptsBz(areaRow), anyShortfallVp: areaAllowsAnyShortfallVp(areaRow) };
   const commands = lowerProgram(parse(areaRow.ACTION));
   if (grantsColorDie(commands)) {
     const player = state.players.find((p) => p.id === context.playerId);
@@ -1532,7 +1538,7 @@ function resolveProgramOrBuild(state, index, context, dslText, dieValueForBuild,
 
 /** Resolves an AREA's ACTION field -- see resolveProgramOrBuild. */
 function resolveAreaAction(state, index, context, areaRow, dieValue, monumentBuildValue = dieValue) {
-  context = { ...context, areaBzPayment: areaAcceptsBz(areaRow) };
+  context = { ...context, areaBzPayment: areaAcceptsBz(areaRow), anyShortfallVp: areaAllowsAnyShortfallVp(areaRow) };
   // 人生の記録: 訓練場で色ダイスが増えた時(1回ごとに1行「訓練場で鍛錬を積み」、2026-12-06, per user「人生で訓練場に行った時の
   // ぶんしょうがほしい」→ 案「A」「1」)。
   const isTraining = /^AREA007/.test(areaRow.ID);

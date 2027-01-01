@@ -2713,8 +2713,9 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   const d1 = giveDie(state, 'P1', 2); // SLOT1=2
   const result = board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
   check('地主: placing at 孤児院LV1 succeeds', result.success, true);
-  check('...the 2K (1 starting + 1 from 地主) was all converted (under CHANGE(K,VP,3)\'s cap of 3), leaving 0', p1.resources.K, 0);
-  check('...and 3VP was granted: 2 converted + 1 from 地主 (P1 owns this area, 2026-12-30 rule)', p1.resources.VP, 3);
+  check('...the 2K (1 starting + 1 from 地主) was all paid into CHANGE(4ANY,5VP), leaving 0', p1.resources.K, 0);
+  // 2027-01-01 孤児院LV1 = CHANGE(4ANY,5VP)、足りない1つにつき-1VP: 5VP - 2(足りない) + 1(地主) = 4
+  check('...and 4VP net: 5VP - 2 for the 2 missing + 1 from 地主 (P1 owns this area, 2026-12-30 rule)', p1.resources.VP, 4);
 }
 
 // ---------------------------------------------------------------------------
