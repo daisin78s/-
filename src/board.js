@@ -2098,6 +2098,9 @@ function monumentDiceDiscountFor(state, playerId) {
   return (player && player.monumentDiceDiscountThisTurn) || 0;
 }
 
+/** BUILDの取れる種類に書く印: BUILD((A,B,C,M,強化以外),1) = 強化カードは取れない。 */
+const NO_SPECIAL_CATEGORY = '強化以外';
+
 function getBuildCandidates(state, index, playerId, categories, buildValue, monumentBuildValue = buildValue) {
   const candidates = [];
   const player = state.players.find((p) => p.id === playerId);
@@ -2107,7 +2110,9 @@ function getBuildCandidates(state, index, playerId, categories, buildValue, monu
     .filter((c) => !blocked.includes(c));
 
   if (normalCategories.length > 0) {
-    for (const shopKey of ['NORMAL', 'SPECIAL']) {
+    // 「強化以外」: 強化カード(SPECIALの段のA/B/C)は取れない (交渉術・土木技術、2027-01-02, per user「強化カードをとれないようにして」)。
+    // モニュメント・強化モニュメントは下のMの方なので、今までどおり取れる。
+    for (const shopKey of categories.includes(NO_SPECIAL_CATEGORY) ? ['NORMAL'] : ['NORMAL', 'SPECIAL']) {
       for (const [slotId, faceId] of Object.entries(state.shops[shopKey].slots)) {
         if (!faceId) continue;
         if (!normalCategories.includes(faceId[0])) continue;

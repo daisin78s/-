@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "0cc812718e544a36",
- "generatedAt": "2027-01-02T12:00:10.220Z",
+ "gameDataVersion": "aa73707c4de2bf3d",
+ "generatedAt": "2027-01-02T12:35:19.051Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -324,8 +324,8 @@
    "VP": 1,
    "LEVEL": 1,
    "AUTO": "M",
-   "TAP": "PAY(ANY);BUILD((A,B,C,M),1)",
-   "inst": "〇1個を払って⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要"
+   "TAP": "BUILD((A,B,C,M,強化以外),1)",
+   "inst": "⤵カード一枚を獲得する\n強化カードは獲得できない\nダイス目は1\n通常通り資源は必要"
   },
   "B005A": {
    "sheet": "B",
@@ -343,8 +343,8 @@
    "COST": "2B,1C",
    "VP": 1,
    "LEVEL": 1,
-   "TAP": "PAY(ANY);BUILD((A,B,C,M),4)",
-   "inst": "〇1個を払って⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"
+   "TAP": "BUILD((A,B,C,M,強化以外),4)",
+   "inst": "⤵カード一枚を獲得する\n強化カードは獲得できない\nダイス目は4\n通常通り資源は必要"
   },
   "B201A": {
    "sheet": "B",
@@ -411,8 +411,8 @@
    "VP": 2,
    "LEVEL": 2,
    "AUTO": "M",
-   "TAP": "BUILD((A,B,C,M),1);ADD(BZ)",
-   "inst": "⤵カード一枚を獲得する\nダイス目は1\n獲得に必要な１資源軽減する"
+   "TAP": "BUILD((A,B,C,M,強化以外),1);ADD(BZ)",
+   "inst": "⤵カード一枚を獲得する\n強化カードは獲得できない\nダイス目は1\n獲得に必要な１資源軽減する"
   },
   "B005B": {
    "sheet": "B",

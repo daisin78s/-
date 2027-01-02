@@ -565,12 +565,12 @@
       "VP": 1,
       "LEVEL": 1,
       "ONCE": "",
-      "TAP": "PAY(ANY);BUILD((A,B,C,M),1)",
+      "TAP": "BUILD((A,B,C,M,強化以外),1)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "M",
-      "INST": "〇1個を払って⤵カード一枚を獲得する\nダイス目は1\n通常通り資源は必要"
+      "INST": "⤵カード一枚を獲得する\n強化カードは獲得できない\nダイス目は1\n通常通り資源は必要"
     },
     {
       "ID": "B005A",
@@ -595,12 +595,12 @@
       "VP": 1,
       "LEVEL": 1,
       "ONCE": "",
-      "TAP": "PAY(ANY);BUILD((A,B,C,M),4)",
+      "TAP": "BUILD((A,B,C,M,強化以外),4)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "",
-      "INST": "〇1個を払って⤵カード一枚を獲得する\nダイス目は4\n通常通り資源は必要"
+      "INST": "⤵カード一枚を獲得する\n強化カードは獲得できない\nダイス目は4\n通常通り資源は必要"
     },
     {
       "ID": "B201A",
@@ -700,12 +700,12 @@
       "VP": 2,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "BUILD((A,B,C,M),1);ADD(BZ)",
+      "TAP": "BUILD((A,B,C,M,強化以外),1);ADD(BZ)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "M",
-      "INST": "⤵カード一枚を獲得する\nダイス目は1\n獲得に必要な１資源軽減する"
+      "INST": "⤵カード一枚を獲得する\n強化カードは獲得できない\nダイス目は1\n獲得に必要な１資源軽減する"
     },
     {
       "ID": "B005B",

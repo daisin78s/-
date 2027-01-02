@@ -2381,26 +2381,30 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   });
 }
 {
-  // Real data (2026-12-15, per user「交渉術と土木のLV1 食料1を払うように」→「内部的には 資源一つ にしておいて」):
-  // B004A(交渉術LV1)/B006A(土木技術LV1) TAP = PAY(ANY);BUILD((A,B,C,M),N) -- どの資源でも1個(〇から先、無ければ一番多い資源)。
-  // 資源が1個も無ければタップできない。
-  for (const faceId of ['B004A', 'B006A']) {
-    for (const [res, want] of [[{}, null], [{ K: 3 }, { K: 2 }], [{ B: 1, C: 2 }, { B: 1, C: 1 }], [{ Z: 1 }, { Z: 0 }]]) {
-      const state = freshStateWithShops();
-      const p1 = player(state, 'P1');
-      const tapInst = createCardInstance(faceId);
-      tapInst.ownerId = 'P1';
-      state.cards[tapInst.physicalId] = tapInst;
-      p1.ownedCardPhysicalIds.push(tapInst.physicalId);
-      for (const r of ['K', 'A', 'B', 'C', 'Z']) p1.resources[r] = res[r] || 0;
-      const result = board.useBareTapAbility(state, index, { playerId: 'P1' }, tapInst.physicalId);
-      if (!want) {
-        check(`${faceId} real data: tapping with no resources fails (INSUFFICIENT_RESOURCES)`, [result.success, result.reason], [false, 'INSUFFICIENT_RESOURCES']);
-      } else {
-        const after = {}; for (const r of Object.keys(want)) after[r] = p1.resources[r];
-        check(`${faceId} real data: tapping with ${JSON.stringify(res)} pays 1 resource -> ${JSON.stringify(want)} and returns a pendingBuild`, [result.success, !!result.pendingBuild, after], [true, true, want]);
-      }
-    }
+  // Real data (2027-01-02, per user「交渉術 土木を 強化カードをとれないようにして 〇消費をなくしたい」+ 交渉術LV2も):
+  // 資源が無くてもタップできる(払わない)。強化カード(SPECIALの段のA/B/C)は候補に出ない。通常カード・モニュメント・強化モニュメントは出る。
+  for (const faceId of ['B004A', 'B004B', 'B006A']) {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    state.round = 3;
+    const tapInst = createCardInstance(faceId);
+    tapInst.ownerId = 'P1';
+    state.cards[tapInst.physicalId] = tapInst;
+    p1.ownedCardPhysicalIds.push(tapInst.physicalId);
+    tapInst.buildValueOverride = 20; // モニュメントの必要ダイス目に足りるように
+    state.shops.NORMAL.slots.SHOP101 = 'M401';
+    state.shops.SPECIAL.slots.SHOP201 = 'M402';
+    for (const slot of ['SHOP102', 'SHOP103', 'SHOP104', 'SHOP105', 'SHOP106', 'SHOP202', 'SHOP203']) state.shops[slot < 'SHOP2' ? 'NORMAL' : 'SPECIAL'].slots[slot] = null;
+    const monuments = board.useBareTapAbility(state, index, { playerId: 'P1' }, tapInst.physicalId).pendingBuild.candidates.map((c) => c.faceId);
+    check(`${faceId}: モニュメント・強化モニュメントは取れる`, [monuments.includes('M401'), monuments.includes('M402')], [true, true]);
+    tapInst.buildValueOverride = null;
+    state.shops.NORMAL.slots.SHOP101 = 'C001A';
+    state.shops.NORMAL.slots.SHOP102 = 'A001A';
+    state.shops.SPECIAL.slots.SHOP201 = 'C301A';
+    state.shops.SPECIAL.slots.SHOP202 = 'B301A';
+    for (const slot of Object.keys(state.shops.M.slots)) state.shops.M.slots[slot] = null;
+    const result = board.useBareTapAbility(state, index, { playerId: 'P1' }, tapInst.physicalId);
+    check(`${faceId}: 資源なしでタップでき、候補は通常カードだけ(強化カードは出ない)`, result.pendingBuild && result.pendingBuild.candidates.map((c) => c.faceId), ['C001A', 'A001A']);
   }
 }
 {

@@ -67,7 +67,7 @@
     },
     "BUILD": {
       "syntax": "BUILD(categories,buildValue)  例: BUILD(U), BUILD(A,B,C,U,M,1)",
-      "semantics": "カードの獲得/LVUPを実行する。categoriesは対象カテゴリ(A=領地,B=天運,C=人材,U=所有カードのLVUP,M=モニュメント、省略時は全部)。buildValueは「ダイス目に相当する値」で、省略時はTAPしたダイスそのものの目を使うが、数値を明示すると(例: 始まりの兆しの1、終わりの兆しの6/12)ダイスなしでその値として扱う。",
+      "semantics": "カードの獲得/LVUPを実行する。categoriesは対象カテゴリ(A=領地,B=天運,C=人材,U=所有カードのLVUP,M=モニュメント、省略時は全部)。categoriesに「強化以外」を入れると強化カード(ショップ3段目のA/B/C)は取れない(交渉術・土木技術LV1、例: BUILD((A,B,C,M,強化以外),1))。buildValueは「ダイス目に相当する値」で、省略時はTAPしたダイスそのものの目を使うが、数値を明示すると(例: 始まりの兆しの1、終わりの兆しの6/12)ダイスなしでその値として扱う。",
       "notes": "buildValueはSET_DIE_VALUE/CHANGE_DIE_VALUE/MONUMENT_CHANGE_DIE_VALUEで後から上書き/加算できる(カード自体を対象にした場合)。候補の絞り込みと実際の支払い処理はboard.js側が担当する(executor.js単体では実行できない)。"
     },
     "UNTAP": {
