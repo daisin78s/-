@@ -1061,14 +1061,14 @@
       "NAME": "強欲",
       "ONCE": "ADD(2A,4K)",
       "TAP": "",
-      "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),5)",
+      "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),7)",
       "TURNEND": "",
       "START_ORDER": 0,
       "WARNING": "",
       "NOTE": "",
       "AUTO": "",
-      "INST": "ゲーム終了時資源5個が必要\n足りない１個につき-1VP",
-      "アイコン": "資源５個\n足りない数×-1VP"
+      "INST": "ゲーム終了時資源7個が必要\n足りない１個につき-1VP",
+      "アイコン": "資源7個\n足りない数×-1VP"
     },
     {
       "ID": "CON002A",

@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "ae43daf4220caac3",
- "generatedAt": "2027-01-02T11:55:01.800Z",
+ "gameDataVersion": "0cc812718e544a36",
+ "generatedAt": "2027-01-02T12:00:10.220Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -648,8 +648,8 @@
    "sheet": "CON",
    "name": "強欲",
    "ONCE": "ADD(2A,4K)",
-   "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),5)",
-   "inst": "ゲーム終了時資源5個が必要\n足りない１個につき-1VP"
+   "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),7)",
+   "inst": "ゲーム終了時資源7個が必要\n足りない１個につき-1VP"
   },
   "CON002A": {
    "sheet": "CON",
