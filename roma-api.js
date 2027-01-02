@@ -18,7 +18,7 @@
 
   const API_VERSION = 1;
   const SEATS = ['P1', 'P2', 'P3', 'P4'];
-  const ROLES = ['EXTERNAL', 'HUMAN', 'AI_LV1', 'AI_LV2', 'AI_LV3'];
+  const ROLES = ['EXTERNAL', 'HUMAN', 'AI_LV1', 'AI_LV2', 'AI_LV3', 'AI_ONI'];
   const RES_NAMES = { K: '〇(食料)', A: '赤〇', B: '青〇', C: '黄〇', Z: '人脈', BZ: '割引', VP: 'VP' };
 
   function blockedReason() {

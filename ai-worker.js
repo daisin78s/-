@@ -47,7 +47,10 @@ function init(msg) {
     lv2: new AIPlayer(index, moveGenerator, evaluator, simulator, config.lv2),
     lv3: new AIPlayer(index, moveGeneratorLv3, evaluator, simulator, config.lv3),
     lv3weekly: null,
+    oni: null,
   };
+  // LV鬼 (2027-01-02、src/ai/oni-player.js)。準備できない時は下のselectがLV3で考える。
+  try { ai.oni = new self.__modules['oni-player'].OniPlayer(index, self.__modules['oni-net-data'], ai.lv3); } catch (e) { console.error(e); }
 }
 
 self.onmessage = (e) => {

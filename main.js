@@ -41,6 +41,8 @@ const aiPlayerMod = window.__modules['ai-player'];
 const resourceCardSynergyMod = window.__modules['resource-card-synergy'];
 const conJobSynergyMod = window.__modules['con-job-synergy'];
 const smartOnboardingMod = window.__modules['smart-onboarding'];
+const oniPlayerMod = window.__modules['oni-player'];
+const oniNetDataMod = window.__modules['oni-net-data'];
 const gameRunnerMod = window.__modules['game-runner'];
 
 const INDEX = dataLoaderMod.buildDataIndex(dataLoaderMod.loadGameData(window.GAME_DATA));
@@ -1194,7 +1196,7 @@ function startOpeningSequence() {
 // the way two separately-hardcoded copies eventually would. Adding a future AI_LV4/5/... only ever means
 // appending one more [id, label] entry here, in order -- everything that cares "which level is strongest"
 // (right now, just the default below) then already sees it with no further edits.
-const PLAYER_ROLE_OPTIONS = [['HUMAN', '人間'], ['AI_LV1', 'AI LV1'], ['AI_LV2', 'AI LV2'], ['AI_LV3', 'AI LV3']];
+const PLAYER_ROLE_OPTIONS = [['HUMAN', '人間'], ['AI_LV1', 'AI LV1'], ['AI_LV2', 'AI LV2'], ['AI_LV3', 'AI LV3'], ['AI_ONI', 'AI LV鬼']];
 // The strongest AI level currently defined -- the last entry in PLAYER_ROLE_OPTIONS (2026-08-11, per user
 // request: "デフォルトのAILVを3にして　今後デフォルトは一番高いAILVを選択してください"). Was a hardcoded
 // 'AI_LV2' before LV3 existed; now derived so it keeps pointing at whichever level is actually strongest
@@ -1205,7 +1207,9 @@ const PLAYER_ROLE_OPTIONS = [['HUMAN', '人間'], ['AI_LV1', 'AI LV1'], ['AI_LV2
 // tools/ai_lv4_vs_lv5_tournament.js) came back in LV4's favor (winRate .290 vs .210) and the user asked
 // to try LV5 as the live default anyway ("とりあえず初期設定でAILV4になっているのをLV5にしてください
 // 対戦してみて考えてみます") -- back to the plain "always the last/strongest entry" rule, no more pin.
-const DEFAULT_AI_ROLE = PLAYER_ROLE_OPTIONS[PLAYER_ROLE_OPTIONS.length - 1][0];
+// 2027-01-02から: LV鬼(実績ポイントで解禁)を足しても、初期設定・オンラインの空席・ウィークリーチャレンジはLV3のまま
+// (per user「LV鬼として実装」、LV1〜LV3とふだんの相手は変えない約束)。
+const DEFAULT_AI_ROLE = 'AI_LV3';
 // ウィークリーチャレンジ (2026-09-07): every seat starts AI-controlled while still on the seat-picker
 // screen (weeklyChallengeSeatChosen null) -- nobody has committed to a seat yet, so nothing should wait on
 // human input anywhere. chooseWeeklyChallengeSeat flips the chosen one over to HUMAN (and every other seat
@@ -1554,6 +1558,25 @@ const aiSimulator = new simulatorMod.Simulator();
 const aiPlayerLv1 = new aiPlayerMod.AIPlayer(INDEX, aiMoveGenerator, aiEvaluator, aiSimulator, AI_LEVEL_CONFIG.lv1);
 const aiPlayerLv2 = new aiPlayerMod.AIPlayer(INDEX, aiMoveGenerator, aiEvaluator, aiSimulator, AI_LEVEL_CONFIG.lv2);
 const aiPlayerLv3 = new aiPlayerMod.AIPlayer(INDEX, aiMoveGeneratorLv3, aiEvaluator, aiSimulator, AI_LEVEL_CONFIG.lv3);
+// AI LV鬼 (2027-01-02, per user「LV鬼として実装／ナビAIも／実績2500点で解禁」): 自分同士の対戦で覚えた盤面の良さで選ぶAI
+// (src/ai/oni-player.js)。相手にも、ナビにも使える。重みを読めない時はLV3が代わりに打つ。
+let aiPlayerOni = null;
+try { aiPlayerOni = new oniPlayerMod.OniPlayer(INDEX, oniNetDataMod, aiPlayerLv3); } catch (e) { console.error('LV鬼を準備できない(LV3が代わりに打つ):', e); }
+/** 実績解除2シートの「LV鬼」の行(必要point)。相手に選ぶ時だけ使う。ゲームの後に点が増えたらすぐ使えるよう、その都度見る。 */
+const ONI_FEATURE_ID = 'LV鬼';
+function isOniLocked() {
+  return computeLockedFaceIds().includes(ONI_FEATURE_ID);
+}
+/** ナビ(人の席)はいつもLV鬼で考える (2027-01-02, per user「ナビは標準でLV鬼 LV3は選べない」)。相手のLV鬼と違い、実績ポイントはいらない。
+ * LV鬼を準備できない時だけLV3。 */
+function navUsesOni() {
+  return !!aiPlayerOni;
+}
+/** その席をLV鬼で考えるか(相手がLV鬼、または人の席のナビ)。 */
+function seatUsesOni(playerId) {
+  const role = playerRoles.get(playerId);
+  return !!aiPlayerOni && (role === 'AI_ONI' || (role === 'HUMAN' && navUsesOni()));
+}
 // Synergy tables for AI LV3's smart onboarding (see driveOneAiStepInner's RESOURCE_CHOICE/ONBOARDING
 // branches below) -- built once here, same pattern as aiEvalTable above.
 const aiResourceSynergyTable = resourceCardSynergyMod.buildResourceSynergyTable(INDEX.raw);
@@ -1594,6 +1617,7 @@ function aiPlayerFor(playerId) {
   const role = playerRoles.get(playerId);
   if (role === 'AI_LV1') return aiPlayerLv1;
   if (role === 'AI_LV2') return aiPlayerLv2;
+  if (seatUsesOni(playerId)) return aiPlayerOni;
   return (weeklyChallengeActive && aiPlayerLv3Weekly) || aiPlayerLv3; // AI_LV3 (and any other value, as the strongest/default fallback)
 }
 /** aiPlayerForと同じ選び方で、裏で考える側(ai-worker.js)のAIの名前を返す。 */
@@ -1601,6 +1625,7 @@ function aiWorkerLevelFor(playerId) {
   const role = playerRoles.get(playerId);
   if (role === 'AI_LV1') return 'lv1';
   if (role === 'AI_LV2') return 'lv2';
+  if (seatUsesOni(playerId)) return 'oni';
   return (weeklyChallengeActive && aiPlayerLv3Weekly) ? 'lv3weekly' : 'lv3';
 }
 
@@ -2557,7 +2582,7 @@ function driveOneAiStepInner(state) {
     // level stays purely random" default above for LV1's resource-card choice specifically. Scoped to
     // resource cards only, as asked -- LV1's own JOB/CON picks (the isLv3 check further below) are
     // untouched.
-    const usesSmartOnboarding = ['AI_LV1', 'AI_LV3'].includes(playerRoles.get(resourcePlayerId));
+    const usesSmartOnboarding = ['AI_LV1', 'AI_LV3', 'AI_ONI'].includes(playerRoles.get(resourcePlayerId));
     const pair = RESOURCE_SYNERGY_PICK_ENABLED && usesSmartOnboarding
       ? smartOnboardingMod.pickResourceCards(
           ctx.resourceChoice.context.candidates,
@@ -2604,7 +2629,8 @@ function driveOneAiStepInner(state) {
     // that module's own doc. Every other level still picks purely at random (2026-08-03, per user
     // feedback -- see the resource-choice branch above, and src/ai/game-runner.js's matching fix and its
     // own doc for why).
-    const isLv3 = playerRoles.get(ctx.playerId) === 'AI_LV3';
+    const isOni = seatUsesOni(ctx.playerId); // LV鬼: ジョブも性格の面も、選んだ後の盤面の良さで選ぶ(oni-player.js)
+    const isLv3 = ['AI_LV3', 'AI_ONI'].includes(playerRoles.get(ctx.playerId));
     if (!ctx.player.jobCardId) {
       // チュートリアル中はAIに一般市民(JOB001)を選ばせない (2026-09-26,
       // per user request: "チュートリアルではAIは町人は選ばない" -- 一般市民はdealJobPool側でJOBプールに
@@ -2614,7 +2640,7 @@ function driveOneAiStepInner(state) {
       const randomPoolChoices = tutorialExcludedJobs
         ? state.jobPool.filter((id) => !tutorialExcludedJobs.includes(id))
         : state.jobPool;
-      const jobFaceId = isLv3
+      const jobFaceId = isOni ? aiPlayerOni.pickJob(state, ctx.playerId, tutorialExcludedJobs) : isLv3
         ? smartOnboardingMod.pickJob(state, INDEX, ctx.playerId, aiConJobSynergyTable, aiMoveGenerator, aiSimulator, state.rng, tutorialExcludedJobs)
         : randomPoolChoices[Math.floor(rngMod.next(state.rng) * randomPoolChoices.length)];
       setupMod.chooseJob(state, INDEX, ctx.playerId, jobFaceId);
@@ -2644,7 +2670,7 @@ function driveOneAiStepInner(state) {
       // the same player, since hasFinishedOnboarding's own matching check (via next.type/resolveAiTurnContext)
       // should already route them to the TURN branch by then.
     } else {
-      let face = isLv3
+      let face = isOni ? aiPlayerOni.pickConFace(state, ctx.playerId) : isLv3
         ? smartOnboardingMod.pickConFace(state, INDEX, ctx.playerId, ctx.player.jobCardId, aiConJobSynergyTable, state.rng)
         : (rngMod.next(state.rng) < 0.5 ? 'A' : 'B');
       // Root cause of the 2026-10 infinite-resource bug, found 2026-10-18 (per user report: "本来選べない
@@ -11803,7 +11829,7 @@ function renderTapReactions(container, state, playerId) {
 let navUntapCache = { key: null, ids: null };
 function navUntapSuggestion(state, playerId, choice) {
   if (!navModeEnabled || isAiPlayer(playerId) || !choice) return null;
-  const key = JSON.stringify([playerId, choice.context.candidates, choice.context.count, navStateSignature(state, playerId)]);
+  const key = JSON.stringify([navUsesOni(), playerId, choice.context.candidates, choice.context.count, navStateSignature(state, playerId)]);
   if (navUntapCache.key === key) return navUntapCache.ids;
   let ids = null;
   try { ids = aiPlayerFor(playerId).chooseUntapChoice(gameStateMod.cloneState(state), playerId, turnActionTaken); } catch (e) { ids = null; }
@@ -12489,6 +12515,7 @@ function navOnboardingPick(state, kind, playerId) {
   } else {
     key = `con|${playerId}|${player.jobCardId}|${player.conPhysicalId}|${(state.lockedFaceIds || []).join(',')}`;
   }
+  key = `${navUsesOni() ? 'oni' : 'lv3'}|${key}`;
   if (navOnboardingCache.key === key) return navOnboardingCache.value;
   let value = null;
   try {
@@ -12498,9 +12525,10 @@ function navOnboardingPick(state, kind, playerId) {
       value = smartOnboardingMod.pickResourceCards(choice.context.candidates, state, INDEX, aiResourceSynergyTable, player.conPhysicalId);
     } else if (kind === 'job') {
       const excluded = tutorialModeActive ? ['JOB001'] : undefined;
-      value = [smartOnboardingMod.pickJob(state, INDEX, playerId, aiConJobSynergyTable, aiMoveGenerator, aiSimulator, rngCopy, excluded)];
+      value = [navUsesOni() ? aiPlayerOni.pickJob(state, playerId, excluded)
+        : smartOnboardingMod.pickJob(state, INDEX, playerId, aiConJobSynergyTable, aiMoveGenerator, aiSimulator, rngCopy, excluded)];
     } else {
-      let face = smartOnboardingMod.pickConFace(state, INDEX, playerId, player.jobCardId, aiConJobSynergyTable, rngCopy);
+      let face = navUsesOni() ? aiPlayerOni.pickConFace(state, playerId) : smartOnboardingMod.pickConFace(state, INDEX, playerId, player.jobCardId, aiConJobSynergyTable, rngCopy);
       if (face === 'B' && (state.lockedFaceIds || []).includes(`${player.conPhysicalId}B`)) face = 'A'; // AIと同じく、選べない裏面は表に
       value = [face];
     }
@@ -14641,6 +14669,7 @@ function closeAchievementPopup() {
 function unlockNoticeInfo(id) {
   if (id.startsWith('CON')) return { category: '性格カード', name: dataLoaderMod.getCardRow(INDEX, id).NAME };
   if (id.startsWith('JOB')) return { category: 'ジョブカード', name: dataLoaderMod.getCardRow(INDEX, id).NAME };
+  if (id === ONI_FEATURE_ID) return { category: '対戦AI', name: id };
   return { category: null, name: id };
 }
 
@@ -21145,7 +21174,11 @@ function renderPlayerRoleControl(state) {
         btn.disabled = true;
         btn.title = 'チュートリアル中はAIレベルを変更できません';
       }
+      // LV鬼は実績ポイントで解禁 (2027-01-02、実績解除2シートの「LV鬼」)。解禁前は薄く見せて、押したら必要な点を知らせる。
+      const oniLocked = role === 'AI_ONI' && role !== currentRole && isOniLocked();
+      btn.classList.toggle('player-role-control__option--locked', oniLocked);
       btn.addEventListener('click', () => {
+        if (oniLocked) { showMenuFeatureLockedMessage(ONI_FEATURE_ID); return; }
         // 2026-08-21, per user request: switching a player from AI to HUMAN mid-resource-selection
         // (round 0) undoes whatever the AI already auto-picked for them (setup.redealResourceCandidates
         // is itself a no-op once round 1 has actually started) -- otherwise the human silently inherits

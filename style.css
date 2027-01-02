@@ -2222,7 +2222,9 @@ body.story-mode .change-highlight {
      (per user「1」= 詰めて1行に収める。以前は約730pxで4人目が右にはみ出していた)。 */
   #player-cards .player-role-control { gap: 4px; }
   #player-cards .player-role-control__row { padding: 5px 4px; }
-  #player-cards .player-role-control__option { padding: 3px 6px; }
+  /* LV鬼が増えて5つになった分、幅を詰める (2027-01-02)。「人間」「LV鬼」の途中では折り返さない */
+  #player-cards .player-role-control__option { padding: 3px 3px; word-break: keep-all; }
+  #player-cards .player-role-control__options-line { gap: 2px; }
 }
 
 /* 2026-08-04, per user feedback: "人間 AILV1 AILV2 が横に長過ぎるので2行にしてください" -- name+swatch
@@ -2293,6 +2295,11 @@ body.story-mode .change-highlight {
 .player-role-control__option--active {
   background: var(--accent);
   color: #fff;
+}
+
+/* 解禁前のLV鬼 (2027-01-02) -- 押すと必要な実績ポイントを知らせる */
+.player-role-control__option--locked {
+  opacity: 0.45;
 }
 
 /* AI進行モード (2026-08-03, per user feedback) -- see main.js's renderAiPacingControl. Same pill shape
