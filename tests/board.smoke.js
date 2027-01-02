@@ -3191,8 +3191,7 @@ function withWildcardOwner(state) {
   check('憤怒: penalty recorded in liveConVpPenalty (人生の性格/AIDATA)', p1.liveConVpPenalty, -1);
 }
 {
-  // 憤怒 2027-01-01 (エクセル「自分の色ダイスのあるエリアに色ダイスを置くたびに-1VP」): 白ダイスを置いた時はマイナスなし。
-  // まとめて置く時は、色ダイスが1個でもあれば1回だけ-1VP。
+  // 憤怒 2027-01-02 (エクセル「自分の色ダイスのあるエリアにダイスを置くたびに-1VP」): 白ダイスを置いた時も-1VP。まとめて置く時は1回だけ。
   const make = () => {
     const state = freshStateWithShops();
     const con = createCardInstance('CON005A');
@@ -3213,9 +3212,7 @@ function withWildcardOwner(state) {
     const w = white(p1, 'wrath-w1', 3);
     const r = board.placeDice(state, index, { playerId: 'P1' }, w.id, 'MAP001', 2);
     check('憤怒: 白ダイスを自分の色ダイスのあるエリアに置ける', r.success, true);
-    check('...マイナスなし(色ダイスではない)', p1.resources.VP, 10);
-    check('isWrathPenaltyPlacement: 白ダイスなら false', board.isWrathPenaltyPlacement(state, state.maps['MAP001'], 'P1', [white(p1, 'wrath-w9', 2)]), false);
-    check('isWrathPenaltyPlacement: 色ダイスなら true', board.isWrathPenaltyPlacement(state, state.maps['MAP001'], 'P1', [giveDie(state, 'P1', 2)]), true);
+    check('...白ダイスでも-1VP', p1.resources.VP, 9);
   }
   {
     const state = make();
@@ -3226,7 +3223,7 @@ function withWildcardOwner(state) {
     const w1 = white(p1, 'wrath-g1', 6), w2 = white(p1, 'wrath-g2', 5);
     const r = board.placeDiceGroup(state, index, { playerId: 'P1' }, [w1.id, w2.id], 'MAP009');
     check('憤怒: 白ダイスだけのまとめ置きはできる', r.success, true);
-    check('...マイナスなし', p1.resources.VP, vp0);
+    check('...白ダイスだけでも1回だけ-1VP', p1.resources.VP, vp0 - 1);
   }
   {
     const state = make();

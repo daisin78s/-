@@ -341,7 +341,7 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
 
   const map = state.maps[mapId];
   if (!map) throw new executor.ExecutionError(`Unknown map: ${mapId}`);
-  const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId, [die]); // 憤怒 (2026-11-02), read before map.slots changes
+  const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId); // 憤怒 (2026-11-02), read before map.slots changes
   // 開拓者 (2026-08-17): must be read before anything below touches map.slots -- see
   // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
   const mapWasEmptyOfDice = isMapEmptyOfDice(map);
@@ -975,7 +975,7 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
 
   const map = state.maps[mapId];
   if (!map) throw new executor.ExecutionError(`Unknown map: ${mapId}`);
-  const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId, dice); // 憤怒 (2026-11-02), read before map.slots changes
+  const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId); // 憤怒 (2026-11-02), read before map.slots changes
   // 開拓者 (2026-08-17): must be read before anything below touches map.slots -- see
   // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
   const mapWasEmptyOfDice = isMapEmptyOfDice(map);
@@ -1319,7 +1319,7 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
 
   const map = state.maps[mapId];
   if (!map) throw new executor.ExecutionError(`Unknown map: ${mapId}`);
-  const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId, [die]); // 憤怒 (2026-11-02), read before map.slots changes
+  const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId); // 憤怒 (2026-11-02), read before map.slots changes
   // 開拓者 (2026-08-17): must be read before anything below touches map.slots -- see
   // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
   const mapWasEmptyOfDice = isMapEmptyOfDice(map);
@@ -2076,12 +2076,11 @@ function specialShopMinRound(faceId) {
  * (color or white, EX slot / ☆ included); only the player's own COLOR dice already in the area count, their own
  * white dice there are ignored) -- -2VP once per placement action. */
 const WRATH_CON_FACE_ID = 'CON005A';
-// 2027-01-01, per user のエクセル「自分の色ダイスのあるエリアに色ダイスを置くたびに-1VP」: 置くダイスが色ダイスの時だけ(白ダイスは
-// マイナスなし)。まとめて置く時は色ダイスが1個でもあれば1回だけ。dice を渡さない時は今まで通り(置くダイスを見ない)。
-function isWrathPenaltyPlacement(state, map, playerId, dice) {
+// 2027-01-02, per user のエクセル「自分の色ダイスのあるエリアにダイスを置くたびに-1VP」(憤怒弱体化): 白ダイスを置いた時も-1VPに戻した
+// (2027-01-01の「色ダイスを置くたびに」はやめた)。まとめて置く時も1回だけ。
+function isWrathPenaltyPlacement(state, map, playerId) {
   const player = state.players.find((p) => p.id === playerId);
   if (!player.ownedCardPhysicalIds.some((id) => state.cards[id] && state.cards[id].currentFaceId === WRATH_CON_FACE_ID)) return false;
-  if (Array.isArray(dice) && !dice.some((d) => d && d.kind === 'COLOR')) return false;
   return playerHasOwnColorDieInMapSlots(state, map, playerId);
 }
 function applyWrathPenalty(state, playerId) {

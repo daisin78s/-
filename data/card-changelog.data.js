@@ -1,6 +1,7 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2027-01-02","ver":"1.5267","id":"CON005A","name":"憤怒","kind":"弱体化","changes":[{"label":"効果","before":"自分の色ダイスのあるエリアに色ダイスを置くたびに-1VP","after":"自分の色ダイスのあるエリアにダイスを置くたびに-1VP"}]},
 {"date":"2027-01-02","ver":"1.5266","id":"R004","name":"初期資源 K,Z","kind":"弱体化","changes":[{"label":"名前","before":"1VP,K,Z","after":"K,Z"},{"label":"VP","before":"1","after":"なし"}]},
 {"date":"2027-01-02","ver":"1.5266","id":"R005","name":"初期資源 K,Z","kind":"弱体化","changes":[{"label":"名前","before":"1VP,K,Z","after":"K,Z"},{"label":"VP","before":"1","after":"なし"}]},
 {"date":"2027-01-02","ver":"1.5266","id":"R007","name":"初期資源 3K","kind":"弱体化","changes":[{"label":"名前","before":"1VP,3K","after":"3K"},{"label":"VP","before":"1","after":"なし"}]},
