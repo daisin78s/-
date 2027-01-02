@@ -946,8 +946,8 @@ for (const [faceId, job, label] of [['C002A', 'JOB008', '食料長官'], ['C002A
 }
 
 // ---------------------------------------------------------------------------
-// JOB011.TAP=CHANGE(4K,3Z) (2027-01-02 data edit「料理人変更しました」: was CHANGE(4K,(A,B,C)) -- pay
-// 4 food, gain 3 Z). Still a bare (non-reactive) TAP ability, usable any time during the
+// JOB011.TAP=CHANGE(4K,(Z,C,B)) (2027-01-02, per user「〇4 → Z1と黄〇青〇」: was CHANGE(4K,3Z) -- pay
+// 4 food, gain 1 each of Z/C/B). Still a bare (non-reactive) TAP ability, usable any time during the
 // player's own turn, same as C001A's CHANGE(K,A,7).
 // ---------------------------------------------------------------------------
 {
@@ -960,8 +960,8 @@ for (const [faceId, job, label] of [['C002A', 'JOB008', '食料長官'], ['C002A
   p1.resources.K = 5;
 
   const result = board.useBareTapAbility(state, index, { playerId: 'P1' }, jobInst.physicalId);
-  check('JOB011.TAP=CHANGE(4K,3Z) succeeds as a direct (non-reactive) TAP', result, { success: true });
-  check('...paid 4K, gained 3Z', { K: p1.resources.K, A: p1.resources.A, B: p1.resources.B, C: p1.resources.C, Z: p1.resources.Z }, { K: 1, A: 0, B: 0, C: 0, Z: 3 });
+  check('JOB011.TAP=CHANGE(4K,(Z,C,B)) succeeds as a direct (non-reactive) TAP', result, { success: true });
+  check('...paid 4K, gained Z,C,B', { K: p1.resources.K, A: p1.resources.A, B: p1.resources.B, C: p1.resources.C, Z: p1.resources.Z }, { K: 1, A: 0, B: 1, C: 1, Z: 1 });
   check('...the card is now tapped', state.cards[jobInst.physicalId].tapped, true);
 }
 {

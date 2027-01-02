@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "779342740e4d1a96",
- "generatedAt": "2027-01-02T13:42:43.101Z",
+ "gameDataVersion": "6e37338477515476",
+ "generatedAt": "2027-01-02T14:12:38.981Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -788,9 +788,9 @@
    "sheet": "JOB",
    "name": "料理人",
    "AUTO": "A",
-   "TAP": "CHANGE(4K,3Z)",
+   "TAP": "CHANGE(4K,(Z,C,B))",
    "TURNEND": "UNTAP()",
-   "inst": "タップすると〇4を3Z〇に変換する\n毎ターンアンタップする"
+   "inst": "タップすると〇4をZ〇黄〇青〇に変換する\n毎ターンアンタップする"
   },
   "JOB012": {
    "sheet": "JOB",
