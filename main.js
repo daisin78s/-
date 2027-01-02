@@ -7425,11 +7425,15 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     // the player's own K is never actually taken away the way the old icon's "→" implied.
     tall = true;
     const noteEl = el('div', 'card-note');
-    const iconRow = el('span', 'job-note-icon-row');
-    iconRow.appendChild(actionDot('K'));
-    iconRow.appendChild(actionSuffix('='));
-    iconRow.appendChild(actionDot('A'));
-    noteEl.appendChild(iconRow);
+    // 2027-01-02, per user「〇⇒赤〇 / 赤〇⇒Z〇」(赤〇が人脈のように使えるようになった): 「〇＝赤〇」の1行から2行に。
+    [['K', 'A'], ['A', 'Z']].forEach(([from, to], i) => {
+      if (i > 0) noteEl.appendChild(document.createTextNode('\n'));
+      const iconRow = el('span', 'job-note-icon-row');
+      iconRow.appendChild(actionDot(from));
+      iconRow.appendChild(actionSuffix('⇒'));
+      iconRow.appendChild(actionDot(to));
+      noteEl.appendChild(iconRow);
+    });
     q('.shop-card__effect').appendChild(noteEl);
   } else if (options.showEffect && facts.name === '食料長官') {
     // JOB002/食料長官 (2026-09-24, per user mockup: "1VP　▷　〇 / MAX5 / 毎ターン"; 2026-10-10, per user
