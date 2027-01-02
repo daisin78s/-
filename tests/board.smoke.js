@@ -885,7 +885,7 @@ for (const [faceId, job, label] of [['C002A', 'JOB008', '食料長官'], ['C002A
 }
 
 // ---------------------------------------------------------------------------
-// B001A.TAP=SET_DIE_VALUE(SELF1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN) -- needs the caller to
+// B001B.TAP=SET_DIE_VALUE(SELF1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN) -- needs the caller to
 // supply context.chosenDieId/chosenValue *before* calling (the whole TAP field runs as one atomic
 // program, so there's no mid-run prompt). context.lastTargetedDieId propagates SET_DIE_VALUE's choice
 // of die into GRANT_PLACE_ANYWHERE(THIS_DICE,...) automatically (same context object throughout).
@@ -893,7 +893,7 @@ for (const [faceId, job, label] of [['C002A', 'JOB008', '食料長官'], ['C002A
 {
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
-  const inst = createCardInstance('B001A');
+  const inst = createCardInstance('B001B');
   inst.ownerId = 'P1';
   state.cards[inst.physicalId] = inst;
   p1.ownedCardPhysicalIds.push(inst.physicalId);
@@ -1703,7 +1703,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
 // placement. JOB003 has since been redesigned (2026-08-18/19) into a PASSIVE wildcard-die ability with no
 // TAP at all, so this shared exploit-fix mechanism (which also still protected B001A/B001B, B002A/B002B,
 // B003A/B003B -- the "導き" family, each with its own SET_DIE_VALUE/CHANGE_DIE_VALUE + GRANT_PLACE_ANYWHERE
-// TAP) was exercised below via B001A ("小さな導き", TAP="SET_DIE_VALUE(SELF2|3);
+// TAP) was exercised below via B001B ("小さな導き", TAP="SET_DIE_VALUE(SELF2|3);
 // GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)") instead.
 //
 // Removed 2026-10-12, per user report: "元老院の支配者ですべてのスロットに自分がダイスを置くと ダイス目
@@ -1722,28 +1722,28 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const placed1 = board.placeDice(state, index, { playerId: 'P1' }, d1.id, board.CASTLE_MAP_ID, 0);
   check('A real 3 placed on the castle succeeds', placed1.success, true);
 
-  const b1Inst = createCardInstance('B001A');
+  const b1Inst = createCardInstance('B001B');
   b1Inst.ownerId = 'P1';
   state.cards[b1Inst.physicalId] = b1Inst;
   p1.ownedCardPhysicalIds.push(b1Inst.physicalId);
   const d2 = giveDie(state, 'P1', 5);
   const tapResult = board.useBareTapAbility(state, index, { playerId: 'P1', chosenDieId: d2.id, chosenValue: 1 }, b1Inst.physicalId);
-  check('B001A (基礎学問) sets d2 to 1', tapResult, { success: true });
+  check('B001B (基礎学問) sets d2 to 1', tapResult, { success: true });
   check('...and grants d2 placeAnywhereThisTurn', d2.placeAnywhereThisTurn, true);
 
   // 2026-11-14: a GRANT_PLACE_ANYWHERE die only evicts when it has no normal empty slot (board.placeAnywhereAllowedSlots)
   // -- a 1 already sitting on the castle (slot5, pushed directly so seq numbers stay as before) makes d2's 1 a duplicate.
   state.maps[board.CASTLE_MAP_ID].slots[5].push({ playerId: 'P3', dieId: 'p3-dummy-1', value: 1, seq: 99, countsForTurnOrder: true });
   const joined = board.placeDice(state, index, { playerId: 'P1' }, d2.id, board.CASTLE_MAP_ID, 0);
-  check('The B001A-changed d2 CAN join (evict) P1\'s own occupied slot 0', joined.success, true);
+  check('The B001B-changed d2 CAN join (evict) P1\'s own occupied slot 0', joined.success, true);
   check('...d2 is now the sole occupant', state.maps[board.CASTLE_MAP_ID].slots[0], [{ playerId: 'P1', dieId: d2.id, value: 1, seq: 2, countsForTurnOrder: false }]);
   check('...d1 was evicted (no longer sitting in the slot)', state.maps[board.CASTLE_MAP_ID].slots[0].some((o) => o.dieId === d1.id), false);
 
   // Control: the exact same change, but targeting an EMPTY slot instead -- always worked, still does.
-  // Uses B002A (fixed SELF6) rather than a 2nd B001A so this lands on 6, not 1 -- avoiding the ordinary
+  // Uses B002B (fixed SELF6) rather than a 2nd B001B so this lands on 6, not 1 -- avoiding the ordinary
   // "no duplicate value per AREA" rule against d2, already sitting on the castle with value 1.
   const d3 = giveDie(state, 'P1', 5);
-  const b2Inst = createCardInstance('B002A');
+  const b2Inst = createCardInstance('B002B');
   b2Inst.ownerId = 'P1';
   state.cards[b2Inst.physicalId] = b2Inst;
   p1.ownedCardPhysicalIds.push(b2Inst.physicalId);
@@ -1762,7 +1762,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const d1 = giveDie(state, 'P2', 3);
   board.placeDice(state, index, { playerId: 'P2' }, d1.id, board.CASTLE_MAP_ID, 0);
 
-  const b1Inst = createCardInstance('B001A');
+  const b1Inst = createCardInstance('B001B');
   b1Inst.ownerId = 'P1';
   state.cards[b1Inst.physicalId] = b1Inst;
   p1.ownedCardPhysicalIds.push(b1Inst.physicalId);
@@ -1772,7 +1772,7 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   // -- a 1 already sitting on the castle (slot5, pushed directly so seq numbers stay as before) makes d2's 1 a duplicate.
   state.maps[board.CASTLE_MAP_ID].slots[5].push({ playerId: 'P3', dieId: 'p3-dummy-1', value: 1, seq: 99, countsForTurnOrder: true });
   const result = board.placeDice(state, index, { playerId: 'P1' }, d2.id, board.CASTLE_MAP_ID, 0);
-  check('A B001A-changed die CAN still join a DIFFERENT player\'s occupied slot (only self-stacking is blocked)', result.success, true);
+  check('A B001B-changed die CAN still join a DIFFERENT player\'s occupied slot (only self-stacking is blocked)', result.success, true);
 }
 {
   // Control: a NATURALLY-rolled die (never value-changed) stacking onto the player's own die is still
@@ -1800,10 +1800,10 @@ function mapWithArea(mapId, areaId, slotCount, feeOwnerId) {
   const d1 = giveDie(state, 'P1', 3);
   board.placeDice(state, index, { playerId: 'P1' }, d1.id, board.CASTLE_MAP_ID, 0);
 
-  // Uses B002A (fixed SELF6), not B001A (fixed SELF1) -- the castle's own BUILD action has no
+  // Uses B002B (fixed SELF6), not B001B (fixed SELF1) -- the castle's own BUILD action has no
   // buildable candidate at buildValue=1, which would fail this with NO_BUILDABLE_CARD for reasons
   // unrelated to what this block actually tests (group-placement eviction mechanics).
-  const b1Inst = createCardInstance('B002A');
+  const b1Inst = createCardInstance('B002B');
   b1Inst.ownerId = 'P1';
   state.cards[b1Inst.physicalId] = b1Inst;
   p1.ownedCardPhysicalIds.push(b1Inst.physicalId);
@@ -2361,10 +2361,10 @@ function withPatchedTap(physicalFaceId, tap, fn) {
 }
 {
   // Insufficient K: fails cleanly, nothing at all is mutated (no partial payment, no tap).
-  withPatchedTap('B001A', 'PAY(K);BUILD(U)', () => {
+  withPatchedTap('B001B', 'PAY(K);BUILD(U)', () => {
     const state = freshStateWithShops();
     const p1 = player(state, 'P1');
-    const tapInst = createCardInstance('B001A');
+    const tapInst = createCardInstance('B001B');
     tapInst.ownerId = 'P1';
     state.cards[tapInst.physicalId] = tapInst;
     p1.ownedCardPhysicalIds.push(tapInst.physicalId);
@@ -2410,13 +2410,13 @@ function withPatchedTap(physicalFaceId, tap, fn) {
   // card's own next-tier upgrade once owned, no matter how poor the player is -- there's no way to make
   // ITS candidate list genuinely empty. (A,B,C,M) instead depends entirely on shop contents, so clearing
   // every shop slot really does leave zero candidates.
-  withPatchedTap('B001A', 'PAY(K);BUILD((A,B,C,M),1)', () => {
+  withPatchedTap('B001B', 'PAY(K);BUILD((A,B,C,M),1)', () => {
     const state = freshStateWithShops();
     const p1 = player(state, 'P1');
     for (const slotId of Object.keys(state.shops.M.slots)) state.shops.M.slots[slotId] = null;
     for (const slotId of Object.keys(state.shops.NORMAL.slots)) state.shops.NORMAL.slots[slotId] = null;
     for (const slotId of Object.keys(state.shops.SPECIAL.slots)) state.shops.SPECIAL.slots[slotId] = null;
-    const tapInst = createCardInstance('B001A');
+    const tapInst = createCardInstance('B001B');
     tapInst.ownerId = 'P1';
     state.cards[tapInst.physicalId] = tapInst;
     p1.ownedCardPhysicalIds.push(tapInst.physicalId);
@@ -3451,7 +3451,7 @@ function withWildcardOwner(state) {
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   const give = (faceId) => { const c = createCardInstance(faceId); c.ownerId = 'P1'; state.cards[c.physicalId] = c; p1.ownedCardPhysicalIds.push(c.physicalId); return c; };
-  const basic = give('B001A');
+  const basic = give('B001B');
   const die = giveDie(state, 'P1', 4);
   const tap = board.useBareTapAbility(state, index, { playerId: 'P1', chosenDieId: die.id, chosenValue: 1 }, basic.physicalId);
   check('基礎学問: 4を1にできる', [tap.success, die.value], [true, 1]);

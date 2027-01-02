@@ -487,13 +487,13 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
 }
 {
   const state = freshState();
-  giveCard(state, 'B001A', 'P1'); // TAP=SET_DIE_VALUE(SELF1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)
+  giveCard(state, 'B001B', 'P1'); // TAP=SET_DIE_VALUE(SELF1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)
   const player = getPlayerRef(state, 'P1');
   const die = createDie('d1', 'COLOR');
   die.value = 3;
   player.dice.push(die);
 
-  const row = getCardRow(index, 'B001A');
+  const row = getCardRow(index, 'B001B');
   const badChoice = executor.runProgram(state, index, { playerId: 'P1', chosenDieId: 'd1', chosenValue: 5 }, row.TAP);
   check('SET_DIE_VALUE(SELF1) rejects a value outside {1}', badChoice.reason, 'INVALID_CHOICE');
 
@@ -585,7 +585,7 @@ console.log(`\n${passCount} passed, ${failCount} failed`);
 {
   const state = freshState();
   const target = giveCard(state, 'B004A', 'P1'); // 交渉術, own fixed buildValue=1
-  const row = getCardRow(index, 'B001A'); // TAP=SET_DIE_VALUE(SELF1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)
+  const row = getCardRow(index, 'B001B'); // TAP=SET_DIE_VALUE(SELF1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)
   const result = executor.runProgram(state, index, { playerId: 'P1', chosenCardPhysicalId: target, chosenValue: 1 }, row.TAP);
   check('SET_DIE_VALUE targeting a card succeeds -- including the chained GRANT_PLACE_ANYWHERE(THIS_DICE,...), which no-ops instead of failing', result.success, true);
   check('...the card\'s own buildValueOverride is now 1 (replaced, not added, same as a die)', state.cards[target].buildValueOverride, 1);

@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "ed955778680a3c61",
- "generatedAt": "2027-01-02T02:37:26.070Z",
+ "gameDataVersion": "8dff6d1121f4f8f5",
+ "generatedAt": "2027-01-02T02:43:08.829Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -294,8 +294,8 @@
    "VP": 1,
    "LEVEL": 1,
    "ONCE": "ADD(wD)",
-   "TAP": "SET_DIE_VALUE(SELF1|1);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
-   "inst": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「1」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要"
+   "TAP": "SET_DIE_VALUE(SELF1|1)",
+   "inst": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「1」に変更する"
   },
   "B002A": {
    "sheet": "B",
@@ -304,8 +304,8 @@
    "VP": 1,
    "LEVEL": 1,
    "ONCE": "ADD(wD)",
-   "TAP": "SET_DIE_VALUE(SELF6|6);GRANT_PLACE_ANYWHERE(THIS_DICE,THIS_TURN)",
-   "inst": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「6」に変更する\n変更したダイスはこのターン中、同じ目があるエリアや空きの無いエリアにも置ける（前のダイスを追い出す）。その目かANYの枠が必要"
+   "TAP": "SET_DIE_VALUE(SELF6|6)",
+   "inst": "即時白ダイス１個を得る\n未配置の自分のダイス１個またはカードのダイス目を「6」に変更する"
   },
   "B003A": {
    "sheet": "B",
