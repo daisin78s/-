@@ -1089,14 +1089,14 @@
       "NAME": "虚栄",
       "ONCE": "ADD(2C,4K)",
       "TAP": "",
-      "PASSIVE": "VP_PENALTY_IF_BELOW(CARD_COUNT(M),4)",
+      "PASSIVE": "VP_PENALTY_IF_BELOW(CARD_COUNT(M),5)",
       "TURNEND": "",
       "START_ORDER": 2,
       "WARNING": "",
       "NOTE": "",
       "AUTO": "",
-      "INST": "ゲーム終了時モニュメントが４つ必要\n足りない１つにつき-1VP",
-      "アイコン": "モニュメント4個\n足りない数×-1VP"
+      "INST": "ゲーム終了時モニュメントが5つ必要\n足りない１つにつき-1VP",
+      "アイコン": "モニュメント5個\n足りない数×-1VP"
     },
     {
       "ID": "CON004A",

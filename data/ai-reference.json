@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "509278f3d7857277",
- "generatedAt": "2027-01-02T13:22:12.878Z",
+ "gameDataVersion": "54efd7feb1016a78",
+ "generatedAt": "2027-01-02T13:27:41.328Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -662,8 +662,8 @@
    "sheet": "CON",
    "name": "虚栄",
    "ONCE": "ADD(2C,4K)",
-   "PASSIVE": "VP_PENALTY_IF_BELOW(CARD_COUNT(M),4)",
-   "inst": "ゲーム終了時モニュメントが４つ必要\n足りない１つにつき-1VP"
+   "PASSIVE": "VP_PENALTY_IF_BELOW(CARD_COUNT(M),5)",
+   "inst": "ゲーム終了時モニュメントが5つ必要\n足りない１つにつき-1VP"
   },
   "CON004A": {
    "sheet": "CON",

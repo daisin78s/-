@@ -202,15 +202,15 @@ function getDieRef(state, playerId, dieId) { return getPlayerRef(state, playerId
 }
 // 2a. (old 憤怒 WHITE_DICE_CAP(0) test removed 2026-11-02 -- CON redesign.)
 
-// 3. CON003A 虚栄 (2026-11-02, per user INST「ゲーム終了時モニュメントが４つ必要 足りない１つにつき-1VP」):
-// PASSIVE=VP_PENALTY_IF_BELOW(CARD_COUNT(M),4).
+// 3. CON003A 虚栄 (2026-11-02, per user INST「ゲーム終了時モニュメントが5つ必要(2027-01-02に4→5) 足りない１つにつき-1VP」):
+// PASSIVE=VP_PENALTY_IF_BELOW(CARD_COUNT(M),5).
 {
   const state = freshState();
   giveCard(state, 'CON003A', 'P1');
-  check('虚栄: no monuments -> -4VP', executor.collectVpModifiers(state, index, 'P1'), -4);
+  check('虚栄: no monuments -> -5VP', executor.collectVpModifiers(state, index, 'P1'), -5);
   giveCard(state, 'M002', 'P1');
   giveCard(state, 'M401', 'P1'); // 強化モニュメント counts too
-  check('虚栄: 2 monuments (incl. a 強化モニュメント) -> -2VP', executor.collectVpModifiers(state, index, 'P1'), -2);
+  check('虚栄: 2 monuments (incl. a 強化モニュメント) -> -3VP', executor.collectVpModifiers(state, index, 'P1'), -3);
 }
 
 // ---------------------------------------------------------------------------
