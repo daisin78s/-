@@ -673,7 +673,8 @@ function applyCowardRoundStartDice(state, playerId) {
   for (const die of player.dice) {
     if (die.placedMapId !== null || die.passed || typeof die.value !== 'number') continue;
     // -1 -> -2 (2027-01-01, per user のエクセル「ラウンド開始時すべてのダイス目を-2する 1と2の目は0になる」)。0より下にはならない。
-    die.value = Math.max(0, die.value - 2);
+    // -2 -> 半分・端数切り上げ (2027-01-02, per user のエクセル「ラウンド開始時すべてのダイス目を半分にする（端数切り上げ）」)。1は1、6は3。
+    die.value = Math.ceil(die.value / 2);
   }
 }
 function receiveInitialResourcesInBatch(state, index, playerId) {

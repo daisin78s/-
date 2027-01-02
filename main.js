@@ -10759,11 +10759,11 @@ function renderPlayers(state, next) {
           // 2026-10-19 (B001B/SET_WILDCARD, per-die): also replaces when some ALREADY-selected die is
           // wildcard -- playerIsWildcard (JOB003) already means every die is, but a lone B001B-flagged die
           // selected first needs this checked explicitly per-die too.
-          const anySelectedIsWildcard = playerIsWildcard
-            || selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
+          // 道化師(playerIsWildcard)は☆ダイスもまとめて選べる (2026-12-31, board.placeDiceGroup参照、☆は1個6)。
+          const anySelectedIsWildcard = selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
           if (idx !== -1) {
             selectedDieIds.splice(idx, 1);
-          } else if (selectedDieIds.length === 0 || dieWildcard || anySelectedIsWildcard) {
+          } else if (selectedDieIds.length === 0 || (dieWildcard && !playerIsWildcard) || anySelectedIsWildcard) {
             // ☆ dice are solo-only (2026-08-20, per user request: "道化の☆ダイスは1個でしか使えない
             // （ダイス目7以上は獲得できない）" -- board.placeDiceGroup now refuses outright for a
             // wildcard-owning player, see that function's own doc). Clicking a different die while one is
@@ -10774,7 +10774,7 @@ function renderPlayers(state, next) {
             // Never reached when either die involved is wildcard (a branch above always replaces
             // instead, so selectedDieIds can never mix a wildcard die with another) -- real dice values
             // only.
-            const prospectiveValues = [...selectedDieIds, die.id].map((id) => player.dice.find((d) => d.id === id).value);
+            const prospectiveValues = [...selectedDieIds, die.id].map((id) => (playerIsWildcard ? 6 : player.dice.find((d) => d.id === id).value));
             if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD)) selectedDieIds.push(die.id);
           }
           render(STATE);
@@ -10893,14 +10893,14 @@ function renderMobileOwnDiceRow(state, next) {
       if (selectedDieIds.includes(die.id)) dieNode.classList.add('die--selected');
       dieNode.addEventListener('click', () => {
         const idx = selectedDieIds.indexOf(die.id);
-        const anySelectedIsWildcard = playerIsWildcard
-          || selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
+        // 道化師(playerIsWildcard)は☆ダイスもまとめて選べる (2026-12-31, board.placeDiceGroup参照、☆は1個6)。
+        const anySelectedIsWildcard = selectedDieIds.some((id) => player.dice.find((d) => d.id === id).isWildcardThisTurn);
         if (idx !== -1) {
           selectedDieIds.splice(idx, 1);
-        } else if (selectedDieIds.length === 0 || dieWildcard || anySelectedIsWildcard) {
+        } else if (selectedDieIds.length === 0 || (dieWildcard && !playerIsWildcard) || anySelectedIsWildcard) {
           selectedDieIds = [die.id];
         } else {
-          const prospectiveValues = [...selectedDieIds, die.id].map((id) => player.dice.find((d) => d.id === id).value);
+          const prospectiveValues = [...selectedDieIds, die.id].map((id) => (playerIsWildcard ? 6 : player.dice.find((d) => d.id === id).value));
           if (!hasQualifyingProperSubset(prospectiveValues, MAX_MONUMENT_DICE_THRESHOLD)) selectedDieIds.push(die.id);
         }
         render(STATE);

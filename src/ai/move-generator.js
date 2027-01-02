@@ -1334,20 +1334,21 @@ class MoveGenerator {
    * keeps the added cost bounded to just the specific 13-18 range pairs can't reach, not every possible
    * triple (addressing the user's own concern about this growing the search space needlessly).
    *
-   * A 道化 (JOB003, hasWildcardDice) player can never use this path at all (see board.placeDiceGroup's
-   * own WILDCARD_GROUP_NOT_ALLOWED refusal), so this returns early for them rather than wasting dry-run
-   * clones that would always fail. A B001B-flagged die (SET_WILDCARD, per-die, 2026-10-19) gets the same
+   * A 道化 (JOB003, hasWildcardDice) player used to be refused here; since 2026-12-31 their ☆ dice group-place too, each
+   * counted as 6 (see board.placeDiceGroup). A B001B-flagged die (SET_WILDCARD, per-die, 2026-10-19) gets the same
    * refusal but only for itself -- excluded from unplacedDice below rather than bailing the whole player,
    * so their other, still-normal dice can still group-place together. */
   #placeDiceGroupMoves(state, index, playerId, player) {
     const moves = [];
-    if (board.hasWildcardDice(state, index, playerId)) return moves;
+    // 道化師(JOB003)も☆ダイスをまとめて置ける (2026-12-31, board.placeDiceGroup参照)。☆は1個6として数える。
+    const wildcardPlayer = board.hasWildcardDice(state, index, playerId);
+    const dieValue = (d) => (wildcardPlayer ? 6 : d.value);
     const unplacedDice = player.dice.filter((d) => d.placedMapId === null && !d.passed && !d.isWildcardThisTurn);
     for (let i = 0; i < unplacedDice.length; i++) {
       for (let j = i + 1; j < unplacedDice.length; j++) {
         const dieA = unplacedDice[i];
         const dieB = unplacedDice[j];
-        if (dieA.value + dieB.value <= 6) continue;
+        if (dieValue(dieA) + dieValue(dieB) <= 6) continue;
         this.#tryDiceGroupCombo(state, index, playerId, [dieA, dieB], moves);
       }
     }
@@ -1357,7 +1358,7 @@ class MoveGenerator {
           const dieA = unplacedDice[i];
           const dieB = unplacedDice[j];
           const dieC = unplacedDice[k];
-          if (dieA.value + dieB.value + dieC.value <= 12) continue;
+          if (dieValue(dieA) + dieValue(dieB) + dieValue(dieC) <= 12) continue;
           this.#tryDiceGroupCombo(state, index, playerId, [dieA, dieB, dieC], moves);
         }
       }

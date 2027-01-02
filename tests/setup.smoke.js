@@ -309,13 +309,18 @@ function forceB005ALocation(state, location) {
   const state = createEmptyGameState('chef-initial-batch');
   setup.createPlayers(state, ['Alice', 'Bob', 'Carol', 'Dan']);
   setup.dealConCards(state, { P1: 'CON005' });
+  // 2027-01-02: R004・R007の1VPはなくなった。決まりの確かめのため、ここだけ1VPを付けて、終わったら戻す。
+  const vpRows = ['R004', 'R007'].map((id) => index.byId.get(id).row);
+  const oldVps = vpRows.map((row) => row.VP);
+  vpRows.forEach((row) => { row.VP = 1; });
   setup.grantResourceCards(state, index, 'P1', ['R004', 'R007']);
   setup.dealJobPool(state, index, ['JOB008']);
   setup.chooseJob(state, index, 'P1', 'JOB008');
   setup.chooseConFace(state, index, 'P1', 'B');
   setup.receiveInitialResources(state, index, 'P1');
   const r = state.players[0].resources;
-  check('食料長官: R004 1VP + R007 1VP (初期資源) -> VP2, K = 怠惰2 + R004の1 + R007の3 + 〇1 + 〇1', { VP: r.VP, K: r.K }, { VP: 2, K: 8 });
+  check('食料長官: 1VP,K,Z + 1VP,3K (初期資源) -> VP2, K = 怠惰2 + 1 + 3 + 〇1 + 〇1', { VP: r.VP, K: r.K }, { VP: 2, K: 8 });
+  vpRows.forEach((row, i) => { row.VP = oldVps[i]; });
 }
 {
   const state = createEmptyGameState('debug-setup-resource');
