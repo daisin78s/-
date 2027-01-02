@@ -597,17 +597,8 @@ function resolveJobReplacementChoice(state, index, playerId, chosenFaceId) {
  * INVALID_SELECTION for the pattern). main.js is expected to also hide/disable the 裏面 button client-side
  * once locked, but this check is the actual rule enforcement -- never trust the UI alone.
  */
-/** 権力者(JOB005)は、初期資源カード・性格カードで得る「権力」(赤〇/A)を「人脈」(Z)に変えて受け取る
- * (2027-01-01, per user のエクセル「初期資源カード性格カードの「権力」を「人脈」に変える」)。ジョブは性格・初期資源より先に
- * 決まるので、受け取る時にはもう分かっている。効果の文字(ADD(...)だけ)の A を Z に書き換えて実行する。 */
-function powerBrokerInitialOnce(state, index, playerId, onceText) {
-  const player = state.players.find((p) => p.id === playerId);
-  const job = player && player.jobCardId ? getCardRow(index, player.jobCardId) : null;
-  const text = String(onceText || '');
-  if (!job || job.NAME !== '権力者' || !/^ADD\(.*\)$/.test(text.trim())) return onceText;
-  return text.replace(/(^ADD\(|,)(\d*)A(?=[,)])/g, '$1$2Z');
-}
-
+// 権力者が初期資源・性格カードの赤〇を人脈で受け取る決まり(2027-01-01)は、2027-01-02に「赤〇を人脈のように使える」に変わったのでやめた
+// (executor.resolvePayment参照)。
 function chooseConFace(state, index, playerId, face) {
   const player = state.players.find((p) => p.id === playerId);
   const faceId = `${player.conPhysicalId}${face}`;
@@ -622,7 +613,7 @@ function chooseConFace(state, index, playerId, face) {
   // 百人隊長「初期資源は全部まとめて同時」: 例えば憤怒のADD(D)と資源カードのADD(wD)で両方出る)。
   const result = withGrantBatch(() => {
     player.initialGrantBatch = currentGrantBatchId();
-    return runProgram(state, index, { playerId, sourcePhysicalId: inst.physicalId }, powerBrokerInitialOnce(state, index, playerId, row.ONCE));
+    return runProgram(state, index, { playerId, sourcePhysicalId: inst.physicalId }, row.ONCE);
   });
   // 憤怒/CON005B (2026-08-23, see executor.enforceWhiteDiceCap's own doc): CON is always chosen after
   // JOB during onboarding, so this is the only point a player's WHITE_DICE_CAP passive can newly turn on
@@ -683,7 +674,7 @@ function receiveInitialResourcesInBatch(state, index, playerId) {
   for (const physicalId of player.ownedCardPhysicalIds) {
     if (!physicalId.startsWith('R')) continue;
     const row = getCardRow(index, physicalId);
-    results.push(runProgram(state, index, { playerId, sourcePhysicalId: physicalId }, powerBrokerInitialOnce(state, index, playerId, row.ONCE)));
+    results.push(runProgram(state, index, { playerId, sourcePhysicalId: physicalId }, row.ONCE));
     if (typeof row.VP === 'number' && row.VP > 0) {
       grantResourceAndEmitGet(state, index, { playerId, sourcePhysicalId: physicalId }, 'VP', row.VP);
     }

@@ -628,6 +628,37 @@ function resolvePayment(state, index, playerId, items) {
       if (rest > 0) return { ok: false, resource: item.resource };
       continue;
     }
+    // 権力者は「権力」(赤〇)を「人脈」のように使える (2027-01-02, per user のエクセル + 回答「赤〇だけ」-- 〇は今まで通り赤〇と〇の
+    // 支払いだけ): 青〇・黄〇の支払いは、本物 → 赤〇 → 人脈。色欲なら人脈が先で、本物 → 赤〇 はその後(あとの支払いに要る人脈は残す)。
+    if (powerBroker && COLOR_RESOURCES.has(item.resource)) {
+      const real = colorPool[item.resource]();
+      let zFirst = 0;
+      if (preferZ) {
+        const later = payOrder.slice(itemIdx + 1);
+        const maxZ = Math.min(zPool, item.count);
+        for (let z = maxZ; z >= 0; z -= 1) {
+          const realUsed = Math.min(real, item.count - z);
+          const aUsed = Math.min(aPool, item.count - z - realUsed);
+          if (z + realUsed + aUsed < item.count) break; // これより人脈を減らしても足りない
+          const pools = { K: kPool, A: aPool - aUsed, B: bPool, C: cPool, Z: zPool - z };
+          pools[item.resource] -= realUsed;
+          if (powerBrokerCanPay(pools, later)) { zFirst = z; break; }
+        }
+      }
+      let rest = item.count - zFirst;
+      if (zFirst > 0) { spendColor('Z', zFirst); resolved.push({ resource: 'Z', count: zFirst }); }
+      for (const r of [item.resource, 'A', 'Z']) {
+        if (rest <= 0) break;
+        const used = Math.min(colorPool[r](), rest);
+        if (used > 0) {
+          spendColor(r, used);
+          rest -= used;
+          resolved.push({ resource: r, count: used });
+        }
+      }
+      if (rest > 0) return { ok: false, resource: item.resource };
+      continue;
+    }
     if (COLOR_RESOURCES.has(item.resource)) {
       const haveReal = colorPool[item.resource]();
       let realUsed;
@@ -669,6 +700,23 @@ function resolvePayment(state, index, playerId, items) {
     resolved.push(item);
   }
   return { ok: true, items: resolved };
+}
+
+/** 権力者が、残りの資源poolsで、まだ払っていない〇・色の支払いitemsを全部払えるか (resolvePaymentの色欲の時用、2027-01-02)。 */
+function powerBrokerCanPay(pools, items) {
+  const left = { ...pools };
+  const order = { K: ['K', 'A', 'B', 'C', 'Z'], A: ['K', 'A', 'B', 'C', 'Z'], B: ['B', 'A', 'Z'], C: ['C', 'A', 'Z'] };
+  for (const item of items) {
+    if (!order[item.resource]) continue;
+    let rest = item.count;
+    for (const r of order[item.resource]) {
+      const used = Math.min(left[r], rest);
+      left[r] -= used;
+      rest -= used;
+    }
+    if (rest > 0) return false;
+  }
+  return true;
 }
 
 /**
@@ -737,12 +785,12 @@ function applyBzDiscount(items, bzDiscount) {
 /**
  * 払った後に残る資源 x が y の「上位互換」か (2026-12-09, per user「資源を払うとき 上位互換下位互換があったら 下位互換の払い方は
  * 出てこないように」+ 回答「色の資源は〇より上」「B＜Zなども」「ABCどれを残す みたいなのは 残り数に関係なく 出るように」)。
- * 資源の段: 〇 < 赤〇・青〇・黄〇 < Z〇(人脈はどの色の代わりにもなり、色はいつでも〇に換えられる)。権力者は 〇・赤〇 < 青〇・黄〇 < Z〇
- * (赤〇は〇で払え、青〇・黄〇は赤〇にも使える)。同じ段の別の資源どうし(赤〇と青〇など)は比べない。
+ * 資源の段: 〇 < 赤〇・青〇・黄〇 < Z〇(人脈はどの色の代わりにもなり、色はいつでも〇に換えられる)。権力者は 〇 < 青〇・黄〇 < 赤〇・Z〇
+ * (赤〇は人脈のようにどの色にも使える、2027-01-02。青〇・黄〇は赤〇にも使える)。同じ段の別の資源どうし(赤〇と青〇など)は比べない。
  * yの1個1個を、xの同じ資源か上の段の資源に1対1で割り当てられれば上位互換(VP・BZなどほかの資源はx≧y)。全部同じならfalse。
  */
 function paymentRemainderDominates(x, y, powerBroker) {
-  const tiers = powerBroker ? [['Z'], ['B', 'C'], ['K', 'A']] : [['Z'], ['A', 'B', 'C'], ['K']];
+  const tiers = powerBroker ? [['Z', 'A'], ['B', 'C'], ['K']] : [['Z'], ['A', 'B', 'C'], ['K']];
   const tiered = new Set(['K', 'A', 'B', 'C', 'Z']);
   let same = true;
   for (const r of new Set([...Object.keys(x), ...Object.keys(y)])) {
@@ -2262,8 +2310,9 @@ function planPendingFeePayment(state, index, player) {
     return { amount, resource, pay, shortfall: rest };
   }
   const payFrom = resource === 'K' ? ['K']
-    : [resource, 'Z', ...(resource === 'A' && hasPowerBrokerAbility(state, index, player.id)
-      ? ['K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))] : [])];
+    : !hasPowerBrokerAbility(state, index, player.id) ? [resource, 'Z']
+      : resource === 'A' ? ['A', 'Z', 'K', ...['B', 'C'].sort((a, b) => (player.resources[b] || 0) - (player.resources[a] || 0))]
+        : [resource, 'A', 'Z']; // 権力者の青〇・黄〇の使用料は赤〇でも払える (2027-01-02、赤〇は人脈のように使える)
   const pay = {};
   for (const r of payFrom) {
     const paid = Math.min(shortfall, player.resources[r] || 0);

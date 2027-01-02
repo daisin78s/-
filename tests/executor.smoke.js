@@ -872,6 +872,25 @@ function assertNotUndefined(label, cond) { check(label, !!cond, true); }
   check('...all from Z', player.resources.Z, 6);
 }
 {
+  // 2027-01-02「「権力」を「人脈」のように使える」+ 回答「赤〇だけ」: 赤〇は青〇・黄〇も払える(本物→赤〇→人脈)。〇では払えない。
+  const pay = (res, items, lust) => {
+    const state = freshState();
+    const player = getPlayerRef(state, 'P1');
+    player.jobCardId = 'JOB005';
+    if (lust) giveCard(state, 'CON001B', 'P1');
+    Object.assign(player.resources, res);
+    const r = executor.payCostList(state, index, 'P1', items.map(([resource, count]) => ({ resource, count })));
+    const q = player.resources;
+    return [r.success, q.K, q.A, q.B, q.C, q.Z];
+  };
+  check('権力者: 青〇3を 青〇1→赤〇2 で払う(人脈は残る)', pay({ A: 3, B: 1, Z: 2 }, [['B', 3]]), [true, 0, 1, 0, 0, 2]);
+  check('権力者: 赤〇も足りなければ人脈', pay({ A: 1, B: 1, Z: 2 }, [['B', 3]]), [true, 0, 0, 0, 0, 1]);
+  check('権力者: 〇では青〇を払えない', pay({ K: 9 }, [['B', 1]]), [false, 9, 0, 0, 0, 0]);
+  check('権力者: 赤〇1黄〇1青〇1 を 〇1・赤〇2 で払う', pay({ K: 1, A: 2 }, [['A', 1], ['B', 1], ['C', 1]]), [true, 0, 0, 0, 0, 0]);
+  check('権力者+色欲: 人脈が先', pay({ A: 2, B: 2, Z: 1 }, [['B', 2]], true), [true, 0, 2, 1, 0, 0]);
+  check('権力者+色欲: あとの黄〇に要る人脈は残す', pay({ B: 1, Z: 1 }, [['B', 1], ['C', 1]], true), [true, 0, 0, 0, 0, 0]);
+}
+{
   // A player without 権力者 as their JOB gets no substitution at all -- an A shortfall simply fails, K is
   // never touched. Confirms this is gated on player.jobCardId (NAME match), not a global engine rule.
   const state = freshState();
@@ -1659,17 +1678,23 @@ const UNTAP_CHOICE_3 = { type: 'UNTAP_CHOICE', scope: 'SELF', count: 3 };
   });
   executor.applyTurnEnd(s, index, 'P1');
   check('A fee: 権力者 pays with 〇', [getPlayerRef(s, 'P1').resources.K, getPlayerRef(s, 'P1').resources.VP || 0], [3, 0]);
+  s = feeState({ A: 3, B: 1 }, (st, p) => {
+    p.pendingFee = { mapId: 'MAP004', resource: 'B', amount: 2 };
+    p.jobCardId = giveCard(st, 'JOB005', 'P1');
+  });
+  executor.applyTurnEnd(s, index, 'P1');
+  check('B fee: 権力者 pays with 赤〇 too', [getPlayerRef(s, 'P1').resources.A, getPlayerRef(s, 'P1').resources.B, getPlayerRef(s, 'P1').resources.VP || 0], [2, 0, 0]);
 }
 {
-  // 2026-12-09 上位互換の払い方: 〇 < 赤青黄 < Z、権力者は 〇・赤〇 < 青黄 < Z。同じ段の別の色は比べない。
+  // 2026-12-09 上位互換の払い方: 〇 < 赤青黄 < Z、権力者は 〇 < 青黄 < 赤・Z (2027-01-02)。同じ段の別の色は比べない。
   const dom = executor.paymentRemainderDominates;
   check('dominance: B1 beats K1 (color > 〇)', dom({ K: 11, B: 2 }, { K: 12, B: 1 }, false), true);
   check('dominance: K1 does not beat B1', dom({ K: 12, B: 1 }, { K: 11, B: 2 }, false), false);
   check('dominance: Z beats B', dom({ Z: 1, B: 0 }, { Z: 0, B: 1 }, false), true);
   check('dominance: A vs B not comparable (non-権力者)', [dom({ A: 1 }, { B: 1 }, false), dom({ B: 1 }, { A: 1 }, false)], [false, false]);
   check('dominance: A vs B not comparable even with more left', dom({ A: 3 }, { B: 1 }, false), false);
-  check('dominance: 権力者 B beats A', dom({ B: 1 }, { A: 1 }, true), true);
-  check('dominance: 権力者 A vs K not comparable', [dom({ A: 1 }, { K: 1 }, true), dom({ K: 1 }, { A: 1 }, true)], [false, false]);
+  check('dominance: 権力者 A beats B', [dom({ A: 1 }, { B: 1 }, true), dom({ B: 1 }, { A: 1 }, true)], [true, false]);
+  check('dominance: 権力者 A beats K, A vs Z not comparable', [dom({ A: 1 }, { K: 1 }, true), dom({ A: 1 }, { Z: 1 }, true), dom({ Z: 1 }, { A: 1 }, true)], [true, false, false]);
   check('dominance: same remainder is not dominance', dom({ K: 1 }, { K: 1 }, false), false);
   check('dominance: needs VP etc. >=', dom({ B: 2, VP: 0 }, { K: 1, VP: 1 }, false), false);
 }

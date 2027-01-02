@@ -218,7 +218,8 @@ class AIPlayer {
     if (forcedPureGainC) return forcedPureGainC;
     const forcedFeeConversion = this.moveGenerator.forcedFeeConversionMove(state, this.index, playerId);
     if (forcedFeeConversion) return forcedFeeConversion;
-    const forcedLustPowerBrokerAK = this.moveGenerator.forcedLustPowerBrokerAKMove(state, this.index, playerId);
+    // 色欲+権力者で赤〇を全部〇に変える決まり(2026-11-02)は、赤〇が人脈のように使えるようになったのでやめた (2027-01-02、変えると損)。
+    const forcedLustPowerBrokerAK = null;
     if (forcedLustPowerBrokerAK) return forcedLustPowerBrokerAK;
     const forced = this.moveGenerator.forcedBzConversionMove(state, this.index, playerId, context,
       (before, candidates) => this.#chooseCourtierTap(before, playerId, context, candidates));

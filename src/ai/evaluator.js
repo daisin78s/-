@@ -599,9 +599,17 @@ class Evaluator {
     // 料理人は〇3個をZ2個として数える (2026-12-10, per user のナビのバグ報告「哲学者取りに行くなら農園のレベル上げたい」→「3K＝2Zなので
     // 10K＝6Z+1K」): 料理人は〇3→Z2に換えられるので、持っている〇(残したダイスの分も含む)は換えた後の形で数える。端数の〇はそのまま。
     if (cookStrategyOn(this.policy) && cookKzOn() && player.jobCardId === COOK_JOB_ID) {
-      const sets = Math.floor((effectiveHolding.K || 0) / 3);
-      effectiveHolding.K -= sets * 3;
-      effectiveHolding.Z = (effectiveHolding.Z || 0) + sets * 2;
+      // 数は料理人のTAPの文から読む (2027-01-02, 〇3→人脈2 が 〇4→赤〇青〇黄〇 に変わった)。
+      const t = /^CHANGE\((\d+)K,\(?([^()]*)\)/.exec(String(getCardRow(this.index, COOK_JOB_ID).TAP || '').trim());
+      const pay = t ? Number(t[1]) : 0;
+      const sets = pay > 0 ? Math.floor((effectiveHolding.K || 0) / pay) : 0;
+      if (sets > 0) {
+        effectiveHolding.K -= sets * pay;
+        for (const g of t[2].split(',')) {
+          const m = /^(\d*)([ABCZ])$/.exec(g.trim());
+          if (m) effectiveHolding[m[2]] = (effectiveHolding[m[2]] || 0) + sets * (m[1] ? Number(m[1]) : 1);
+        }
+      }
     }
     for (const resource of ['K', 'A', 'B', 'C', 'Z', 'BZ']) {
       const effective = effectiveHolding[resource];

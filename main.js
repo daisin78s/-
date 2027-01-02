@@ -9447,6 +9447,10 @@ function nonKFeeShortfall(state, player) {
   if (afterK > 0 && fee.resource === 'A' && executorMod.hasPowerBrokerAbility(state, INDEX, player.id)) {
     return Math.max(0, afterK - (player.resources.B || 0) - (player.resources.C || 0));
   }
+  // 権力者の青〇・黄〇の使用料は赤〇でも払える (2027-01-02、赤〇は人脈のように使える)。
+  if (afterK > 0 && (fee.resource === 'B' || fee.resource === 'C') && executorMod.hasPowerBrokerAbility(state, INDEX, player.id)) {
+    return Math.max(0, afterK - (player.resources.A || 0));
+  }
   return afterK;
 }
 
