@@ -1,6 +1,9 @@
 // カードの変更履歴 (カードリストの「変更履歴」、main.jsのrenderCardListChangelog)。新しい順。
 // カードの変更をExcelから反映するたびに先頭に1件足す。kind: 強化/弱体化/変更/追加/削除。
 window.CARD_CHANGELOG = [
+{"date":"2027-01-02","ver":"1.5263","id":"CON001A","name":"強欲","kind":"強化","changes":[{"label":"効果","before":"ゲーム終了時資源7個が必要\n足りない１個につき-1VP","after":"ゲーム終了時資源5個が必要\n足りない１個につき-1VP"}]},
+{"date":"2027-01-02","ver":"1.5263","id":"CON001B","name":"色欲","kind":"強化","changes":[{"label":"効果","before":"選んだ時にZ〇3個を得る","after":"選んだ時にZ〇3個・〇を得る"}]},
+{"date":"2027-01-02","ver":"1.5263","id":"CON004B","name":"裏切","kind":"弱体化","changes":[{"label":"効果","before":"選んだ時に黄〇3個・🎲2個を得る","after":"選んだ時に黄〇2個・🎲2個を得る"}]},
 {"date":"2027-01-02","ver":"1.5261","id":"CON006A","name":"心配","kind":"弱体化","changes":[{"label":"効果","before":"選んだ時に3VP・Z〇・〇・🎲を得る","after":"選んだ時にZ〇・〇・🎲を得る"}]},
 {"date":"2027-01-02","ver":"1.5261","id":"CON001B","name":"色欲","kind":"弱体化","changes":[{"label":"効果","before":"選んだ時に3VP・Z〇3個を得る","after":"選んだ時にZ〇3個を得る"}]},
 {"date":"2027-01-02","ver":"1.5261","id":"CON005B","name":"怠惰","kind":"強化","changes":[{"label":"効果","before":"選んだ時に3VP・赤〇・青〇・黄〇を得る","after":"選んだ時に赤〇・青〇・黄〇・〇2個を得る"}]},

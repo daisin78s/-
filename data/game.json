@@ -1061,14 +1061,14 @@
       "NAME": "強欲",
       "ONCE": "ADD(2A,3K)",
       "TAP": "",
-      "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),7)",
+      "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),5)",
       "TURNEND": "",
       "START_ORDER": 0,
       "WARNING": "",
       "NOTE": "",
       "AUTO": "",
-      "INST": "ゲーム終了時資源7個が必要\n足りない１個につき-1VP",
-      "アイコン": "資源７個\n足りない数×-1VP"
+      "INST": "ゲーム終了時資源5個が必要\n足りない１個につき-1VP",
+      "アイコン": "資源５個\n足りない数×-1VP"
     },
     {
       "ID": "CON002A",
@@ -1143,7 +1143,7 @@
     {
       "ID": "CON001B",
       "NAME": "色欲",
-      "ONCE": "ADD(3Z)",
+      "ONCE": "ADD(3Z,K)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",
@@ -1185,7 +1185,7 @@
     {
       "ID": "CON004B",
       "NAME": "裏切",
-      "ONCE": "ADD(3C,2wD)",
+      "ONCE": "ADD(2C,2wD)",
       "TAP": "",
       "PASSIVE": "",
       "TURNEND": "",

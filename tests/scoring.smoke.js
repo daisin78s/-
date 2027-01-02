@@ -46,10 +46,10 @@ function giveCard(state, faceCardId, ownerId) {
   // updated doc on CON003A) -- EMBLEM_COUNT(天,M) is 0 (M001 has no 天 emblem) vs a threshold of 2, so
   // this contributes -2.
   // 2026-11-02: CON003A's emblem penalty was removed (emblems abolished) -> 強欲/CON002B's
-  // VP_PENALTY_IF_BELOW(RESOURCE(A,B,C,Z),7) instead: A/B/C/Z all 0 -> short 7 -> -7.
+  // VP_PENALTY_IF_BELOW instead: 資源0個 -> 5個足りない -> -5 (2027-01-02から5個).
   giveCard(state, 'CON001A', 'P1');
 
-  const expected = getCardRow(index, 'M001').VP + a001Vp + 5 + -7;
+  const expected = getCardRow(index, 'M001').VP + a001Vp + 5 + -5;
   check('computeFinalScore sums card VP + resource VP + active VP_PENALTY_IF_BELOW', scoring.computeFinalScore(state, index, 'P1'), expected);
 }
 
@@ -96,7 +96,7 @@ for (const powerBroker of [true, false]) {
   state.turnOrder = ['P1'];
   giveCard(state, 'M401', 'P1'); // 宝物庫 VP_MODIFIER_FINAL(RESOURCE(A,B,C,Z),10)
   giveCard(state, 'M403', 'P1'); // 晩餐会 VP_MODIFIER_FINAL(PER(K,1),15)
-  giveCard(state, 'CON001A', 'P1'); // 強欲 VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),7) (2027-01-01から〇も数える)
+  giveCard(state, 'CON001A', 'P1'); // 強欲 VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),5) (2027-01-01から〇も数える、2027-01-02に7→5)
   if (powerBroker) state.players[0].jobCardId = 'JOB005';
   state.players[0].resources.K = 10;
   state.phase = 'GAME_END';
@@ -139,14 +139,14 @@ for (const powerBroker of [true, false]) {
   giveCard(state, 'CON001A', 'P1');
   const p1 = state.players[0];
 
-  p1.resources.A = 1; p1.resources.B = 1; p1.resources.C = 0; p1.resources.Z = 0; // total 2, short 5
-  check('CON001A: total=2 (short 5 of 7) -> -5VP', executor.collectVpModifiers(state, index, 'P1'), -5);
+  p1.resources.A = 1; p1.resources.B = 1; p1.resources.C = 0; p1.resources.Z = 0; // total 2, short 3
+  check('CON001A: total=2 (short 3 of 5) -> -3VP', executor.collectVpModifiers(state, index, 'P1'), -3);
 
-  p1.resources.A = 0; p1.resources.B = 0; p1.resources.C = 0; p1.resources.Z = 0; // total 0, short 7
-  check('CON001A: total=0 (short 7 of 7) -> -7VP', executor.collectVpModifiers(state, index, 'P1'), -7);
+  p1.resources.A = 0; p1.resources.B = 0; p1.resources.C = 0; p1.resources.Z = 0; // total 0, short 5
+  check('CON001A: total=0 (short 5 of 5) -> -5VP', executor.collectVpModifiers(state, index, 'P1'), -5);
 
-  p1.resources.A = 2; p1.resources.B = 2; p1.resources.C = 2; p1.resources.Z = 1; // total 7, at/above 7
-  check('CON001A: total=7 (at/above 7) -> 0VP, no bonus for the surplus', executor.collectVpModifiers(state, index, 'P1'), 0);
+  p1.resources.A = 2; p1.resources.B = 2; p1.resources.C = 2; p1.resources.Z = 1; // total 7, above 5
+  check('CON001A: total=7 (at/above 5) -> 0VP, no bonus for the surplus', executor.collectVpModifiers(state, index, 'P1'), 0);
 
   p1.resources.K = 100; // K is deliberately excluded from the A/B/C/Z total ("資源とはA,B,C,Zのこと")
   check('CON001A: K holdings never count toward the total', executor.collectVpModifiers(state, index, 'P1'), 0);
@@ -168,11 +168,11 @@ for (const powerBroker of [true, false]) {
   state.players.push(createPlayer('P1', 'Alice'));
   // 2026-11-02: the CON003A half of this split test was dropped (emblems abolished; no other CON with a VP
   // penalty has its own physical id -- CON002A shares CON002 with CON002B).
-  giveCard(state, 'CON001A', 'P1'); // A+B+C+Z total 0, short 7 -> -7 on its own
+  giveCard(state, 'CON001A', 'P1'); // A+B+C+Z total 0, short 5 -> -5 on its own
   const p1 = state.players[0];
   p1.resources.A = 0; p1.resources.B = 0; p1.resources.C = 0; p1.resources.Z = 0;
 
-  check('conCardOwnVpEffect(CON001A) reports its own -7', scoring.conCardOwnVpEffect(state, index, 'P1', 'CON001A'), -7);
+  check('conCardOwnVpEffect(CON001A) reports its own -5', scoring.conCardOwnVpEffect(state, index, 'P1', 'CON001A'), -5);
   check('...matching collectVpModifiers', scoring.conCardOwnVpEffect(state, index, 'P1', 'CON001A'), executor.collectVpModifiers(state, index, 'P1'));
   check('conCardOwnVpEffect returns 0 for a card this player does not actually own', scoring.conCardOwnVpEffect(state, index, 'P1', 'CON006B'), 0);
 }
@@ -206,17 +206,17 @@ for (const powerBroker of [true, false]) {
   check('嫉妬: rank 4 -> -2VP', scoring.conCardVpAdjustment(state, index, 'P4'), -2);
 }
 {
-  // 強欲 (CON001A) 2027-01-01: 〇も数える -- 〇4 + 赤〇1 = 5個なので、足りない2個で-2VP。
+  // 強欲 (CON001A) 2027-01-01: 〇も数える。2027-01-02: 必要な数は5個 -- 〇2 + 赤〇1 = 3個なので、足りない2個で-2VP。
   const state = createEmptyGameState('scoring-smoke-greed-k');
   state.players.push(createPlayer('P1', 'Alice'));
   state.turnOrder = ['P1'];
   giveCard(state, 'CON001A', 'P1');
-  state.players[0].resources.K = 4;
+  state.players[0].resources.K = 2;
   state.players[0].resources.A = 1;
   state.phase = 'GAME_END';
-  check('強欲: 〇4+赤〇1 = 5個 -> -2VP', scoring.computeFinalScore(state, index, 'P1'), -2);
-  state.players[0].resources.K = 6;
-  check('強欲: 〇6+赤〇1 = 7個 -> 0VP', scoring.computeFinalScore(state, index, 'P1'), 0);
+  check('強欲: 〇2+赤〇1 = 3個 -> -2VP', scoring.computeFinalScore(state, index, 'P1'), -2);
+  state.players[0].resources.K = 4;
+  check('強欲: 〇4+赤〇1 = 5個 -> 0VP', scoring.computeFinalScore(state, index, 'P1'), 0);
 }
 
 // ---------------------------------------------------------------------------

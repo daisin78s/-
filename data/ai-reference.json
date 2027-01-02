@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "6e6df3ab1b00aa8a",
- "generatedAt": "2027-01-01T15:15:22.555Z",
+ "gameDataVersion": "bac0794e8c4ff06e",
+ "generatedAt": "2027-01-02T02:29:11.391Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -648,8 +648,8 @@
    "sheet": "CON",
    "name": "強欲",
    "ONCE": "ADD(2A,3K)",
-   "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),7)",
-   "inst": "ゲーム終了時資源7個が必要\n足りない１個につき-1VP"
+   "PASSIVE": "VP_PENALTY_IF_BELOW(RESOURCE(K,A,B,C,Z),5)",
+   "inst": "ゲーム終了時資源5個が必要\n足りない１個につき-1VP"
   },
   "CON002A": {
    "sheet": "CON",
@@ -688,7 +688,7 @@
   "CON001B": {
    "sheet": "CON",
    "name": "色欲",
-   "ONCE": "ADD(3Z)",
+   "ONCE": "ADD(3Z,K)",
    "inst": "〇以外の資源を払うとき\nZ〇から優先的に使う"
   },
   "CON002B": {
@@ -707,7 +707,7 @@
   "CON004B": {
    "sheet": "CON",
    "name": "裏切",
-   "ONCE": "ADD(3C,2wD)",
+   "ONCE": "ADD(2C,2wD)",
    "inst": "クエストからVPを得ることができない"
   },
   "CON005B": {

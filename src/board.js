@@ -2214,9 +2214,9 @@ function resolveBuildNew(state, index, context, candidate) {
   // VP as the "amount". row.VP is undefined for M401/晩餐会 (no printed VP of its own -- see
   // scoring.collectFinalOnlyVpModifiers instead), so `|| 0` here is a genuine no-op, not a fallback
   // masking a bug.
-  if (candidate.faceId[0] === 'M') {
-    executor.grantChefBonusIfEarned(state, index, context, row.VP || 0);
-  }
+  // 通常カード(A/B/C)を取った時のカードのVPも同じ (2027-01-02, per user「食料長官 通常カード獲得の 1VPで食料がもらえない」):
+  // 2026-12-24 に通常カードLV1が0VP→1VPになるまでは0だったので、モニュメントだけを見ていた。
+  executor.grantChefBonusIfEarned(state, index, context, Number(row.VP) || 0);
 
   return { success: true, physicalId: inst.physicalId, onceResult };
 }
