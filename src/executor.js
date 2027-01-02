@@ -2507,6 +2507,7 @@ function emit(state, index, playerId, eventName, actualValue, context) {
   for (const { physicalId, inst, row } of ownedCardRows(state, index, playerId)) {
     for (const cmd of findOnHandlers(row, 'PASSIVE', eventName)) {
       if (!eventArgsMatch(cmd.event.args, actualValue)) continue;
+      if (!claimPassiveInBatch(state, physicalId, `${eventName}(${cmd.event.args.join(',')})`)) continue;
       const result = runCommand(state, index, context, cmd.effect);
       fired.push({ physicalId, cmd, result });
       notifyActivation(state, playerId, physicalId, inst.currentFaceId, 'PASSIVE');
@@ -2582,6 +2583,7 @@ function resolveTapReaction(state, index, context, physicalId, effect, handlerKe
  * なるが、同じまとまりの中で得た「別の種類」の物には、タップ済みでももう一方も出る。同じ種類(白ダイス2個など)は1回だけ。
  * まとまり = 1つの効果の実行(runProgram 1回 = カードやエリアの効果1回)、初期資源(setup.receiveInitialResources全体)、
  * それ以外で直接資源を得た1回(grantResourceAndEmitGet)。別々の効果で得た時は、先に出た方だけ(アンタップまで出ない)。
+ * 2027-01-02: 百人隊長はPASSIVEになり、タップなしで別々の効果なら何回でも出る(claimPassiveInBatch)。
  * 番号は増えるだけなので、前のまとまりの印が残っていても新しいまとまりと一致しない。 */
 let grantBatchSeq = 0;
 let grantBatchDepth = 0;
@@ -2598,6 +2600,18 @@ function currentGrantBatchId() {
 }
 function isSameGrantBatchTap(inst) {
   return !!inst.tapped && grantBatchDepth > 0 && inst.tapBatch === currentGrantBatch;
+}
+
+/** PASSIVE欄のON(...)も、同じまとまりの中では同じ種類につき1回だけ (2027-01-02, per user「百人隊長強化」: 百人隊長がTAPから
+ * PASSIVEに変わり、タップなしで得るたびに何回でも出る。説明文は「🎲を1個以上得たとき〇2」のままなので、ADD(2wD)のように同時に
+ * 得た時は〇2が1回、色ダイスと🎲が同時なら両方1回ずつ)。印はTAPと同じ所(tapBatch/tapBatchKeys)に持つ。戻り値: 出してよいか。 */
+function claimPassiveInBatch(state, physicalId, handlerKey) {
+  if (grantBatchDepth === 0) return true;
+  const inst = writableCard(state, physicalId);
+  if (inst.tapBatch !== currentGrantBatch) { inst.tapBatch = currentGrantBatch; inst.tapBatchKeys = []; }
+  if ((inst.tapBatchKeys || []).includes(handlerKey)) return false;
+  inst.tapBatchKeys = [...(inst.tapBatchKeys || []), handlerKey];
+  return true;
 }
 
 const MAX_EVENT_CHAIN_DEPTH = 8;
