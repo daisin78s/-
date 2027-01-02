@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "54efd7feb1016a78",
- "generatedAt": "2027-01-02T13:27:41.328Z",
+ "gameDataVersion": "779342740e4d1a96",
+ "generatedAt": "2027-01-02T13:42:43.101Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -760,7 +760,7 @@
   "JOB006": {
    "sheet": "JOB",
    "name": "開拓者",
-   "inst": "まだダイスが１個も置かれていないエリアにダイスを配置したときCを得る"
+   "inst": "他のプレイヤーの色ダイスが置かれていないエリアにダイスを配置したときCを得る"
   },
   "JOB007": {
    "sheet": "JOB",

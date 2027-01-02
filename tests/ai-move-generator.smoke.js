@@ -873,7 +873,7 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB006'; // hasPioneerAbility only reads this field -- see board.js's own doc
   p1.resources.BZ = 20;
-  state.maps['MAP008'].slots[0].push({ playerId: 'P2', dieId: 'occupant', value: 3, seq: 1, countsForTurnOrder: true });
+  state.maps['MAP008'].slots[0].push({ playerId: 'P2', dieId: giveDie(state, 'P2', 3).id, value: 3, seq: 1, countsForTurnOrder: true });
   const die = giveDie(state, 'P1', 5);
   const moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
   assertTrue('開拓者, 王宮 occupied/元老院 empty: 元老院 is kept', offersMapId(moves, die.id, 'MAP009'));
@@ -887,7 +887,7 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB006';
   p1.resources.BZ = 20;
-  state.maps['MAP009'].slots[0].push({ playerId: 'P2', dieId: 'occupant', value: 3, seq: 1, countsForTurnOrder: true });
+  state.maps['MAP009'].slots[0].push({ playerId: 'P2', dieId: giveDie(state, 'P2', 3).id, value: 3, seq: 1, countsForTurnOrder: true });
   const die = giveDie(state, 'P1', 5);
   const moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
   assertTrue('開拓者, 元老院 occupied/王宮 empty: 王宮 is kept', offersMapId(moves, die.id, 'MAP008'));
@@ -901,8 +901,8 @@ function offersMapId(moves, dieId, mapId) { return moves.some((m) => m.dieId ===
   const p1 = player(state, 'P1');
   p1.jobCardId = 'JOB006';
   p1.resources.BZ = 20;
-  state.maps['MAP008'].slots[0].push({ playerId: 'P2', dieId: 'occupant8', value: 3, seq: 1, countsForTurnOrder: true });
-  state.maps['MAP009'].slots[0].push({ playerId: 'P2', dieId: 'occupant9', value: 3, seq: 1, countsForTurnOrder: true });
+  state.maps['MAP008'].slots[0].push({ playerId: 'P2', dieId: giveDie(state, 'P2', 3).id, value: 3, seq: 1, countsForTurnOrder: true });
+  state.maps['MAP009'].slots[0].push({ playerId: 'P2', dieId: giveDie(state, 'P2', 3).id, value: 3, seq: 1, countsForTurnOrder: true });
   const die = giveDie(state, 'P1', 5);
   const moves = moveGeneratorLv4.generateMoves(state, index, 'P1', { hasPlacedDieThisTurn: false });
   assertTrue('開拓者, both occupied (tie): 王宮 is kept', offersMapId(moves, die.id, 'MAP008'));

@@ -2149,8 +2149,23 @@ function giveJob009(state, playerId) {
   const beforeK2 = p1.resources.K;
   const beforeB2 = p1.resources.C || 0;
   board.placeDice(state, index, { playerId: 'P1' }, d2.id, 'MAP001', 1);
-  check('宣教師: a 2nd placement on the same (no longer empty) AREA does not trigger again', p1.resources.K - beforeK2, 3);
-  check('...no additional B either', (p1.resources.C || 0) - beforeB2, 0);
+  check('開拓者: a 2nd placement on the same AREA (only own dice there)', p1.resources.K - beforeK2, 3);
+  check('...grants 1C again (自分のダイスはあってもよい、2027-01-02)', (p1.resources.C || 0) - beforeB2, 1);
+}
+{
+  // 2027-01-02 (エクセル「他のプレイヤーの色ダイスが置かれていないエリアにダイスを配置したとき」): 他の人の白ダイスはあってもよく、色ダイスがあるともらえない。
+  for (const [kind, gain] of [['WHITE', 1], ['COLOR', 0]]) {
+    const state = freshStateWithShops();
+    const p1 = player(state, 'P1');
+    giveJob009(state, 'P1');
+    const other = giveDie(state, 'P2', 2);
+    other.kind = kind;
+    state.maps.MAP001.slots[1].push({ playerId: 'P2', dieId: other.id, value: 2, seq: 1, countsForTurnOrder: true });
+    const before = p1.resources.C || 0;
+    const d = giveDie(state, 'P1', 1);
+    check(`開拓者: 他の人の${kind}ダイスがあるエリアに置ける`, board.placeDice(state, index, { playerId: 'P1' }, d.id, 'MAP001', 0).success, true);
+    check(`...Cは${gain}個`, (p1.resources.C || 0) - before, gain);
+  }
 }
 {
   // wD: 2026-12-14 (エクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」)から白ダイスでも発動する。
@@ -2275,8 +2290,8 @@ function giveJob009(state, playerId) {
   const state = freshStateWithShops();
   const p1 = player(state, 'P1');
   giveJob009(state, 'P1');
-  const d1 = giveDie(state, 'P1', 1); // AREA001A SLOT1=1
-  board.placeDice(state, index, { playerId: 'P1' }, d1.id, 'MAP001', 0);
+  const d1 = giveDie(state, 'P2', 1); // AREA001A SLOT1=1。他の人の色ダイス (2027-01-02: 自分のダイスでは止まらなくなった)
+  board.placeDice(state, index, { playerId: 'P2' }, d1.id, 'MAP001', 0);
   const d2 = giveDie(state, 'P1', 2); // AREA001A SLOT2=2, same already-touched map -- no bonus this time
   const beforeSecondK = p1.resources.K;
   const beforeSecondB = p1.resources.C || 0;

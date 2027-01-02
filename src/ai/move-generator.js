@@ -303,7 +303,7 @@ class MoveGenerator {
    *   search for computation-reduction purposes (see this class's own die-priority.js sibling for the
    *   same motivation). When both currently have at least one legal placement move this call, all 元老院
    *   moves are dropped in favor of 王宮 -- UNLESS playerId holds 開拓者 (JOB009, board.hasPioneerAbility),
-   *   whose bonus only fires on an AREA with zero dice placed on it yet (board.isMapEmptyOfDice): a
+   *   whose bonus only fires on an AREA with no opponent color die on it (board.hasNoOpponentColorDice, 2027-01-02): a
    *   開拓者 owner instead keeps only whichever of the two is CURRENTLY empty (dropping the other), since
    *   that is a genuine value difference between them for this player specifically; a tie (both empty or
    *   both already occupied, so neither/either equally triggers or fails to trigger the bonus) falls back
@@ -332,8 +332,8 @@ class MoveGenerator {
     if (hereticOnSenate) return moves;
     let dropMapId = SENATE;
     if (board.hasPioneerAbility(state, index, playerId)) {
-      const castleEmpty = board.isMapEmptyOfDice(state.maps[CASTLE]);
-      const senateEmpty = board.isMapEmptyOfDice(state.maps[SENATE]);
+      const castleEmpty = board.hasNoOpponentColorDice(state, state.maps[CASTLE], playerId);
+      const senateEmpty = board.hasNoOpponentColorDice(state, state.maps[SENATE], playerId);
       if (senateEmpty && !castleEmpty) dropMapId = CASTLE;
       // else: castle-only-empty, or a tie (both/neither empty) -- dropMapId stays SENATE (plain
       // preference, see this method's own doc).

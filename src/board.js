@@ -343,8 +343,8 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   if (!map) throw new executor.ExecutionError(`Unknown map: ${mapId}`);
   const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId); // 憤怒 (2026-11-02), read before map.slots changes
   // 開拓者 (2026-08-17): must be read before anything below touches map.slots -- see
-  // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
-  const mapWasEmptyOfDice = isMapEmptyOfDice(map);
+  // hasNoOpponentColorDice/grantPioneerBonusIfEarned's own doc.
+  const pioneerAreaOpen = hasNoOpponentColorDice(state, map, context.playerId);
   // 地主 (2026-08-17): same "read before mutation" requirement -- see grantLandlordBonusIfEarned's own doc.
   const ownColorDiceAlreadyThere = landlordOwnAreaBonusVp(map, context.playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
@@ -484,14 +484,14 @@ function placeDice(state, index, context, dieId, mapId, slotIndex) {
   // 開拓者 (2026-08-27, reverted back to color-die-only -- see grantPioneerBonusIfEarned's own doc):
   // wD no longer qualifies.
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
-  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice;
+  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && pioneerAreaOpen;
   const architectBz = architectEarnsBz(state, context.playerId, [die], map.currentAreaId);
   const architectEligible = architectBz > 0;
   const preJobBonusSnapshot = (landlordEligible || pioneerEligible || architectEligible) ? cloneState(state) : null;
   if (architectEligible) grantArchitectBz(state, context.playerId, architectBz);
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
-    grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, [die.value],
+    grantPioneerBonusIfEarned(state, index, actionContext, pioneerAreaOpen, [die.value],
       (candidateState) => wouldAreaActionHaveEffect(candidateState, index, actionContext, areaRow, buildValue));
   }
 
@@ -977,8 +977,8 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
   if (!map) throw new executor.ExecutionError(`Unknown map: ${mapId}`);
   const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId); // 憤怒 (2026-11-02), read before map.slots changes
   // 開拓者 (2026-08-17): must be read before anything below touches map.slots -- see
-  // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
-  const mapWasEmptyOfDice = isMapEmptyOfDice(map);
+  // hasNoOpponentColorDice/grantPioneerBonusIfEarned's own doc.
+  const pioneerAreaOpen = hasNoOpponentColorDice(state, map, playerId);
   // 地主 (2026-08-17): same "read before mutation" requirement -- see grantLandlordBonusIfEarned's own doc.
   const ownColorDiceAlreadyThere = landlordOwnAreaBonusVp(map, playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
@@ -1168,14 +1168,14 @@ function placeDiceGroup(state, index, context, dieIds, mapId, preferredSlotIndex
   // together grant both 1C and 1Z). Color-die-only again (2026-08-27, see grantPioneerBonusIfEarned's own
   // doc) -- a wD in the group contributes nothing.
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
-  const pioneerEligible = hasPioneerAbility(state, index, playerId) && mapWasEmptyOfDice && dice.length > 0;
+  const pioneerEligible = hasPioneerAbility(state, index, playerId) && pioneerAreaOpen && dice.length > 0;
   const architectBz = architectEarnsBz(state, playerId, dice, map.currentAreaId);
   const architectEligible = architectBz > 0;
   const preJobBonusSnapshot = (pioneerEligible || architectEligible) ? cloneState(state) : null;
   if (architectEligible) grantArchitectBz(state, playerId, architectBz);
   if (pioneerEligible) {
     const dieValues = dice.filter((d) => d.kind === 'COLOR').map((d) => d.value);
-    grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, dieValues,
+    grantPioneerBonusIfEarned(state, index, actionContext, pioneerAreaOpen, dieValues,
       (candidateState) => groupBuildWouldBeAffordable(candidateState, index, actionContext, playerId, areaTrailingAdds, predictedBuildValue, newValues, monumentDiceDiscountFor(state, playerId)));
   }
 
@@ -1321,8 +1321,8 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   if (!map) throw new executor.ExecutionError(`Unknown map: ${mapId}`);
   const wrathPenalty = isWrathPenaltyPlacement(state, map, context.playerId); // 憤怒 (2026-11-02), read before map.slots changes
   // 開拓者 (2026-08-17): must be read before anything below touches map.slots -- see
-  // isMapEmptyOfDice/grantPioneerBonusIfEarned's own doc.
-  const mapWasEmptyOfDice = isMapEmptyOfDice(map);
+  // hasNoOpponentColorDice/grantPioneerBonusIfEarned's own doc.
+  const pioneerAreaOpen = hasNoOpponentColorDice(state, map, context.playerId);
   // 地主 (2026-08-17): same "read before mutation" requirement -- see grantLandlordBonusIfEarned's own doc.
   const ownColorDiceAlreadyThere = landlordOwnAreaBonusVp(map, context.playerId);
   const areaRow = getAreaRow(index, map.currentAreaId);
@@ -1384,11 +1384,11 @@ function placeWildcardDie(state, index, context, dieId, mapId, preferredSlotInde
   // JOB009 at once), kept only for symmetry with placeDice -- see that function's own comment/
   // grantPioneerBonusIfEarned's own doc for the color-die-only restriction (2026-08-27).
   // 2026-12-14, per user のエクセル「まだダイスが１個も置かれていないエリアにダイスを配置したとき」: 白ダイスでも発動(色ダイスだけの決まりを外した)。
-  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && mapWasEmptyOfDice;
+  const pioneerEligible = hasPioneerAbility(state, index, context.playerId) && pioneerAreaOpen;
   const preJobBonusSnapshot = (landlordEligible || pioneerEligible) ? cloneState(state) : null;
   if (landlordEligible) grantLandlordBonusIfEarned(state, index, actionContext, mapId, ownColorDiceAlreadyThere);
   if (pioneerEligible) {
-    grantPioneerBonusIfEarned(state, index, actionContext, mapWasEmptyOfDice, [die.value],
+    grantPioneerBonusIfEarned(state, index, actionContext, pioneerAreaOpen, [die.value],
       (candidateState) => wouldAreaActionHaveEffect(candidateState, index, actionContext, resolvedAreaRow, abcBuildValue, monumentBuildValue));
   }
 
@@ -1836,14 +1836,11 @@ function resolvePioneerGrant(state, index, context, wouldHelp) {
   executor.grantResourceAndEmitGet(state, index, context, PIONEER_RAW_RESOURCE, 1);
 }
 
-/** True if none of map's slots currently hold any occupant, from any player (2026-08-17, for 開拓者's own
- * "まだ１個もダイスが置かれていないAREA" trigger condition, confirmed with the user: whole-AREA/any-
- * player basis, not "this player's own first placement"; also confirmed to re-trigger after an AREA
- * LVUPs, which this naturally already does since runSetCurrentArea's own LVUP handling resets map.slots
- * to fresh empty arrays -- same live-state read playerHasOwnColorDieInMapSlots above relies on for the
- * same reason). Must be read BEFORE the current action's own die(s) get pushed into map.slots. */
-function isMapEmptyOfDice(map) {
-  return map.slots.every((occupants) => occupants.length === 0);
+/** 開拓者の条件 (2027-01-02, per user のエクセル「他のプレイヤーの色ダイスが置かれていないエリアにダイスを配置したとき」。
+ * 前は「まだダイスが１個も置かれていないエリア」): 他のプレイヤーの色ダイスが1個も無ければtrue。自分のダイスや、他のプレイヤーの
+ * 白ダイスはあってもよい。今置くダイスをmap.slotsに入れる前に読むこと。 */
+function hasNoOpponentColorDice(state, map, playerId) {
+  return state.players.every((p) => p.id === playerId || !playerHasOwnColorDieInMapSlots(state, map, p.id));
 }
 
 /** Grants 宣教師(旧開拓者)'s bonus if earned by this placement (2026-08-17; ability redesigned 2026-09-20,
@@ -1853,7 +1850,7 @@ function isMapEmptyOfDice(map) {
  * correctly off this, same as any other source). Only ever called once per placement action (placeDice:
  * once per die; placeDiceGroup: once for the whole group, not once per die within it -- confirmed with the
  * user this is a "first move into this AREA" reward, not a per-die one, so stacking several dice into a
- * single group action shouldn't multiply it). wasEmpty must be captured by the caller *before* this
+ * single group action shouldn't multiply it). areaOpen (hasNoOpponentColorDice) must be captured by the caller *before* this
  * action's own die(s) are committed.
  *
  * No TAP/untap gating (2026-08-27, per user spec reverting the 2026-08-18 TAP-alternation addition:
@@ -1878,8 +1875,8 @@ function isMapEmptyOfDice(map) {
  * a simultaneous group placement grants its own resource separately. wouldHelp: see resolvePioneerGrant's
  * own doc -- a caller-supplied "would this placement's own AREA action succeed, given a hypothetical
  * resulting state" predicate, reused (never re-derived) per call site. */
-function grantPioneerBonusIfEarned(state, index, context, wasEmpty, dieValues, wouldHelp) {
-  if (!wasEmpty || dieValues.length === 0) return;
+function grantPioneerBonusIfEarned(state, index, context, areaOpen, dieValues, wouldHelp) {
+  if (!areaOpen || dieValues.length === 0) return;
   if (!hasPioneerAbility(state, index, context.playerId)) return;
   const player = state.players.find((p) => p.id === context.playerId);
   for (let i = 0; i < dieValues.length; i++) {
@@ -2478,7 +2475,7 @@ module.exports = {
   hasPioneerAbility,
   hereticBorrowedAreaRow,
   hereticDieQualifies,
-  isMapEmptyOfDice,
+  hasNoOpponentColorDice,
   isCandidateAffordable,
   canAffordFee,
   planFeeConversion,

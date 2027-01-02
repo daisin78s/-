@@ -7392,7 +7392,7 @@ function fillCardFace(root, faceId, options, directChildrenOnly) {
     const noteEl = el('div', 'card-note');
     const iconRow = el('span', 'job-note-icon-row');
     if (facts.name === '開拓者') {
-      noteEl.appendChild(document.createTextNode('無人エリアにD\n▽\n')); // 2026-12-14: 白ダイスでも発動になり「色D」→「D」(per user「かえて」)
+      noteEl.appendChild(document.createTextNode('他人の色Dなし\nエリアにD\n▽\n')); // 2027-01-02: 無人→他の人の色ダイスがないエリア; 2026-12-14: 白ダイスでも発動になり「色D」→「D」(per user「かえて」)
       iconRow.appendChild(actionDot('C')); // 2026-11-02: B -> C
     } else if (facts.name === '巫女') {
       // 2026-11-02 new ability -- icon per user「⤵〇/〇→青〇」; 2026-11-03 TAP=IF(RESOURCE(K)<=5,ADD(K),CHANGE(2K,B)) -> 〇2→青〇.
