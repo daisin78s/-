@@ -1,6 +1,6 @@
 {
- "gameDataVersion": "6e37338477515476",
- "generatedAt": "2027-01-02T14:12:38.981Z",
+ "gameDataVersion": "e157b0af6a75453f",
+ "generatedAt": "2027-01-02T14:41:51.566Z",
  "commandSpecFile": "dsl-command-spec.json",
  "cardCount": 147,
  "cards": {
@@ -589,8 +589,8 @@
    "VP": 2,
    "LEVEL": 2,
    "AUTO": "A",
-   "TAP": "ADD(4A)",
-   "inst": "タップすると赤〇4個を得る"
+   "TAP": "ADD(5A)",
+   "inst": "タップすると赤〇5個を得る"
   },
   "C005B": {
    "sheet": "C",
@@ -599,8 +599,8 @@
    "VP": 2,
    "LEVEL": 2,
    "AUTO": "A",
-   "TAP": "ADD(4B)",
-   "inst": "タップすると青〇4個を得る"
+   "TAP": "ADD(5B)",
+   "inst": "タップすると青〇5個を得る"
   },
   "C006B": {
    "sheet": "C",
@@ -609,8 +609,8 @@
    "VP": 2,
    "LEVEL": 2,
    "AUTO": "A",
-   "TAP": "ADD(4C)",
-   "inst": "タップすると黄〇4個を得る"
+   "TAP": "ADD(5C)",
+   "inst": "タップすると黄〇5個を得る"
   },
   "C201B": {
    "sheet": "C",
@@ -619,8 +619,8 @@
    "VP": 0,
    "LEVEL": 2,
    "AUTO": "A",
-   "TAP": "ADD(8K)",
-   "inst": "タップすると〇8個を得る"
+   "TAP": "ADD(9K)",
+   "inst": "タップすると〇9個を得る"
   },
   "C202B": {
    "sheet": "C",

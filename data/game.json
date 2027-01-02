@@ -972,12 +972,12 @@
       "VP": 2,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "ADD(4A)",
+      "TAP": "ADD(5A)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると赤〇4個を得る"
+      "INST": "タップすると赤〇5個を得る"
     },
     {
       "ID": "C005B",
@@ -987,12 +987,12 @@
       "VP": 2,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "ADD(4B)",
+      "TAP": "ADD(5B)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると青〇4個を得る"
+      "INST": "タップすると青〇5個を得る"
     },
     {
       "ID": "C006B",
@@ -1002,12 +1002,12 @@
       "VP": 2,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "ADD(4C)",
+      "TAP": "ADD(5C)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると黄〇4個を得る"
+      "INST": "タップすると黄〇5個を得る"
     },
     {
       "ID": "C201B",
@@ -1017,12 +1017,12 @@
       "VP": 0,
       "LEVEL": 2,
       "ONCE": "",
-      "TAP": "ADD(8K)",
+      "TAP": "ADD(9K)",
       "PASSIVE": "",
       "TURNEND": "",
       "START_ORDER": "",
       "AUTO": "A",
-      "INST": "タップすると〇8個を得る"
+      "INST": "タップすると〇9個を得る"
     },
     {
       "ID": "C202B",
